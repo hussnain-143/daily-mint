@@ -1,0 +1,30 @@
+# First launch through to the dashboard.
+appId: com.dailymint.app
+---
+- launchApp:
+    clearState: true
+
+- assertVisible: "Daily Mint"
+- assertVisible: "No account needed. Nothing is uploaded."
+- tapOn:
+    id: "get-started"
+
+- tapOn:
+    id: "currency-PKR"
+- tapOn:
+    id: "start-day-1"
+- tapOn:
+    id: "continue"
+
+- tapOn:
+    id: "account-name"
+- inputText: "Cash"
+- tapOn:
+    id: "opening-balance"
+- inputText: "100000"
+- tapOn:
+    id: "create-account"
+
+# Lands on the dashboard with the opening balance, not a placeholder.
+- assertVisible: "TOTAL BALANCE"
+- assertVisible: "Rs 100,000"

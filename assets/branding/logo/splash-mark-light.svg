@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Daily Mint">
+  <!-- Leaf only, NO vein: the vein draws itself in the animated splash, and a
+       vein already complete here would jump back to nothing at the handover. -->
+  <path d="M8 40C8 18 18 8 40 8c0 22-10 32-32 32Z" fill="#176B4D"/>
+</svg>

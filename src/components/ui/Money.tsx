@@ -1,0 +1,117 @@
+import { Text, type TextProps, type StyleProp, type TextStyle } from 'react-native';
+import { useTheme } from '@/theme/ThemeProvider';
+import { usePreferencesStore } from '@/store/preferences';
+import { formatMoney, describeMoney, currencyFor, type CurrencyFormat } from '@/services/finance/money';
+import type { AmountVariant } from '@/theme/typography';
+
+/**
+ * Money is the ONLY sanctioned way to render an amount in Daily Mint.
+ *
+ * Routing every figure through one component is what guarantees tabular
+ * numerals, consistent formatting and a correct screen-reader announcement
+ * everywhere. A one-off <Text>{amount}</Text> would silently lose all three.
+ */
+export type MoneyTone = 'income' | 'expense' | 'transfer' | 'neutral' | 'inherit';
+
+export interface MoneyProps extends Omit<TextProps, 'children' | 'style'> {
+  testID?: string;
+  /** Integer, minor units (paisa). Never a float. */
+  minor: number;
+  tone?: MoneyTone;
+  variant?: AmountVariant;
+  /** Prefix positive values with '+'. */
+  signed?: boolean;
+  /** Drop the currency symbol. */
+  bare?: boolean;
+  style?: StyleProp<TextStyle>;
+}
+
+/**
+ * The spoken form of an amount, in the user's currency.
+ *
+ * Exported so a composite row can fold the amount into ONE label instead of
+ * leaving a bare <Money> as its own accessibility stop. A list row that
+ * announces its title, then its category, then its amount as three separate
+ * focus targets takes three swipes to read and never says which amount
+ * belongs to which row.
+ */
+export function useMoneyDescription(minor: number): string {
+  const { currencyCode, currencyMinorUnits, showDecimals } = usePreferencesStore();
+  return describeMoney(
+    minor,
+    currencyFor(currencyCode, { minorUnits: currencyMinorUnits, showDecimals })
+  );
+}
+
+/**
+ * A formatter producing the amount as a STRING, in the user's currency.
+ *
+ * For the few places that need text rather than an element — a dialog
+ * message, an alert body — where <Money> cannot go. Routed through here so
+ * those strings still come from the one registry and cannot drift from what
+ * the rest of the app displays.
+ */
+export function useMoneyFormatter(): (
+  minor: number,
+  options?: { signed?: boolean; bare?: boolean }
+) => string {
+  const { currencyCode, currencyMinorUnits, showDecimals } = usePreferencesStore();
+  // Returns a FUNCTION, not a string: the amount a dialog needs to name is
+  // usually not known until the user acts, long after render.
+  return (minor, options = {}) =>
+    formatMoney(
+      minor,
+      currencyFor(currencyCode, { minorUnits: currencyMinorUnits, showDecimals }),
+      options
+    );
+}
+
+export function Money({
+  minor,
+  tone = 'neutral',
+  variant = 'amountRow',
+  signed = false,
+  bare = false,
+  style,
+  ...rest
+}: MoneyProps) {
+  const theme = useTheme();
+  const { currencyCode, currencyMinorUnits, showDecimals } = usePreferencesStore();
+
+  /*
+   * From the registry, not from a ternary here.
+   *
+   * This component used to pick the symbol itself, special-casing the default
+   * currency and falling back to the bare ISO code for everything else — so
+   * dollars rendered with their letter code rather than their symbol. The
+   * stored preference still wins on precision, because that is the user's own
+   * choice; only the symbol comes from the definition.
+   */
+  const currency: CurrencyFormat = currencyFor(currencyCode, {
+    minorUnits: currencyMinorUnits,
+    showDecimals,
+  });
+
+  const toneColor: Record<Exclude<MoneyTone, 'inherit'>, string> = {
+    income: theme.colors.income,
+    expense: theme.colors.expense,
+    // Neutral on purpose: a transfer is neither income nor expense.
+    transfer: theme.colors.transfer,
+    neutral: theme.colors.textPrimary,
+  };
+
+  return (
+    <Text
+      {...rest}
+      maxFontSizeMultiplier={theme.maxFontSizeMultiplier.amount}
+      accessibilityLabel={describeMoney(minor, currency)}
+      style={[
+        theme.amount[variant],
+        tone === 'inherit' ? null : { color: toneColor[tone] },
+        style,
+      ]}
+    >
+      {formatMoney(minor, currency, { signed, bare })}
+    </Text>
+  );
+}

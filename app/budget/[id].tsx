@@ -1,0 +1,196 @@
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Screen } from '@/components/ui/Screen';
+import { Card } from '@/components/ui/Card';
+import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
+import { Money } from '@/components/ui/Money';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ProgressRail } from '@/components/ui/ProgressRail';
+import { TransactionRow } from '@/components/ui/TransactionRow';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { ListCard, ICON_ROW_INSET } from '@/components/ui/ListCard';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { useTheme } from '@/theme/ThemeProvider';
+import { useDatabase } from '@/database/DatabaseProvider';
+import { useLedger } from '@/hooks/useLedger';
+import { useOverallBudgetProgress } from '@/hooks/useOverallBudgets';
+import { budgetsRepo } from '@/database/repositories/budgets';
+import { isWithin, formatPeriod } from '@/services/finance/dates';
+import { usePreferencesStore } from '@/store/preferences';
+
+export default function BudgetDetailScreen() {
+  const theme = useTheme();
+  const confirm = useConfirm();
+  const router = useRouter();
+  const db = useDatabase();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { accounts, categories, transactions, refresh } = useLedger();
+  const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
+  const [error, setError] = useState<string | null>(null);
+
+  const progress = useOverallBudgetProgress().find((p) => p.budget.id === id);
+
+  /**
+   * Exactly the transactions that produced the figure above — the same rule
+   * the calculation uses, so the list can never disagree with the total.
+   * This is what makes the number auditable rather than something to trust.
+   */
+  const counted = useMemo(() => {
+    if (!progress) return [];
+    return transactions.filter(
+      (r) =>
+        r.include_in_budget === 1 &&
+        (r.type === 'expense' || r.type === 'refund') &&
+        isWithin(r.occurred_on, progress.period)
+    );
+  }, [transactions, progress]);
+
+  /** Expenses in the period the user chose NOT to count. */
+  const excluded = useMemo(() => {
+    if (!progress) return [];
+    return transactions.filter(
+      (r) =>
+        r.include_in_budget === 0 &&
+        r.type === 'expense' &&
+        isWithin(r.occurred_on, progress.period)
+    );
+  }, [transactions, progress]);
+
+  if (!progress) {
+    return (
+      <Screen>
+        <Card>
+          <EmptyState
+            icon="chart-donut"
+            title="Budget not found"
+            body="It may have been deleted, or it does not apply to the current period."
+            actionLabel="Go back"
+            onAction={() => router.back()}
+          />
+        </Card>
+      </Screen>
+    );
+  }
+
+  const { budget, spent, remaining, percent, state, amount, exceededBy, includedCount } = progress;
+  const over = state === 'exceeded';
+  const categoryOf = (cid: string | null) => categories.find((c) => c.id === cid);
+
+  async function confirmDelete() {
+    const agreed = await confirm({
+      title: `Delete "${budget.name}"?`,
+      message: 'The budget is removed. Your transactions are not affected.',
+      confirmLabel: 'Delete',
+      destructive: true,
+    });
+    if (!agreed) return;
+
+    try {
+      budgetsRepo.remove(db, budget.id);
+      refresh();
+      router.back();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not delete the budget.');
+    }
+  }
+
+  const rowProps = (r: (typeof counted)[number]) => ({
+    row: r,
+    categoryName: categoryOf(r.category_id)?.name,
+    categoryIcon: categoryOf(r.category_id)?.icon,
+    categoryColor: categoryOf(r.category_id)?.color,
+    accountName: accounts.find((a) => a.id === r.account_id)?.name,
+    onPress: () => router.push({ pathname: '/transaction/[id]', params: { id: r.id } }),
+  });
+
+  return (
+    <Screen scroll>
+      <Card style={{ gap: theme.spacing.sm }}>
+        <AppText variant="micro" tone="secondary">
+          {formatPeriod(progress.period, startDay).toUpperCase()}
+        </AppText>
+        <Money minor={spent} variant="amountHero" tone={over ? 'expense' : 'neutral'} />
+        <ProgressRail
+          percent={percent}
+          status={over ? 'over' : state === 'warning' ? 'warning' : 'ok'}
+          height={10}
+          label={`${budget.name}: ${Math.round(percent)} percent used`}
+        />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <AppText variant="caption" tone="secondary">
+            {Math.round(percent)}% of <Money minor={amount} variant="amountCaption" tone="inherit" />
+          </AppText>
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            <AppText variant="caption" tone={over ? 'error' : 'secondary'}>
+              {over ? 'Over by' : 'Left'}
+            </AppText>
+            <Money
+              minor={over ? exceededBy : remaining}
+              variant="amountCaption"
+              tone={over ? 'expense' : 'neutral'}
+            />
+          </View>
+        </View>
+      </Card>
+
+      {over ? (
+        <Card style={{ borderColor: theme.colors.error, gap: theme.spacing.xs }}>
+          <AppText variant="label" tone="error">Over budget</AppText>
+          <AppText variant="caption" tone="secondary">
+            You have spent <Money minor={exceededBy} variant="amountCaption" tone="inherit" /> more
+            than planned. Nothing is blocked — this is just so you know.
+          </AppText>
+        </Card>
+      ) : null}
+
+      <SectionHeader title="What counted" count={includedCount} />
+      {counted.length === 0 ? (
+        <Card>
+          <EmptyState
+            compact
+            icon="chart-donut"
+            title="Nothing counted yet"
+            body="Expenses marked “count toward your budget” will be listed here."
+          />
+        </Card>
+      ) : (
+        <ListCard inset={ICON_ROW_INSET}>
+          {counted.slice(0, 50).map((r) => (
+            <TransactionRow key={r.id} {...rowProps(r)} />
+          ))}
+        </ListCard>
+      )}
+
+      {/* Shown so the number is explainable BOTH ways: what counted, and what
+          deliberately did not. */}
+      {excluded.length > 0 ? (
+        <>
+          <SectionHeader title="Not counted" count={excluded.length} />
+          <ListCard inset={ICON_ROW_INSET} style={{ opacity: 0.7 }}>
+            {excluded.slice(0, 20).map((r) => (
+              <TransactionRow key={r.id} {...rowProps(r)} />
+            ))}
+          </ListCard>
+          <AppText variant="caption" tone="secondary">
+            These expenses happened in this period but you chose not to count them.
+            Open one to change that.
+          </AppText>
+        </>
+      ) : null}
+
+      {error ? (
+        <AppText variant="label" tone="error" testID="budget-detail-error">{error}</AppText>
+      ) : null}
+
+      <Button
+        label="Delete budget"
+        intent="danger"
+        block
+        onPress={() => void confirmDelete()}
+        testID="delete-budget"
+      />
+    </Screen>
+  );
+}

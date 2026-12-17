@@ -1,0 +1,27 @@
+# The quick-add path: amount, category, save. Nothing else required.
+appId: com.dailymint.app
+---
+- launchApp:
+    clearState: false
+- tapOn:
+    id: "add"
+
+# Type defaults to Expense, account to the last used, date to today —
+# so an ordinary expense needs only an amount and a category.
+- assertVisible:
+    id: "type-expense"
+
+- tapOn: { id: "key-4" }
+- tapOn: { id: "key-8" }
+- tapOn: { id: "key-5" }
+
+- tapOn:
+    text: "Groceries"
+- tapOn:
+    id: "save"
+
+- assertVisible:
+    text: "Groceries"
+
+# An expense must render in the expense tone with a minus, never unsigned.
+- assertVisible: "-Rs 485"

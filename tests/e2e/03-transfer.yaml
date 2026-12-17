@@ -1,0 +1,40 @@
+# A transfer moves money between accounts WITHOUT changing total wealth.
+# This is the ledger's central invariant, asserted through the real UI.
+appId: com.dailymint.app
+---
+- launchApp:
+    clearState: false
+
+# Record what the headline balance says before anything moves.
+- assertVisible:
+    id: "see-accounts"
+- copyTextFrom:
+    id: "total-balance"
+
+- tapOn:
+    id: "add"
+- tapOn:
+    id: "type-transfer"
+
+# 10,000.00
+- tapOn: { id: "key-1" }
+- tapOn: { id: "key-0" }
+- tapOn: { id: "key-0" }
+- tapOn: { id: "key-0" }
+- tapOn: { id: "key-0" }
+
+- tapOn:
+    text: "Cash"
+    index: 0
+- tapOn:
+    text: "Meezan Bank"
+- tapOn:
+    id: "save"
+
+# The transfer is recorded...
+- assertVisible:
+    text: "Cash → Meezan Bank"
+
+# ...and the total is unchanged. If this fails, the ledger is wrong.
+- assertVisible:
+    text: "${maestro.copiedText}"

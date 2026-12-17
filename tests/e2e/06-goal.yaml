@@ -1,0 +1,32 @@
+# An EARMARK goal records intent and must NOT move any account balance.
+appId: com.dailymint.app
+---
+- launchApp:
+    clearState: false
+- tapOn:
+    text: "Budget"
+- tapOn:
+    id: "goals-link"
+- tapOn:
+    id: "create-goal"
+
+- tapOn: { id: "goal-name" }
+- inputText: "Laptop"
+- tapOn: { id: "goal-target" }
+- inputText: "200000"
+- tapOn: { id: "model-earmark" }
+- tapOn: { id: "save-goal" }
+
+- tapOn:
+    text: "Laptop"
+- tapOn: { id: "contribution-amount" }
+- inputText: "50000"
+- tapOn: { id: "add-contribution" }
+
+- assertVisible: "Rs 50,000"
+- assertVisible: "This records intent. It does not move money between your accounts."
+
+# Back on Home, the total balance must be untouched by the earmark.
+- tapOn:
+    text: "Home"
+- assertVisible: "Rs 100,000"

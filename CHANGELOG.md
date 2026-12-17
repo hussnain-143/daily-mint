@@ -1,0 +1,67 @@
+# Changelog
+
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+This project uses [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+Everything below is implemented in source. **Nothing has been built, signed,
+released or tested on a physical device.**
+
+### Added
+
+- Local-first architecture: encrypted SQLite, no backend, no network permission
+- Brand identity, design tokens and component library, light and dark themes
+- Onboarding: currency, financial month start, first account
+- Transactions: income, expenses, transfers, refunds, with a quick-add keypad
+- Accounts with derived balances, archiving that preserves history
+- Budgets: per-category limits, repeating periods, accumulating rollover
+- Savings goals: earmark and linked-account models, never mixed
+- Reports: trends, category analysis, savings rate, monthly summary
+- Backup and restore with full validation and atomic rollback
+- CSV export with formula-injection protection
+- Recurring transaction scheduling with duplicate prevention
+- App lock core: PIN rules, hashing, exponential lockout
+- 322 automated tests; security and accessibility audits that gate the build
+
+### Known gaps
+
+- App lock screen, PDF export and attachment handling are **not built**
+- Notifications, biometrics and file sharing are written but **never executed**
+- No screen has been rendered on a device or emulator
+- SQLCipher has not been verified at runtime
+- E2E flows are written but have never run
+- Whole-ledger loading costs ~265 ms at 50,000 transactions on a desktop;
+  see TESTING.md for the measurement and the recommended fix
+
+### Fixed
+
+- **Production builds no longer ship the `INTERNET` permission.** Expo's Android
+  template adds it automatically so the dev client can reach Metro, and it was
+  landing in the generated manifest while PRIVACY.md and the Play Data Safety
+  declaration both stated the app could not transmit data. Found by running
+  `expo prebuild` and reading the artifact — the earlier audit checked the Expo
+  config, which is not the same thing. Production builds now strip `INTERNET`
+  and `SYSTEM_ALERT_WINDOW`; development and preview builds keep them so the dev
+  client still works. A false Data Safety declaration is grounds for removal
+  from Play, so this was a release blocker rather than a tidy-up.
+- Added `npm run audit:manifest`, which regenerates a production manifest and
+  checks the artifact rather than the config.
+
+- **The shipped APK carried 26 permissions, not 4.** The notification library
+  merges its own manifest at build time, adding Firebase push
+  (`c2dm.RECEIVE`), Play install-attribution and 20 launcher-badge permissions
+  — none of them used, and the push one directly contradicting the privacy
+  policy. All are now blocked; the APK ships 8, each justifiable. Found by
+  dumping permissions from the built artifact, which the source-manifest audit
+  could not see. Added `npm run audit:apk`.
+- **`POST_NOTIFICATIONS` was never declared**, so on Android 13+ the permission
+  prompt could not appear and reminders would silently never arrive.
+
+### Security
+
+- Database encrypted with SQLCipher; app refuses to open if encryption is not
+  genuinely active
+- Database excluded from OS auto-backup, because the key does not travel with
+  an OS backup and a restored database would be unreadable
+- Over-the-air updates disabled so financial logic cannot change without review

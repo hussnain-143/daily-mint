@@ -1,0 +1,80 @@
+import { useState } from 'react';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Screen } from '@/components/ui/Screen';
+import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { CategoryEditor, type CategoryDraft } from '@/components/ui/CategoryEditor';
+import { useDatabase } from '@/database/DatabaseProvider';
+import { useLedger } from '@/hooks/useLedger';
+import { categoriesRepo, DuplicateCategoryError } from '@/database/repositories/categories';
+import type { CategoryIconKey, CategoryColorKey } from '@/domain/categoryIcons';
+
+export default function EditCategoryScreen() {
+  const router = useRouter();
+  const db = useDatabase();
+  const { refresh } = useLedger();
+  const { id } = useLocalSearchParams<{ id: string }>();
+
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const category = id ? categoriesRepo.findById(db, id) : undefined;
+
+  if (!category) {
+    return (
+      <Screen>
+        <Card>
+          <EmptyState
+            icon="shape-outline"
+            title="Category not found"
+            body="It may have been removed."
+            actionLabel="Go back"
+            onAction={() => router.back()}
+          />
+        </Card>
+      </Screen>
+    );
+  }
+
+  function submit(draft: CategoryDraft) {
+    if (saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      // The edit applies everywhere at once, because every screen reads the
+      // category from the same ledger snapshot rather than keeping a copy.
+      categoriesRepo.update(db, category!.id, {
+        name: draft.name,
+        icon: draft.icon,
+        color: draft.color,
+      });
+      refresh();
+      router.back();
+    } catch (e) {
+      setError(
+        e instanceof DuplicateCategoryError ? e.message
+        : e instanceof Error ? e.message
+        : 'Could not save that category.'
+      );
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Screen scroll>
+      <CategoryEditor
+        initial={{
+          name: category.name,
+          kind: category.kind,
+          icon: (category.icon ?? 'other') as CategoryIconKey,
+          color: (category.color ?? 'slate') as CategoryColorKey,
+        }}
+        lockKind
+        submitLabel="Save changes"
+        error={error}
+        saving={saving}
+        onSubmit={submit}
+      />
+    </Screen>
+  );
+}
