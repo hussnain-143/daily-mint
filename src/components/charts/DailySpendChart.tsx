@@ -1,0 +1,145 @@
+import { View } from 'react-native';
+import Svg, { Rect, Line, Text as SvgText } from 'react-native-svg';
+import { useTheme } from '@/theme/ThemeProvider';
+import { AppText } from '@/components/ui/AppText';
+import { Money } from '@/components/ui/Money';
+import type { DayPoint } from '@/services/finance/reports';
+
+/**
+ * One bar per day of the period, with the average drawn across it.
+ *
+ * Scaling is the whole difficulty here. A single large day — one rent payment
+ * in a month of small ones — flattens every other bar to nothing on a linear
+ * scale, which is exactly what happened on device. The honest fixes are a
+ * MINIMUM height for any day that had spending, so it is visible as "some"
+ * rather than "none", and labelling the peak so the scale is explicit. A log
+ * scale would make the bars easier to compare and the amounts a lie.
+ *
+ * The axis still starts at zero. Only the bar heights are floored, never the
+ * baseline.
+ */
+export function DailySpendChart({
+  days,
+  height = 150,
+  /** Dim days after this one — a period in progress has an unfinished tail. */
+  today,
+}: {
+  days: DayPoint[];
+  height?: number;
+  today?: string;
+}) {
+  const theme = useTheme();
+
+  const spent = days.filter((d) => d.expense > 0);
+  if (spent.length === 0) {
+    return (
+      <View style={{ height, alignItems: 'center', justifyContent: 'center' }}>
+        <AppText variant="caption" tone="secondary">
+          Nothing spent in this period yet.
+        </AppText>
+      </View>
+    );
+  }
+
+  const width = 320;
+  const padTop = 14;
+  const padBottom = 20;
+  const plot = height - padTop - padBottom;
+  const max = Math.max(...days.map((d) => d.expense));
+  const slot = width / days.length;
+  const barW = Math.max(3, Math.min(10, slot - 2.5));
+
+  /** Averaged over days that HAVE elapsed, not the whole period. */
+  const elapsed = today ? days.filter((d) => d.date <= today) : days;
+  const average =
+    elapsed.length > 0
+      ? Math.round(elapsed.reduce((sum, d) => sum + d.expense, 0) / elapsed.length)
+      : 0;
+
+  const yOf = (value: number) => padTop + plot - (max === 0 ? 0 : (value / max) * plot);
+  const averageY = yOf(average);
+  const busiest = days.reduce((a, b) => (b.expense > a.expense ? b : a));
+
+  /** Day numbers under the axis, sparse enough not to collide. */
+  const ticks = days.filter((d) => d.day === 1 || d.day % 7 === 0);
+
+  return (
+    <View style={{ gap: theme.spacing.sm }}>
+      <Svg
+        width="100%"
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        accessibilityRole="image"
+        accessibilityLabel={
+          `Daily spending across ${days.length} days. Highest was day ${busiest.day}. ` +
+          `The daily average is ${Math.round(average / 100)}.`
+        }
+      >
+        {/* The top of the scale, stated. Without it a tall bar means nothing. */}
+        <SvgText x={0} y={9} fontSize={9} fill={theme.colors.textSecondary}>
+          {`${Math.round(max / 100).toLocaleString()}`}
+        </SvgText>
+        <Line
+          x1={0} y1={padTop + plot} x2={width} y2={padTop + plot}
+          stroke={theme.colors.border} strokeWidth={1}
+        />
+
+        {days.map((d, i) => {
+          const full = (d.expense / max) * plot;
+          // Floored so a small day reads as "some", not "none".
+          const h = d.expense > 0 ? Math.max(3, full) : 0;
+          const future = today !== undefined && d.date > today;
+          const peak = d.date === busiest.date;
+          return (
+            <Rect
+              key={d.date}
+              x={i * slot + (slot - barW) / 2}
+              y={padTop + plot - h}
+              width={barW}
+              height={h}
+              rx={1.5}
+              fill={theme.colors.expenseGraphic}
+              // The peak is solid; ordinary days are the same hue, quieter.
+              opacity={future ? 0.18 : peak ? 1 : 0.5}
+            />
+          );
+        })}
+
+        {average > 0 ? (
+          <Line
+            x1={0} y1={averageY} x2={width} y2={averageY}
+            stroke={theme.colors.brand}
+            strokeWidth={2}
+            strokeDasharray="5 3"
+          />
+        ) : null}
+
+        {ticks.map((d) => (
+          <SvgText
+            key={d.date}
+            x={days.indexOf(d) * slot + slot / 2}
+            y={height - 5}
+            fontSize={9}
+            textAnchor="middle"
+            fill={theme.colors.textSecondary}
+          >
+            {d.day}
+          </SvgText>
+        ))}
+      </Svg>
+
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 }}>
+          <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: theme.colors.brand }} />
+          <AppText variant="caption" tone="secondary">Average</AppText>
+          <Money minor={average} variant="amountCaption" />
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <View style={{ width: 8, height: 8, borderRadius: 2, backgroundColor: theme.colors.expenseGraphic }} />
+          <AppText variant="caption" tone="secondary">Day {busiest.day}</AppText>
+          <Money minor={busiest.expense} variant="amountCaption" tone="expense" />
+        </View>
+      </View>
+    </View>
+  );
+}

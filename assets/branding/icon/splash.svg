@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1242 2688" width="1242" height="2688" role="img" aria-label="Daily Mint">
+  <!-- Splash: static, centred mark. No animation, no tagline, no spinner. -->
+  <rect width="1242" height="2688" fill="#F8F9F7"/>
+  <g transform="translate(471 1194) scale(6.25)"><path d="M8 40C8 18 18 8 40 8c0 22-10 32-32 32Z" fill="#176B4D"/><path d="M12 35h7v-7h7v-7h7v-7" fill="none" stroke="#B8E6CE" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>

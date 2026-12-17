@@ -1,0 +1,762 @@
+import { useMemo, useState } from 'react';
+import { View, Pressable, ScrollView, TextInput } from 'react-native';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { Screen } from '@/components/ui/Screen';
+import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
+import { Money, useMoneyFormatter } from '@/components/ui/Money';
+import { AmountKeypad } from '@/components/ui/AmountKeypad';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { DatePicker } from '@/components/ui/DatePicker';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { CategoryIcon } from '@/components/ui/CategoryIcon';
+import { useTheme } from '@/theme/ThemeProvider';
+import { useDatabase } from '@/database/DatabaseProvider';
+import { useLedger, useActiveAccounts } from '@/hooks/useLedger';
+import { useNotifications } from '@/hooks/useNotifications';
+import { transactionsRepo } from '@/database/repositories/transactions';
+import { isAdjustmentCategory } from '@/database/repositories/categories';
+import { parseAmount, toDecimalString } from '@/services/finance/money';
+import { checkOverdraft, balanceExcluding, pendingDelta } from '@/services/finance/overdraft';
+import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { useToast } from '@/components/ui/Toast';
+import { todayIso, addDays, financialPeriod } from '@/services/finance/dates';
+import { accountSummaries, toLedgerEntry } from '@/services/finance/ledger';
+import { transactionSchema, fieldErrors } from '@/validation/transaction';
+import { useDateFormat } from '@/hooks/useDateFormat';
+import { usePreferencesStore } from '@/store/preferences';
+import { defaultIncludeInBudget, toOverallBudget } from '@/services/finance/overallBudget';
+import type { TransactionType } from '@/domain/transaction';
+
+type Entry = Extract<TransactionType, 'income' | 'expense' | 'transfer'>;
+
+const TYPES = [
+  { value: 'expense' as const, label: 'Expense' },
+  { value: 'income' as const, label: 'Income' },
+  { value: 'transfer' as const, label: 'Transfer' },
+];
+
+/**
+ * Add or edit a transaction.
+ *
+ * One screen for both: an edit must apply exactly the same validation as a
+ * create, and a second copy of this form would inevitably drift from it. The
+ * `id` param decides which it is.
+ *
+ * Adding is designed around one target: recording an ordinary expense in
+ * under five seconds. The keypad is focused on open, the type defaults to
+ * Expense, the account to the last used, the date to today, and the common
+ * categories sit as chips above the keypad. Amount → chip → Save.
+ */
+export default function TransactionFormScreen() {
+  const theme = useTheme();
+  const formatDate = useDateFormat();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const confirm = useConfirm();
+  const toast = useToast();
+  // A dialog message is a string, so <Money> cannot go there.
+  const moneyText = useMoneyFormatter();
+  const db = useDatabase();
+  const { categories, budgets, transactions, refresh } = useLedger();
+  const { checkBudgetAlerts } = useNotifications();
+  const accounts = useActiveAccounts();
+  const params = useLocalSearchParams<{ type?: string; id?: string }>();
+
+  /** The row being edited, if any. Absent means this is a new transaction. */
+  const existing = params.id ? transactions.find((t) => t.id === params.id) : undefined;
+  const isEditing = existing !== undefined;
+  const { currencyCode, currencyMinorUnits, financialMonthStartDay } = usePreferencesStore();
+
+  /**
+   * Initialised ONCE from the row being edited. Lazy initialisers rather than
+   * an effect, so the form never renders with blank values and then jumps —
+   * and so the user's own edits are never overwritten by a re-render.
+   */
+  const [type, setType] = useState<Entry>(() => {
+    if (existing && existing.type !== 'refund') return existing.type;
+    return params.type === 'income' || params.type === 'transfer' ? params.type : 'expense';
+  });
+  const [raw, setRaw] = useState(() =>
+    existing ? toDecimalString(existing.amount, existing.currency_minor_units) : ''
+  );
+  const [accountId, setAccountId] = useState(() => existing?.account_id ?? accounts[0]?.id ?? '');
+  const [counterAccountId, setCounterAccountId] = useState(
+    () => existing?.counter_account_id ?? accounts[1]?.id ?? ''
+  );
+  const [categoryId, setCategoryId] = useState(() => existing?.category_id ?? '');
+  const [occurredOn, setOccurredOn] = useState(() => existing?.occurred_on ?? todayIso());
+  const [description, setDescription] = useState(() => existing?.description ?? '');
+  // An edit opens with the details already visible: the user came here to
+  // change something, and hiding half the fields behind a disclosure would
+  // make them hunt for it.
+  const [showMore, setShowMore] = useState(isEditing);
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Defaults ON only when a budget actually applies to this date. A switch
+  // that is on while doing nothing is worse than one that is off.
+  // Keyed on the DATE, not a freshly built period object: this recomputed on
+  // every keystroke of the amount field, which does not change the date.
+  const budgetApplies = useMemo(
+    () =>
+      defaultIncludeInBudget(
+        budgets.map(toOverallBudget),
+        financialPeriod(occurredOn, financialMonthStartDay)
+      ),
+    [budgets, occurredOn, financialMonthStartDay]
+  );
+
+  const [includeInBudget, setIncludeInBudget] = useState(
+    () => existing?.include_in_budget !== 0
+  );
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  /**
+   * Whether anything has been typed that is not yet saved.
+   *
+   * For a NEW record, any amount or detail counts. For an EDIT, only a change
+   * from what is stored counts — opening a transaction and backing straight
+   * out must not interrogate the user about discarding nothing.
+   */
+  const hasUnsavedChanges = isEditing
+    ? raw !== toDecimalString(existing!.amount, existing!.currency_minor_units) ||
+      accountId !== (existing!.account_id ?? '') ||
+      categoryId !== (existing!.category_id ?? '') ||
+      occurredOn !== existing!.occurred_on ||
+      description !== (existing!.description ?? '') ||
+      includeInBudget !== (existing!.include_in_budget !== 0)
+    : raw.trim() !== '' || description.trim() !== '';
+
+  const { leave } = useUnsavedChanges(hasUnsavedChanges && !saving);
+
+  const minor = useMemo(
+    () =>
+      parseAmount(raw, {
+        code: currencyCode,
+        minorUnits: currencyMinorUnits,
+        symbol: '',
+        showDecimals: true,
+      }),
+    [raw, currencyCode, currencyMinorUnits]
+  );
+
+  // Every account with what is actually in it, from the one balance
+  // implementation — so the figure beside the account picker can never
+  // disagree with the same account's figure on the dashboard.
+  const balances = useMemo(
+    () => accountSummaries(accounts, transactions),
+    [accounts, transactions]
+  );
+
+  const relevant = useMemo(
+    () =>
+      categories.filter(
+        (c) =>
+          c.kind === (type === 'income' ? 'income' : 'expense') &&
+          // Reserved for balance corrections. Choosing it for a real purchase
+          // would quietly drop that purchase out of every report.
+          !isAdjustmentCategory(c.id)
+      ),
+    [categories, type]
+  );
+
+  function save() {
+    if (saving) return; // a double tap must never write twice
+
+    const input = {
+      type,
+      amount: minor ?? 0,
+      accountId,
+      occurredOn,
+      description: description.trim() || null,
+      ...(type === 'transfer'
+        ? { counterAccountId, categoryId: null }
+        : { categoryId, counterAccountId: null }),
+    };
+
+    const parsed = transactionSchema.safeParse(input);
+    if (!parsed.success) {
+      // Input is deliberately NOT cleared: the user keeps what they typed.
+      setErrors(fieldErrors(parsed.error));
+      return;
+    }
+
+    /*
+     * Would this take the paying account below zero?
+     *
+     * Asked, not enforced. An account CAN be overdrawn and the app must be
+     * able to record that; what it should not do is let an accident through
+     * silently. Accounts configured for overdraft are never asked.
+     *
+     * `balanceExcluding` drops the row being edited, so raising an expense
+     * from Rs 3,000 to Rs 5,000 is checked against Rs 5,000 leaving the
+     * account — not Rs 8,000. Without that, an affordable edit would be
+     * questioned for money that was never going to leave twice.
+     */
+    const source = accounts.find((a) => a.id === parsed.data.accountId);
+    if (source && source.allow_overdraft !== 1) {
+      const outcome = checkOverdraft({
+        balanceWithout: balanceExcluding(
+          source.opening_balance,
+          source.id,
+          transactions.map((t) => ({ ...toLedgerEntry(t), id: t.id })),
+          existing?.id
+        ),
+        delta: pendingDelta(parsed.data.type, parsed.data.amount),
+        allowOverdraft: false,
+      });
+
+      if (outcome.kind === 'overdraws') {
+        void confirmOverdraft(source.name, outcome.resulting, () => commit(parsed.data));
+        return;
+      }
+    }
+
+    commit(parsed.data);
+  }
+
+  /** Ask, then save only on a yes. The form keeps everything either way. */
+  async function confirmOverdraft(
+    accountName: string,
+    resulting: number,
+    onAgreed: () => void
+  ) {
+    const agreed = await confirm({
+      title: `This takes ${accountName} below zero`,
+      message: `${accountName} would be at ${moneyText(resulting)}. Record it anyway, or go back and change the amount.`,
+      // One word: "Record anyway" wrapped onto two lines in the dialog.
+      confirmLabel: 'Record',
+    });
+    if (agreed) onAgreed();
+  }
+
+  function commit(data: ReturnType<typeof transactionSchema.parse>) {
+    setSaving(true);
+    const payload = {
+      ...data,
+      currencyCode,
+      currencyMinorUnits,
+      // Only meaningful for expenses; income and transfers never count.
+      //
+      // Deliberately NOT ANDed with `budgetApplies`. Doing so stored 0 for every
+      // expense recorded before a budget existed, and those expenses then stayed
+      // permanently invisible to a budget created later — the figure read Rs 0
+      // and no amount of toggling could recover it. We store the USER'S INTENT;
+      // whether a budget exists for the date is decided at calculation time by
+      // `countsTowardsBudget`, which is where that question belongs.
+      includeInBudget: type === 'expense' ? includeInBudget : false,
+    };
+
+    try {
+      if (existing) {
+        transactionsRepo.update(db, existing.id, payload);
+      } else {
+        transactionsRepo.create(db, payload);
+      }
+    } catch (error) {
+      // The database refused it. Surface the reason rather than failing
+      // silently, and never report success before the write is confirmed.
+      setErrors({ form: error instanceof Error ? error.message : 'Could not save.' });
+      setSaving(false);
+      return;
+    }
+
+    refresh();
+    // Balances, budgets and reports all recompute from the refreshed ledger.
+    // A threshold may have just been crossed either way — editing an amount
+    // up can push a budget over just as a new expense can.
+    void checkBudgetAlerts();
+
+    /*
+     * Confirm the save, AFTER the write is confirmed and never before.
+     *
+     * Until now a successful save and a silently failed one looked identical:
+     * the screen simply closed. The toast names the amount so the user can
+     * see that what was recorded is what they typed.
+     */
+    toast(
+      `${isEditing ? 'Updated' : 'Saved'} ${typeLabel.toLowerCase()} of ${moneyText(data.amount)}`
+    );
+    router.back();
+  }
+
+  // Errors already shown next to their own field.
+  const SHOWN = ['amount', 'categoryId', 'counterAccountId'];
+  const unshownErrors = Object.entries(errors)
+    .filter(([field]) => !SHOWN.includes(field))
+    .map(([, message]) => message);
+
+  // An account is required for ANY transaction. With none, Save could never
+  // succeed, so it is disabled and the reason is stated instead of letting the
+  // user type an amount and tap a button that silently does nothing.
+  const hasAccount = accounts.length > 0;
+  const canSave = hasAccount && minor !== null && minor > 0;
+
+  if (!hasAccount) {
+    return (
+      // `topInset`: this screen runs with headerShown: false, so nothing above
+      // it has padded for the status bar.
+      <Screen topInset>
+        <Card>
+          <EmptyState
+            icon="cash-plus"
+            title="Add an account first"
+            body="Daily Mint records every transaction against an account, so you need at least one before you can save anything."
+            actionLabel="Create an account"
+            onAction={() => router.replace('/accounts/new')}
+          />
+        </Card>
+      </Screen>
+    );
+  }
+
+  /*
+   * THREE FIXED REGIONS, not one long scroll.
+   *
+   * Top holds the decisions that frame the entry — what kind of record, which
+   * account, and the amount as it is typed. Those must never scroll away: the
+   * account in particular was previously buried behind "More details", so it
+   * was entirely possible to record an expense against the wrong account and
+   * have nothing on screen contradict you.
+   *
+   * The middle scrolls, because category lists and optional fields grow.
+   *
+   * The bottom pins the keypad and Save above the system navigation. The
+   * thumb stays in one place for the whole interaction, which is what makes
+   * one-handed entry work.
+   */
+  const typeLabel = type === 'expense' ? 'Expense' : type === 'income' ? 'Income' : 'Transfer';
+  const selectedBalance =
+    balances.find((b) => b.account.id === accountId)?.balance ?? 0;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      {/* ── TOP ─────────────────────────────────────────────────────────── */}
+      <View
+        style={{
+          paddingTop: insets.top + theme.spacing.sm,
+          paddingHorizontal: theme.spacing.base,
+          gap: theme.spacing.sm,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+          <Pressable
+            /* The same guarded exit as the hardware back button: two ways out
+               of a form with different rules is its own kind of bug. */
+            onPress={() => void leave()}
+            accessibilityRole="button"
+            accessibilityLabel="Close without saving"
+            testID="close"
+            style={{
+              width: theme.hitTarget.min,
+              height: theme.hitTarget.min,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginLeft: -theme.spacing.sm,
+            }}
+          >
+            <MaterialCommunityIcons name="close" size={24} color={theme.colors.textSecondary} />
+          </Pressable>
+          <AppText variant="title3" style={{ flex: 1 }}>
+            {isEditing ? `Edit ${typeLabel.toLowerCase()}` : `New ${typeLabel.toLowerCase()}`}
+          </AppText>
+        </View>
+
+        {/* Available when editing too: recording an expense as income is an
+            easy slip, and the fix should be correcting the record rather than
+            deleting it and losing its history. Changing the type clears the
+            category, since categories do not cross between income and
+            expense. */}
+        <SegmentedControl
+          segments={TYPES}
+          value={type}
+          onChange={(t) => {
+            setType(t);
+            setCategoryId('');
+            setErrors({});
+          }}
+          testIDPrefix="type"
+        />
+
+        {/* The account, and what is in it. Always visible. */}
+        {type === 'transfer' ? (
+          <View style={{ gap: theme.spacing.sm }}>
+            <AccountPicker label="FROM" accounts={accounts} value={accountId} onChange={setAccountId} testID="from" />
+            <AccountPicker label="TO" accounts={accounts} value={counterAccountId} onChange={setCounterAccountId} testID="to" />
+          </View>
+        ) : (
+          <AccountPicker
+            label={type === 'income' ? 'INTO ACCOUNT' : 'PAID FROM'}
+            accounts={accounts}
+            value={accountId}
+            onChange={setAccountId}
+            testID="account"
+          />
+        )}
+
+        {type !== 'transfer' ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
+            <AppText variant="caption" tone="secondary">
+              Balance
+            </AppText>
+            <Money
+              minor={selectedBalance}
+              variant="amountCaption"
+              tone={selectedBalance < 0 ? 'expense' : 'neutral'}
+            />
+          </View>
+        ) : null}
+
+        {/* ── CENTRE: the amount ───────────────────────────────────────── */}
+        <View style={{ alignItems: 'center', paddingVertical: theme.spacing.sm }}>
+          <Money
+            minor={minor ?? 0}
+            variant="amountHero"
+            tone={type === 'expense' ? 'expense' : type === 'income' ? 'income' : 'transfer'}
+          />
+          {errors.amount ? (
+            <AppText variant="caption" tone="error" testID="error-amount">
+              {errors.amount}
+            </AppText>
+          ) : null}
+        </View>
+      </View>
+
+      {/* ── MIDDLE: scrolls ─────────────────────────────────────────────── */}
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingHorizontal: theme.spacing.base,
+          paddingBottom: theme.spacing.base,
+          gap: theme.spacing.base,
+        }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {errors.counterAccountId ? (
+          <AppText variant="caption" tone="error" testID="error-counter">
+            {errors.counterAccountId}
+          </AppText>
+        ) : null}
+
+        {type !== 'transfer' ? (
+          <View style={{ gap: theme.spacing.sm }}>
+            <AppText variant="micro" tone="secondary">
+              CATEGORY
+            </AppText>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+                {relevant.map((c) => {
+                  const active = c.id === categoryId;
+                  return (
+                    <Pressable
+                      key={c.id}
+                      onPress={() => { setCategoryId(c.id); setErrors({}); }}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: active }}
+                      testID={`cat-${c.id}`}
+                      style={{
+                        minHeight: theme.hitTarget.min,
+                        paddingHorizontal: theme.spacing.base,
+                        justifyContent: 'center',
+                        borderRadius: theme.radius.pill,
+                        borderWidth: theme.borderWidth.hairline,
+                        borderColor: active ? theme.colors.brand : theme.colors.border,
+                        backgroundColor: active ? theme.colors.brandSubtle : theme.colors.surface,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+                        <CategoryIcon icon={c.icon} color={c.color} size={24} circle={false} />
+                        <AppText variant="label" tone={active ? 'brand' : 'secondary'}>
+                          {c.name}
+                        </AppText>
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+            {errors.categoryId ? (
+              <AppText variant="caption" tone="error" testID="error-category">
+                {errors.categoryId}
+              </AppText>
+            ) : null}
+          </View>
+        ) : null}
+
+        {/*
+          The date, always visible rather than hidden behind a disclosure.
+          It defaults to today; the two commonest corrections by far are
+          "yesterday" and stepping back a day or two, so those are one tap.
+        */}
+        <View style={{ gap: theme.spacing.sm }}>
+          <AppText variant="micro" tone="secondary">
+            DATE
+          </AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+            <Pressable
+              onPress={() => setOccurredOn(addDays(occurredOn, -1))}
+              accessibilityRole="button"
+              accessibilityLabel="One day earlier"
+              testID="date-back"
+              style={{
+                width: theme.hitTarget.min,
+                height: theme.hitTarget.min,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: theme.radius.md,
+                borderWidth: theme.borderWidth.hairline,
+                borderColor: theme.colors.border,
+              }}
+            >
+              <MaterialCommunityIcons name="chevron-left" size={24} color={theme.colors.textPrimary} />
+            </Pressable>
+            <Pressable
+              onPress={() => setDatePickerOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Date: ${formatDate(occurredOn)}. Opens a calendar.`}
+              testID="date-value"
+              style={{
+                flex: 1,
+                minHeight: theme.hitTarget.min,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <AppText variant="label">
+                {occurredOn === todayIso() ? 'Today' : formatDate(occurredOn)}
+              </AppText>
+            </Pressable>
+            {/* A future date is accepted but never the default, and stepping
+                past today is blocked rather than silently allowed — a dated
+                record in the future quietly distorts the current period. */}
+            <Pressable
+              onPress={() => {
+                const next = addDays(occurredOn, 1);
+                if (next <= todayIso()) setOccurredOn(next);
+              }}
+              disabled={occurredOn >= todayIso()}
+              accessibilityRole="button"
+              accessibilityLabel="One day later"
+              accessibilityState={{ disabled: occurredOn >= todayIso() }}
+              testID="date-forward"
+              style={{
+                width: theme.hitTarget.min,
+                height: theme.hitTarget.min,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: theme.radius.md,
+                borderWidth: theme.borderWidth.hairline,
+                borderColor: theme.colors.border,
+                opacity: occurredOn >= todayIso() ? 0.4 : 1,
+              }}
+            >
+              <MaterialCommunityIcons name="chevron-right" size={24} color={theme.colors.textPrimary} />
+            </Pressable>
+          </View>
+          {occurredOn !== todayIso() ? (
+            <Button
+              label="Back to today"
+              intent="ghost"
+              testID="date-today"
+              onPress={() => setOccurredOn(todayIso())}
+            />
+          ) : null}
+        </View>
+
+      {/*
+        Shown for every expense. It was previously hidden whenever no budget
+        covered the date, which silently recorded the expense as excluded — so
+        a budget created afterwards counted nothing. The choice is now always
+        captured; when no budget applies we say so instead of hiding it.
+      */}
+      {type === 'expense' ? (
+        <Pressable
+          onPress={() => setIncludeInBudget((v) => !v)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: includeInBudget }}
+          accessibilityLabel="Count this expense toward your budget"
+          testID="include-in-budget"
+          style={{
+            minHeight: theme.hitTarget.min,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: theme.spacing.base,
+            borderRadius: theme.radius.md,
+            borderWidth: theme.borderWidth.hairline,
+            borderColor: theme.colors.border,
+            backgroundColor: theme.colors.surface,
+          }}
+        >
+          <View style={{ flex: 1, paddingRight: theme.spacing.base, paddingVertical: theme.spacing.sm }}>
+            <AppText variant="body">Include in budget</AppText>
+            <AppText variant="caption" tone="secondary">
+              {budgetApplies
+                ? 'Count this expense toward your monthly budget.'
+                : 'No budget covers this date yet. Your choice is saved and applies if you create one.'}
+            </AppText>
+          </View>
+          <View
+            style={{
+              width: 48, height: 28, borderRadius: theme.radius.pill, padding: 3,
+              backgroundColor: includeInBudget ? theme.colors.brand : theme.colors.surfaceMuted,
+              alignItems: includeInBudget ? 'flex-end' : 'flex-start',
+            }}
+          >
+            <View style={{ width: 22, height: 22, borderRadius: theme.radius.pill, backgroundColor: theme.colors.surface }} />
+          </View>
+        </Pressable>
+      ) : null}
+
+      {/*
+        Only the label is optional now. The date and the account used to live
+        behind this disclosure; both are decisions a user must be able to SEE
+        without hunting, so they have moved up into the always-visible region.
+        What is left here is genuinely incidental.
+      */}
+      {showMore ? (
+        <View style={{ gap: theme.spacing.sm }}>
+          <AppText variant="micro" tone="secondary">
+            NOTE
+          </AppText>
+          <TextInput
+            value={description}
+            onChangeText={setDescription}
+            placeholder="What was it for? (optional)"
+            placeholderTextColor={theme.colors.textDisabled}
+            accessibilityLabel="Description"
+            testID="description"
+            style={{
+              height: theme.control.inputHeight,
+              paddingHorizontal: theme.spacing.md,
+              borderRadius: theme.radius.md,
+              borderWidth: theme.borderWidth.hairline,
+              borderColor: theme.colors.borderStrong,
+              color: theme.colors.textPrimary,
+              ...theme.text.body,
+            }}
+          />
+        </View>
+      ) : (
+        <Button label="Add a note" intent="ghost" onPress={() => setShowMore(true)} testID="more" />
+      )}
+
+      {/*
+        Catch-all. Previously only amount, category and counterAccount were
+        rendered, so a failure on accountId or occurredOn set an error that
+        NOTHING displayed — the user tapped Save and the screen just sat there.
+        Rendering whatever is left means a silent failure is now impossible.
+      */}
+      {unshownErrors.length > 0 ? (
+        <View style={{ gap: theme.spacing.xs }}>
+          {unshownErrors.map((message) => (
+            <AppText key={message} variant="label" tone="error" testID="error-form">
+              {message}
+            </AppText>
+          ))}
+        </View>
+      ) : null}
+
+      </ScrollView>
+
+      <DatePicker
+        visible={datePickerOpen}
+        value={occurredOn}
+        // A future-dated record quietly distorts the current period, so the
+        // calendar refuses what the steppers already refuse.
+        maxDate={todayIso()}
+        onClose={() => setDatePickerOpen(false)}
+        onSelect={(date) => {
+          setOccurredOn(date);
+          setDatePickerOpen(false);
+        }}
+      />
+
+      {/* ── BOTTOM: keypad and Save, pinned above the system navigation ── */}
+      <View
+        style={{
+          paddingHorizontal: theme.spacing.base,
+          paddingTop: theme.spacing.sm,
+          paddingBottom: insets.bottom + theme.spacing.sm,
+          gap: theme.spacing.sm,
+          backgroundColor: theme.colors.surface,
+          borderTopWidth: theme.borderWidth.hairline,
+          borderTopColor: theme.colors.border,
+        }}
+      >
+        <AmountKeypad value={raw} onChange={(v) => { setRaw(v); setErrors({}); }} minorUnits={currencyMinorUnits} />
+        <Button
+          label={isEditing ? 'Save changes' : `Save ${typeLabel}`}
+          block
+          onPress={save}
+          loading={saving}
+          disabled={!canSave || saving}
+          testID="save"
+        />
+      </View>
+    </View>
+  );
+}
+
+function AccountPicker({
+  label,
+  accounts,
+  value,
+  onChange,
+  testID,
+}: {
+  label: string;
+  accounts: { id: string; name: string; icon: string | null; color: string | null }[];
+  value: string;
+  onChange: (id: string) => void;
+  testID: string;
+}) {
+  const theme = useTheme();
+  return (
+    <View style={{ gap: theme.spacing.xs }}>
+      <AppText variant="micro" tone="secondary">
+        {label}
+      </AppText>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+          {accounts.map((a) => {
+            const active = a.id === value;
+            return (
+              <Pressable
+                key={a.id}
+                onPress={() => onChange(a.id)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: active }}
+                testID={`${testID}-${a.id}`}
+                style={{
+                  minHeight: theme.hitTarget.min,
+                  paddingHorizontal: theme.spacing.base,
+                  justifyContent: 'center',
+                  borderRadius: theme.radius.pill,
+                  borderWidth: theme.borderWidth.hairline,
+                  borderColor: active ? theme.colors.brand : theme.colors.border,
+                  backgroundColor: active ? theme.colors.brandSubtle : theme.colors.surface,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+                  {/* The account's own face, so the one being paid from is
+                      recognisable at a glance rather than read as text. */}
+                  <CategoryIcon icon={a.icon} color={a.color} size={22} circle={false} />
+                  <AppText variant="label" tone={active ? 'brand' : 'secondary'}>
+                    {a.name}
+                  </AppText>
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}

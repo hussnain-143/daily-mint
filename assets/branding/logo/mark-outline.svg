@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" role="img" aria-label="Daily Mint">
+  <!-- Outline variant: over photography or busy surfaces. -->
+  <path d="M8 40C8 18 18 8 40 8c0 22-10 32-32 32Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M12 35h7v-7h7v-7h7v-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
