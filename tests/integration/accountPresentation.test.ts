@@ -96,14 +96,15 @@ describe('the face appears where accounts are shown', () => {
   it.each([
     ['src/components/ui/AccountCard.tsx'],
     ['app/accounts/[id].tsx'],
-    ['app/transaction/new.tsx'],
+    // The form's account picker is its own memoised component now.
+    ['src/components/ui/AccountChips.tsx'],
   ])('%s renders it', (file) => {
     expect(read(file)).toContain('<CategoryIcon');
   });
 
   it('the transaction form carries it on the account picker', () => {
-    const form = read('app/transaction/new.tsx');
-    expect(form).toContain('icon: string | null; color: string | null');
+    expect(read('app/transaction/new.tsx')).toContain('<AccountChips');
+    expect(read('src/components/ui/AccountChips.tsx')).toContain('icon: string | null;');
   });
 });
 

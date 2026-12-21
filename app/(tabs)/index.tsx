@@ -10,7 +10,7 @@ import { TransactionRow } from '@/components/ui/TransactionRow';
 import { BalanceHero } from '@/components/ui/BalanceHero';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { StatCard } from '@/components/ui/StatCard';
-import { BudgetPaceCard } from '@/components/ui/BudgetPaceCard';
+import { BudgetOverviewCard } from '@/components/ui/BudgetOverviewCard';
 import { ProgressRail } from '@/components/ui/ProgressRail';
 import { ListCard, ICON_ROW_INSET } from '@/components/ui/ListCard';
 import { BalanceSparkline } from '@/components/charts/BalanceSparkline';
@@ -20,8 +20,8 @@ import { palette } from '@/theme';
 import { useLedger } from '@/hooks/useLedger';
 import { useGoalProgress } from '@/hooks/useGoals';
 import { useOverallBudgetProgress } from '@/hooks/useOverallBudgets';
-import { periodSummary, toLedgerEntry, toAccountSeed } from '@/services/finance/ledger';
-import { balanceTrend } from '@/services/finance/reports';
+import { periodSummary, toLedgerEntry, toAccountSeed, toEarmark } from '@/services/finance/ledger';
+import { balanceTrend, categoryAnalysis } from '@/services/finance/reports';
 import { spendPace } from '@/services/finance/pace';
 import { budgetsNeedingAttention } from '@/services/finance/overallBudget';
 import { financialPeriod, shiftPeriod, formatPeriod, todayIso } from '@/services/finance/dates';
@@ -33,15 +33,15 @@ export default function HomeScreen() {
   // A caption is a string, so <Money> cannot go there — but the formatting
   // must still come from the one formatter, not a hand-built "Rs " prefix.
   const moneyText = useMoneyFormatter();
-  const { accounts, categories, transactions } = useLedger();
+  const { accounts, categories, transactions, contributions } = useLedger();
   const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
 
   const [period, setPeriod] = useState(() => financialPeriod(todayIso(), startDay));
   const [addOpen, setAddOpen] = useState(false);
 
   const summary = useMemo(
-    () => periodSummary(accounts, transactions, period),
-    [accounts, transactions, period]
+    () => periodSummary(accounts, transactions, period, contributions),
+    [accounts, transactions, period, contributions]
   );
   const budgets = useOverallBudgetProgress(period);
   const alerts = budgetsNeedingAttention(budgets);
@@ -50,9 +50,20 @@ export default function HomeScreen() {
   const entries = useMemo(() => transactions.map(toLedgerEntry), [transactions]);
 
   const seeds = useMemo(() => accounts.map(toAccountSeed), [accounts]);
+  const earmarks = useMemo(() => contributions.map(toEarmark), [contributions]);
+  /** Where this period's spending went, for the ring around the budget disc. */
+  const gaugeSlices = useMemo(
+    () =>
+      categoryAnalysis(entries, period, startDay).map((l) => ({
+        id: l.categoryId,
+        sharePct: l.sharePct,
+        colorKey: categories.find((c) => c.id === l.categoryId)?.color ?? null,
+      })),
+    [entries, period, startDay, categories]
+  );
   const balanceHistory = useMemo(
-    () => balanceTrend(seeds, entries, period, 6, startDay),
-    [seeds, entries, period, startDay]
+    () => balanceTrend(seeds, entries, period, 6, startDay, earmarks),
+    [seeds, entries, period, startDay, earmarks]
   );
 
 
@@ -231,10 +242,16 @@ export default function HomeScreen() {
             onAction={() => router.push('/budget')}
             testID="see-budgets"
           />
-          {/* No day-bars in this card. Thirty-one bars at this width showed
-              one spike and a row of slivers; the chart belongs on Reports,
-              where it has the room to be read. */}
-          {pace ? <BudgetPaceCard progress={primaryBudget} pace={pace} /> : null}
+          {/* Figures beside a ring: how much, out of how much, and is that a
+              lot — plus the one daily number that changes behaviour today. */}
+          {pace ? (
+            <BudgetOverviewCard
+              progress={primaryBudget}
+              pace={pace}
+              slices={gaugeSlices}
+              onPress={() => router.push('/budget')}
+            />
+          ) : null}
         </>
       ) : null}
 

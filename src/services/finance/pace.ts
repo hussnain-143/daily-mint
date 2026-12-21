@@ -26,11 +26,24 @@ export interface SpendPace {
    */
   perDaySoFar: number | null;
   /**
-   * What can be spent each remaining day without exceeding the budget, or
-   * null when the budget is already gone — there is no safe figure then, and
-   * showing 0 would imply spending nothing is still "on track".
+   * What can be spent each remaining day — TODAY INCLUDED — without exceeding
+   * the budget, or null when the budget is already gone. There is no safe
+   * figure then, and showing 0 would imply spending nothing is still "on
+   * track".
+   *
+   * Today counts as a remaining day because the user can still spend today.
+   * The first version divided by the days AFTER today, which on the 14th of
+   * a 31-day month spread the money over 17 days instead of 18 and quoted an
+   * allowance that was too generous by one day's worth — the "wrong daily
+   * amount" seen on device.
    */
   safePerDay: number | null;
+  /**
+   * What is still spendable today: the safe figure minus what today has
+   * already cost. Null whenever `safePerDay` is. Zero, never negative, once
+   * today is over its share — the shortfall is visible in `today` itself.
+   */
+  leftToday: number | null;
   /** True while the average is at or under the safe figure. */
   onTrack: boolean;
 }
@@ -71,8 +84,21 @@ export function spendPace(
   // Integer minor units throughout: a per-day figure is money and must never
   // become a float that later renders as 1236.0000000000002 paisa.
   const perDaySoFar = rawElapsed < 2 ? null : Math.round(spent / daysElapsed);
+
+  /*
+   * Spread over the days still to come INCLUDING today — `daysLeft` counts the
+   * days after today, so one is added back. On the final day that is one
+   * day, and the whole remainder is today's allowance.
+   *
+   * The remainder is measured BEFORE today's spending so that today's
+   * allowance is a stable figure through the day: it does not shrink each
+   * time something is recorded, the "left today" line does.
+   */
+  const remainingBeforeToday = remaining + todaySpent;
+  const daysIncludingToday = daysLeft + 1;
   const safePerDay =
-    remaining <= 0 || daysLeft === 0 ? null : Math.round(remaining / daysLeft);
+    remainingBeforeToday <= 0 ? null : Math.round(remainingBeforeToday / daysIncludingToday);
+  const leftToday = safePerDay === null ? null : Math.max(0, safePerDay - todaySpent);
 
   return {
     daysElapsed,
@@ -81,6 +107,7 @@ export function spendPace(
     today: todaySpent,
     perDaySoFar,
     safePerDay,
+    leftToday,
     onTrack:
       perDaySoFar === null || safePerDay === null
         ? remaining >= 0

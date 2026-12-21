@@ -36,7 +36,7 @@ function seedRealData(db: SqlDriver) {
     categoryLimits: [{ categoryId: food, limit: 3_000_000 }],
   });
   const goal = goalsRepo.create(db, { name: 'Laptop', targetAmount: 20_000_000, targetDate: '2027-06-01', linkedAccountId: null });
-  goalsRepo.addContribution(db, { goalId: goal, amount: 2_000_000, occurredOn: '2026-12-05' });
+  goalsRepo.addContribution(db, { goalId: goal, amount: 2_000_000, occurredOn: '2026-12-05', accountId: cash });
   goalsRepo.create(db, { name: 'Fund', targetAmount: 50_000_000, targetDate: null, linkedAccountId: bank });
 
   return { cash, bank, food, pay };

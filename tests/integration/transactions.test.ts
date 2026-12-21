@@ -50,7 +50,7 @@ describe('transaction entry', () => {
 
   const balances = () =>
     Object.fromEntries(
-      accountSummaries(accountsRepo.listAll(db), transactionsRepo.listAll(db)).map((s) => [
+      accountSummaries(accountsRepo.listAll(db), transactionsRepo.listAll(db), []).map((s) => [
         s.account.name,
         s.balance,
       ])

@@ -1,5 +1,6 @@
 import { withTransaction, type SqlDriver } from '../types';
 import { newId } from './ids';
+import { SAVINGS_GOAL_CATEGORY_ID } from '@/domain/transaction';
 
 export interface GoalRow {
   id: string;
@@ -19,6 +20,8 @@ export interface GoalContributionRow {
   occurred_on: string;
   note: string | null;
   created_at: number;
+  /** The account the money came out of. Null on rows older than schema 9. */
+  account_id: string | null;
 }
 
 export interface SaveGoalInput {
@@ -44,6 +47,13 @@ export class GoalAmountError extends Error {
     super(message);
     this.name = 'GoalAmountError';
   }
+}
+
+/** What deleting a goal did with its money. */
+export interface GoalRemoval {
+  outcome: 'returned' | 'spent' | 'missing';
+  /** The amount that was set aside at the moment of deletion. */
+  amount: number;
 }
 
 export const goalsRepo = {
@@ -106,10 +116,25 @@ export const goalsRepo = {
    */
   addContribution(
     db: SqlDriver,
-    input: { goalId: string; amount: number; occurredOn: string; note?: string | null }
+    input: {
+      goalId: string;
+      amount: number;
+      occurredOn: string;
+      note?: string | null;
+      /**
+       * Where the money comes from (or, for a withdrawal, returns to). It is
+       * what makes a contribution MOVE money: the account's balance drops by
+       * this amount from now on. Required — a contribution with no account
+       * would silently be the old, bookkeeping-only kind.
+       */
+      accountId: string;
+    }
   ): string {
     const id = newId('gc');
     withTransaction(db, () => {
+      if (!input.accountId) {
+        throw new GoalAmountError('Choose the account this comes from.', 0);
+      }
       if (!Number.isInteger(input.amount)) {
         throw new GoalAmountError('Enter a whole amount.', 0);
       }
@@ -131,9 +156,9 @@ export const goalsRepo = {
       }
 
       db.run(
-        `INSERT INTO goal_contributions (id, goal_id, amount, occurred_on, note, created_at)
-         VALUES (?,?,?,?,?,?)`,
-        [id, input.goalId, input.amount, input.occurredOn, input.note ?? null, Date.now()]
+        `INSERT INTO goal_contributions (id, goal_id, amount, occurred_on, note, created_at, account_id)
+         VALUES (?,?,?,?,?,?,?)`,
+        [id, input.goalId, input.amount, input.occurredOn, input.note ?? null, Date.now(), input.accountId]
       );
     });
     return id;
@@ -151,10 +176,69 @@ export const goalsRepo = {
     ]);
   },
 
-  remove(db: SqlDriver, id: string): void {
-    // Contributions cascade. No transaction is destroyed by this.
-    withTransaction(db, () => {
+  /** Net amount set aside per account, for the rows that name one. */
+  earmarksByAccount(db: SqlDriver, goalId: string): { accountId: string; amount: number }[] {
+    return db
+      .all<{ account_id: string; amount: number }>(
+        `SELECT account_id, SUM(amount) AS amount FROM goal_contributions
+         WHERE goal_id = ? AND account_id IS NOT NULL
+         GROUP BY account_id HAVING SUM(amount) > 0`,
+        [goalId]
+      )
+      .map((r) => ({ accountId: r.account_id, amount: r.amount }));
+  },
+
+  /**
+   * Delete a goal. What happens to its money depends on whether it was reached.
+   *
+   *  - NOT reached: the contributions are deleted with it, so every account
+   *    they came from shows that money as free again. Nothing was spent;
+   *    the plan was simply abandoned.
+   *  - REACHED: the money was used for its purpose. Each account's share is
+   *    written as an EXPENSE in the system "Savings goal" category, and only
+   *    then is the goal deleted. Deleting the contributions alone would make
+   *    the balance jump back up as though the thing saved for had never been
+   *    paid for.
+   *
+   * Both paths run in one transaction: a reached goal can never be half
+   * converted, with some expenses written and the goal still present.
+   */
+  remove(db: SqlDriver, id: string): GoalRemoval {
+    return withTransaction(db, () => {
+      const goal = db.get<GoalRow>('SELECT * FROM savings_goals WHERE id = ?', [id]);
+      if (!goal) return { outcome: 'missing', amount: 0 };
+
+      const saved = goalsRepo.savedAmount(db, id);
+      const reached = saved > 0 && saved >= goal.target_amount;
+
+      if (reached) {
+        const prefs = db.get<{ currency_code: string; currency_minor_units: number }>(
+          'SELECT currency_code, currency_minor_units FROM preferences WHERE id = 1'
+        );
+        if (!prefs) throw new Error('Preferences row is missing.');
+        const today = new Date().toISOString().slice(0, 10);
+        const now = Date.now();
+        for (const share of goalsRepo.earmarksByAccount(db, id)) {
+          db.run(
+            `INSERT INTO transactions
+               (id, type, amount, currency_code, currency_minor_units, account_id, counter_account_id,
+                category_id, occurred_on, description, note, refund_of_id, include_in_budget, is_adjustment,
+                created_at, updated_at)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+            [
+              newId('tx'), 'expense', share.amount, prefs.currency_code, prefs.currency_minor_units,
+              share.accountId, null, SAVINGS_GOAL_CATEGORY_ID, today,
+              `Goal reached: ${goal.name}`, null, null,
+              0, // saving for something is not budget spending
+              0, now, now,
+            ]
+          );
+        }
+      }
+
+      // Contributions cascade with the goal.
       db.run('DELETE FROM savings_goals WHERE id = ?', [id]);
+      return { outcome: reached ? 'spent' : 'returned', amount: saved };
     });
   },
 };

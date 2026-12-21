@@ -5,7 +5,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
-import { Money } from '@/components/ui/Money';
+import { Money, useMoneyFormatter } from '@/components/ui/Money';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ProgressRail } from '@/components/ui/ProgressRail';
 import { AmountKeypad } from '@/components/ui/AmountKeypad';
@@ -20,6 +20,9 @@ import { goalsRepo, GoalAmountError } from '@/database/repositories/goals';
 import { canContribute } from '@/services/finance/goals';
 import { parseAmount } from '@/services/finance/money';
 import { todayIso } from '@/services/finance/dates';
+import { AccountChips } from '@/components/ui/AccountChips';
+import { accountBalanceOf } from '@/services/finance/ledger';
+import { useToast } from '@/components/ui/Toast';
 import { useDateFormat } from '@/hooks/useDateFormat';
 import { usePreferencesStore } from '@/store/preferences';
 
@@ -30,10 +33,20 @@ export default function GoalDetailScreen() {
   const router = useRouter();
   const db = useDatabase();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { contributions, accounts, refresh } = useLedger();
+  const { contributions, accounts, transactions, refresh } = useLedger();
   const { currencyCode, currencyMinorUnits } = usePreferencesStore();
+  const toast = useToast();
+  // Dialog and toast copy are strings, so <Money> cannot go there.
+  const moneyText = useMoneyFormatter();
 
   const [amount, setAmount] = useState('');
+  /*
+   * The account money is set aside FROM, or returned TO. Setting money aside
+   * now moves it: the chosen account shows that much less, and a withdrawal
+   * puts it back. Defaults to the first active account.
+   */
+  const active = accounts.filter((a) => !a.archived_at);
+  const [accountId, setAccountId] = useState(() => active[0]?.id ?? '');
   const [error, setError] = useState<string | null>(null);
   /*
    * The figure the user IS allowed, kept as minor units rather than baked into
@@ -67,10 +80,29 @@ export default function GoalDetailScreen() {
   const typed = parseAmount(amount, money);
   const canSubmit = typed !== null && typed > 0;
 
+  const sourceAccount = accounts.find((a) => a.id === accountId);
+  const sourceBalance = sourceAccount
+    ? accountBalanceOf(sourceAccount, transactions, contributions)
+    : 0;
+
   function contribute(sign: 1 | -1) {
     const parsed = parseAmount(amount, money);
     if (parsed === null || parsed <= 0) {
       setError('Enter an amount greater than zero.');
+      return;
+    }
+    if (!sourceAccount) {
+      setError('Choose the account this comes from.');
+      return;
+    }
+    /*
+     * Setting aside more than the account holds would take its balance below
+     * zero. Unlike an expense there is no overdraft to confirm here: money
+     * you do not have cannot be set aside.
+     */
+    if (sign === 1 && parsed > sourceBalance && sourceAccount.allow_overdraft !== 1) {
+      setError(`${sourceAccount.name} does not have that much.`);
+      setErrorLimit(Math.max(0, sourceBalance));
       return;
     }
     try {
@@ -78,6 +110,7 @@ export default function GoalDetailScreen() {
         goalId: goal.id,
         amount: sign * parsed,
         occurredOn: todayIso(),
+        accountId: sourceAccount.id,
       });
       setAmount('');
       setError(null);
@@ -99,15 +132,32 @@ export default function GoalDetailScreen() {
   }
 
   async function confirmDelete() {
+    /*
+     * The money's fate depends on whether the goal was reached, and the
+     * dialog says which BEFORE the user agrees. "Your transactions are not
+     * affected" was true once; now one of two things happens to real money.
+     */
+    const reached = status === 'reached' && saved > 0;
     const agreed = await confirm({
       title: `Delete "${goal.name}"?`,
-      message: 'The goal and its contributions are removed. Your transactions are not affected.',
+      message: reached
+        ? `This goal was reached, so the ${moneyText(saved)} set aside counts as spent on it. It is recorded as an expense and does not return to your accounts.`
+        : saved > 0
+          ? `The ${moneyText(saved)} set aside goes back to the account it came from. Nothing is spent.`
+          : 'Nothing is set aside, so nothing moves.',
       confirmLabel: 'Delete',
       destructive: true,
     });
     if (!agreed) return;
-    goalsRepo.remove(db, goal.id);
+    const result = goalsRepo.remove(db, goal.id);
     refresh();
+    toast(
+      result.outcome === 'spent'
+        ? `${moneyText(result.amount)} recorded as spent on ${goal.name}.`
+        : result.amount > 0
+          ? `${moneyText(result.amount)} returned to your accounts.`
+          : 'Goal deleted.'
+    );
     router.back();
   }
 
@@ -164,8 +214,22 @@ export default function GoalDetailScreen() {
         <Card style={{ gap: theme.spacing.sm }}>
           <AppText variant="micro" tone="secondary">SET ASIDE ({currencyCode})</AppText>
           <AppText variant="caption" tone="secondary">
-            This records intent. It does not move money between your accounts.
+            Money set aside leaves the account you choose and is held for this
+            goal. Withdrawing puts it back.
           </AppText>
+          <AccountChips
+            label="ACCOUNT"
+            accounts={active}
+            value={accountId}
+            onChange={setAccountId}
+            testID="goal-account"
+          />
+          {sourceAccount ? (
+            <AppText variant="caption" tone="secondary">
+              {sourceAccount.name} has{' '}
+              <Money minor={sourceBalance} variant="amountCaption" tone="inherit" /> available.
+            </AppText>
+          ) : null}
           {/*
             The app's own keypad, not the OS decimal pad. The system keyboard
             covered half this screen — including the figure being typed — and

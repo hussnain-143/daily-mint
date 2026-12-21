@@ -133,21 +133,17 @@ financial history, and there is no server copy.
 - The encryption key is **never** in a backup. A backup carrying its own key
   would make encrypting the database pointless.
 
-## The PIN is a gate, not encryption
 
-Stated here and in the UI. The database key is 32 random bytes in secure
-storage, independent of the PIN, so forgetting the PIN never makes financial
-data unrecoverable. Deriving the database key from a 4-digit PIN would be
-stronger against device theft but would mean a forgotten PIN = permanently lost
-records — the wrong trade for an app with no account recovery.
+## The database key is independent of anything the user types
 
-PIN hashing is **iterated SHA-256, not Argon2 or PBKDF2**: expo-crypto exposes a
-digest but no password-hashing primitive, and inventing one would be worse than
-naming what this is. Adequate because the PIN guards UI access only.
+The key is 32 random bytes in the device keystore. It was never derived from a
+PIN, so there is nothing a user can forget that makes financial data
+unrecoverable — the right trade for an app with no account recovery.
 
-Lockout backs off exponentially and **never escalates to wiping data** — an
-attacker who can trigger failures must not be able to destroy the owner's
-records.
+The optional app lock (PIN, biometrics, lockout) was removed on 21 December
+2026 at the owner's request. Access control is the device's own lock screen;
+data protection is SQLCipher. `expo-local-authentication` is no longer a
+dependency; `expo-secure-store` stays, because the database key lives there.
 
 ## Fail closed, always
 

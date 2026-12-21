@@ -130,15 +130,6 @@ describe('nothing asks for anything uninvited', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('never authenticates without the user initiating it', () => {
-    // Biometrics exist for app lock; nothing may call them from a mount effect.
-    const offenders = SCREENS.filter((f) => {
-      const rel = f.replace(ROOT, '');
-      if (rel.includes('services/security/biometrics')) return false;
-      return readFileSync(f, 'utf8').includes('authenticateAsync');
-    }).map((f) => f.replace(ROOT, ''));
-    expect(offenders).toEqual([]);
-  });
 
   it('has no debug or development-only overlays left in the tree', () => {
     const offenders = SCREENS.filter((f) =>

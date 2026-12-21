@@ -71,6 +71,6 @@ describe('tabOf', () => {
   /** '/settings/data' must not be mistaken for the settings TAB. */
   it('does not confuse a settings sub-screen with the settings tab', () => {
     expect(tabOf('/settings/data')).toBeNull();
-    expect(tabOf('/settings/security')).toBeNull();
+    expect(tabOf('/settings/notifications')).toBeNull();
   });
 });

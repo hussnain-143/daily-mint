@@ -14,6 +14,7 @@ export interface NotificationPreferencesRow extends PreferencesRow {
   notify_recurring: number;
   notify_savings: number;
   notify_monthly_summary: number;
+  notify_daily_reminder: number;
   budget_alert_thresholds: string;
   reminder_hour: number;
   quiet_hours_start: number | null;
@@ -30,6 +31,7 @@ export const notificationsRepo = {
       recurring: row.notify_recurring === 1,
       savings: row.notify_savings === 1,
       monthlySummary: row.notify_monthly_summary === 1,
+      dailyReminder: row.notify_daily_reminder === 1,
       budgetThresholds: parseThresholds(row.budget_alert_thresholds),
       reminderHour: row.reminder_hour,
       quietStart: row.quiet_hours_start,
@@ -41,7 +43,8 @@ export const notificationsRepo = {
     db.run(
       `UPDATE preferences SET
          notifications_enabled = ?, notify_budget_alerts = ?, notify_recurring = ?,
-         notify_savings = ?, notify_monthly_summary = ?, budget_alert_thresholds = ?,
+         notify_savings = ?, notify_monthly_summary = ?, notify_daily_reminder = ?,
+         budget_alert_thresholds = ?,
          reminder_hour = ?, quiet_hours_start = ?, quiet_hours_end = ?, updated_at = ?
        WHERE id = 1`,
       [
@@ -50,6 +53,7 @@ export const notificationsRepo = {
         settings.recurring ? 1 : 0,
         settings.savings ? 1 : 0,
         settings.monthlySummary ? 1 : 0,
+        settings.dailyReminder ? 1 : 0,
         serializeThresholds(settings.budgetThresholds),
         settings.reminderHour,
         settings.quietStart,

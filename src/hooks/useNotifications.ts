@@ -7,9 +7,10 @@ import { useGoalProgress } from './useGoals';
 import { notificationsRepo } from '@/database/repositories/notifications';
 import { recurringRepo } from '@/database/repositories/recurring';
 import {
-  planScheduled, reconcile, dueBudgetAlerts, supersededKeys,
+  planScheduled, reconcile, planDailyReminder,
   pendingRecurringDue, type NotificationSettings,
 } from '@/services/notifications/plan';
+import { checkBudgetAlerts as fireBudgetAlerts } from '@/services/notifications/alerts';
 import * as os from '@/services/notifications/local';
 import { financialPeriod, todayIso } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
@@ -95,43 +96,17 @@ export function useNotifications() {
     const existing = await os.scheduledKeys();
     const plan = reconcile(desired, existing);
     await os.applyPlan(plan.toSchedule, plan.toCancelKeys);
-    setScheduledCount(desired.length);
+
+    // The daily reminder is a repeating trigger with one fixed id, so it is
+    // synced on its own rather than through the key-based diff above.
+    const daily = await os.syncDailyReminder(planDailyReminder(effective));
+
+    setScheduledCount(desired.length + (daily ? 1 : 0));
     return plan;
   }, [db, goals, period]);
 
-  /**
-   * Fire any budget threshold that has just been crossed.
-   *
-   * Safe to call after every write: each alert is recorded in
-   * `notification_log` under a key unique to budget + period + threshold, so
-   * it can never be delivered twice.
-   */
-  const checkBudgetAlerts = useCallback(async () => {
-    const current = notificationsRepo.settings(db);
-    if (!current.enabled || !current.budgetAlerts) return 0;
-    if ((await os.getPermissionState()) !== 'granted') return 0;
-
-    const fired = notificationsRepo.firedKeys(db);
-    const due = dueBudgetAlerts(budgets, current, fired);
-
-    for (const alert of due) {
-      await os.presentNow(alert);
-      notificationsRepo.markFired(db, alert.key, 'budget');
-
-      // Lower thresholds are implied by a higher one, so they must not
-      // announce themselves afterwards.
-      const threshold = Number(alert.key.split(':').pop());
-      const [, budgetId, periodStart] = alert.key.split(':');
-      if (budgetId && periodStart && Number.isFinite(threshold)) {
-        notificationsRepo.markManyFired(
-          db,
-          supersededKeys(budgetId, periodStart, threshold, current.budgetThresholds),
-          'budget'
-        );
-      }
-    }
-    return due.length;
-  }, [db, budgets]);
+  /** Delegates to the service so screens can call it without this hook. */
+  const checkBudgetAlerts = useCallback(() => fireBudgetAlerts(db, budgets), [db, budgets]);
 
   const save = useCallback(
     async (next: NotificationSettings) => {

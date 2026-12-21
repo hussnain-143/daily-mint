@@ -19,8 +19,7 @@ import type { CategoryIconKey, CategoryColorKey } from '@/domain/categoryIcons';
 import { preferencesRepo } from '@/database/repositories/preferences';
 import { parseAmount, toDecimalString } from '@/services/finance/money';
 import { accountSchema, fieldErrors } from '@/validation/transaction';
-import { accountBalance } from '@/services/finance/balances';
-import { toAccountSeed, toLedgerEntry } from '@/services/finance/ledger';
+import { accountBalanceOf } from '@/services/finance/ledger';
 import type { AccountType } from '@/domain/transaction';
 
 const TYPES: { value: AccountType; label: string }[] = [
@@ -46,7 +45,7 @@ export default function EditAccountScreen() {
   const router = useRouter();
   const db = useDatabase();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { accounts, transactions, refresh } = useLedger();
+  const { accounts, transactions, contributions, refresh } = useLedger();
 
   const account = accounts.find((a) => a.id === id);
   const prefs = preferencesRepo.get(db);
@@ -87,7 +86,7 @@ export default function EditAccountScreen() {
     );
   }
 
-  const current = accountBalance(toAccountSeed(account), transactions.map(toLedgerEntry));
+  const current = accountBalanceOf(account, transactions, contributions);
   const deps = accountsRepo.dependencies(db, account.id);
 
   function save() {

@@ -24,3 +24,6 @@ google-services.json
 
 expo-env.d.ts
 # @end expo-cli
+# Real device exports hold personal finances. Keep them out of the repo; the
+# synthetic *-sample.json copies carry the same shape for tests.
+tests/fixtures/*-real.json

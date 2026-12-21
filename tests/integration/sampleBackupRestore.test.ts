@@ -1,10 +1,14 @@
 /**
- * A REAL backup file, exported from the app on a device, restored into a
- * fresh database by the current code.
+ * A backup file with the exact SHAPE of a real device export (schema 8),
+ * restored into a fresh database by the current code.
  *
- * Synthetic fixtures only prove the format we think we write. This file was
- * written by the shipped app, so it is the only thing that proves an existing
- * user's data still restores after the schema and the screens have moved on.
+ * It began life as the owner's real export, which proved the shipped app's
+ * output restores after the schema moved on. That file carried real account
+ * names, balances and transactions, and the repository is public — so it was
+ * replaced with this synthetic copy of identical structure (same columns, same
+ * row counts, same mix of adjustments and exclusions) and scrubbed from
+ * history. Every expectation below is hardcoded from the sample, not
+ * recomputed from it.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,7 +25,7 @@ import { toAccountSeed, toLedgerEntry } from '@/services/finance/ledger';
 import type { SqlDriver } from '@/database/types';
 
 const payload = JSON.parse(
-  readFileSync(join(__dirname, '../fixtures/backup-v8-real.json'), 'utf8')
+  readFileSync(join(__dirname, '../fixtures/backup-v8-sample.json'), 'utf8')
 ) as unknown;
 
 let db: SqlDriver;
@@ -48,10 +52,7 @@ describe('restoring a real exported backup', () => {
     expect(goalsRepo.listActive(db)).toHaveLength(1);
   });
 
-  /**
-   * The figure the user would check first. Easypaisa: opened at 3,960.00,
-   * one adjustment in, four expenses out.
-   */
+  /** The figure a user checks first: each account, opening + income − expenses. */
   it('reproduces the account balances exactly', () => {
     restoreBackup(db, payload);
     const accounts = accountsRepo.listAll(db);
@@ -62,13 +63,10 @@ describe('restoring a real exported backup', () => {
       return accountBalance(toAccountSeed(acc), entries);
     };
 
-    // Easypaisa: 396000 + 717700 − 380000 − 100000 − 263000 − 10000 − 360000
-    expect(balanceOf('Easypaisa')).toBe(700);
-    // Cash: 0 + 185000 − 30000 − 70000 − 30000 − 12000
-    expect(balanceOf('Cash')).toBe(43000);
-    // Allied: 1268300 + 5000000 − 460000 − 70000 − 110000
-    expect(balanceOf('Allied')).toBe(5628300);
-    expect(balanceOf('JazzCash')).toBe(9400);
+    expect(balanceOf('Wallet')).toBe(101500);
+    expect(balanceOf('Mobile money')).toBe(410500);
+    expect(balanceOf('Spare wallet')).toBe(12000);
+    expect(balanceOf('Main bank')).toBe(4652000);
   });
 
   it('keeps the per-expense include-in-budget choices', () => {
@@ -87,10 +85,10 @@ describe('restoring a real exported backup', () => {
 
   it('keeps the account presentation added in schema 8', () => {
     restoreBackup(db, payload);
-    const allied = accountsRepo.listAll(db).find((a) => a.name === 'Allied')!;
-    expect(allied.icon).toBe('bank');
-    expect(allied.color).toBe('blue');
-    expect(allied.allow_overdraft).toBe(1);
+    const bank = accountsRepo.listAll(db).find((a) => a.name === 'Main bank')!;
+    expect(bank.icon).toBe('bank');
+    expect(bank.color).toBe('blue');
+    expect(bank.allow_overdraft).toBe(1);
   });
 
   it('restores preferences, including the date format', () => {
@@ -104,8 +102,8 @@ describe('restoring a real exported backup', () => {
   it('restores the goal with its target date', () => {
     restoreBackup(db, payload);
     const goal = goalsRepo.listActive(db)[0]!;
-    expect(goal.name).toBe('For Constructions');
-    expect(goal.target_amount).toBe(20_000_000);
+    expect(goal.name).toBe('New laptop');
+    expect(goal.target_amount).toBe(15_000_000);
     expect(goal.target_date).toBe('2027-08-13');
   });
 

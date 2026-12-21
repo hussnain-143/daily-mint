@@ -53,7 +53,7 @@ describe('savings goals end to end', () => {
       const id = goalsRepo.create(db, { name: 'Laptop', targetAmount: 20_000_000, targetDate: null, linkedAccountId: null });
       const before = wealth();
 
-      goalsRepo.addContribution(db, { goalId: id, amount: 5_000_000, occurredOn: TODAY });
+      goalsRepo.addContribution(db, { goalId: id, amount: 5_000_000, occurredOn: TODAY, accountId: cash });
 
       expect(progressFor(id).saved).toBe(5_000_000);
       // The decisive assertion: earmarking changes no balance.
@@ -63,14 +63,14 @@ describe('savings goals end to end', () => {
 
     it('allows withdrawing from an earmark', () => {
       const id = goalsRepo.create(db, { name: 'Laptop', targetAmount: 20_000_000, targetDate: null, linkedAccountId: null });
-      goalsRepo.addContribution(db, { goalId: id, amount: 5_000_000, occurredOn: TODAY });
-      goalsRepo.addContribution(db, { goalId: id, amount: -2_000_000, occurredOn: TODAY });
+      goalsRepo.addContribution(db, { goalId: id, amount: 5_000_000, occurredOn: TODAY, accountId: cash });
+      goalsRepo.addContribution(db, { goalId: id, amount: -2_000_000, occurredOn: TODAY, accountId: cash });
       expect(progressFor(id).saved).toBe(3_000_000);
     });
 
     it('reaches the target', () => {
       const id = goalsRepo.create(db, { name: 'Laptop', targetAmount: 5_000_000, targetDate: null, linkedAccountId: null });
-      goalsRepo.addContribution(db, { goalId: id, amount: 5_000_000, occurredOn: TODAY });
+      goalsRepo.addContribution(db, { goalId: id, amount: 5_000_000, occurredOn: TODAY, accountId: cash });
       expect(progressFor(id).status).toBe('reached');
     });
   });
@@ -110,14 +110,14 @@ describe('savings goals end to end', () => {
     it('the DATABASE rejects a contribution on a linked goal', () => {
       const id = goalsRepo.create(db, { name: 'Fund', targetAmount: 20_000_000, targetDate: null, linkedAccountId: savings });
       expect(() =>
-        goalsRepo.addContribution(db, { goalId: id, amount: 1_000_000, occurredOn: TODAY })
+        goalsRepo.addContribution(db, { goalId: id, amount: 1_000_000, occurredOn: TODAY, accountId: cash })
       ).toThrow(/derived from that balance/);
       expect(goalsRepo.contributions(db, id)).toHaveLength(0);
     });
 
     it('the DATABASE rejects linking an account to a goal that has contributions', () => {
       const id = goalsRepo.create(db, { name: 'Laptop', targetAmount: 20_000_000, targetDate: null, linkedAccountId: null });
-      goalsRepo.addContribution(db, { goalId: id, amount: 1_000_000, occurredOn: TODAY });
+      goalsRepo.addContribution(db, { goalId: id, amount: 1_000_000, occurredOn: TODAY, accountId: cash });
       expect(() =>
         db.run('UPDATE savings_goals SET linked_account_id = ? WHERE id = ?', [savings, id])
       ).toThrow(/double-count/);
@@ -125,7 +125,7 @@ describe('savings goals end to end', () => {
 
     it('a rejected contribution leaves no partial row behind', () => {
       const id = goalsRepo.create(db, { name: 'Fund', targetAmount: 20_000_000, targetDate: null, linkedAccountId: savings });
-      expect(() => goalsRepo.addContribution(db, { goalId: id, amount: 1, occurredOn: TODAY })).toThrow();
+      expect(() => goalsRepo.addContribution(db, { goalId: id, amount: 1, occurredOn: TODAY, accountId: cash })).toThrow();
       expect(goalsRepo.allContributions(db)).toHaveLength(0);
     });
   });
@@ -138,7 +138,7 @@ describe('savings goals end to end', () => {
 
     it('deleting a goal cascades its contributions but keeps transactions', () => {
       const id = goalsRepo.create(db, { name: 'Laptop', targetAmount: 20_000_000, targetDate: null, linkedAccountId: null });
-      goalsRepo.addContribution(db, { goalId: id, amount: 1_000_000, occurredOn: TODAY });
+      goalsRepo.addContribution(db, { goalId: id, amount: 1_000_000, occurredOn: TODAY, accountId: cash });
       transactionsRepo.create(db, {
         ...money, type: 'income', amount: 1_000_000, accountId: cash, categoryId: pay, occurredOn: TODAY,
       });
@@ -150,7 +150,7 @@ describe('savings goals end to end', () => {
     it('rejects a malformed contribution date', () => {
       const id = goalsRepo.create(db, { name: 'Laptop', targetAmount: 1_000_000, targetDate: null, linkedAccountId: null });
       expect(() =>
-        goalsRepo.addContribution(db, { goalId: id, amount: 1000, occurredOn: '09-12-2026' })
+        goalsRepo.addContribution(db, { goalId: id, amount: 1000, occurredOn: '09-12-2026', accountId: cash })
       ).toThrow(/CHECK constraint/);
     });
   });

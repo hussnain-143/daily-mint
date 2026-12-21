@@ -16,7 +16,7 @@
  * impossible (migration 001); this module makes it impossible to *display*
  * wrong by never summing contributions for a linked goal.
  */
-import { accountBalance, type AccountSeed, type LedgerEntry } from './balances';
+import { accountBalance, type AccountSeed, type LedgerEntry, type Earmark } from './balances';
 import { daysBetween, todayIso } from './dates';
 import type { IsoDate } from '@/domain/transaction';
 
@@ -37,6 +37,8 @@ export interface GoalContribution {
   /** May be negative: withdrawing from an earmark is legitimate. */
   amount: number;
   occurredOn: IsoDate;
+  /** The account the money came out of. Null on rows older than schema 9. */
+  accountId?: string | null;
 }
 
 export type GoalStatus = 'on-track' | 'behind' | 'reached';
@@ -61,6 +63,10 @@ export interface GoalProgress {
   pace: GoalPace | null;
 }
 
+function toEarmark(c: GoalContribution): Earmark {
+  return { accountId: c.accountId ?? null, amount: c.amount, occurredOn: c.occurredOn };
+}
+
 export function modelOf(goal: GoalDefinition): GoalModel {
   return goal.linkedAccountId === null ? 'earmark' : 'linked';
 }
@@ -81,7 +87,9 @@ export function savedTowards(
   if (goal.linkedAccountId !== null) {
     const account = accounts.find((a) => a.id === goal.linkedAccountId);
     if (!account) return 0;
-    return accountBalance(account, entries);
+    // Money earmarked OUT of the linked account for other goals is not
+    // progress on this one, so the same deduction every balance gets.
+    return accountBalance(account, entries, contributions.map(toEarmark));
   }
   return contributions
     .filter((c) => c.goalId === goal.id)

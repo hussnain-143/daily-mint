@@ -1,7 +1,25 @@
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, SchedulableTriggerInputTypes } from 'expo-notifications';
 import { Platform, Linking } from 'react-native';
-import type { PlannedNotification } from './plan';
+import type { PlannedNotification, DailyReminderPlan } from './plan';
+import { DAILY_REMINDER_ID } from './plan';
+
+/*
+ * How a notification behaves when it arrives while the app is OPEN.
+ *
+ * Without a handler the OS suppresses foreground notifications entirely on
+ * both platforms, which on device looked like reminders never firing at all
+ * — they fired, silently, exactly when the user happened to be looking.
+ * Registered at module load so it is in place before anything can arrive.
+ */
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  }),
+});
 
 /**
  * The OS boundary for local notifications.
@@ -171,4 +189,37 @@ export async function applyPlan(
 
 export async function cancelAll(): Promise<void> {
   await Notifications.cancelAllScheduledNotificationsAsync();
+}
+
+/**
+ * Bring the repeating daily reminder in line with the plan.
+ *
+ * Cancelled and re-created rather than compared: the OS cannot tell us the
+ * hour of an existing repeating trigger reliably across platforms, and a
+ * spare schedule call costs nothing. One stable identifier means there can
+ * only ever be one of these, however many times this runs.
+ */
+export async function syncDailyReminder(plan: DailyReminderPlan | null): Promise<boolean> {
+  try {
+    await Notifications.cancelScheduledNotificationAsync(DAILY_REMINDER_ID);
+  } catch {
+    // Nothing scheduled under that id yet. Fine.
+  }
+  if (!plan) return false;
+  await ensureChannel();
+  await Notifications.scheduleNotificationAsync({
+    identifier: DAILY_REMINDER_ID,
+    content: {
+      title: plan.title,
+      body: plan.body,
+      data: { key: DAILY_REMINDER_ID, kind: 'daily' } satisfies NotificationData,
+    },
+    trigger: {
+      type: SchedulableTriggerInputTypes.DAILY,
+      hour: plan.hour,
+      minute: plan.minute,
+      channelId: CHANNEL_ID,
+    },
+  });
+  return true;
 }

@@ -119,7 +119,7 @@ describe('accountSummaries', () => {
   it('derives each balance from the ledger', () => {
     const accounts = [account({ id: 'a', opening_balance: 10_000 }), account({ id: 'b' })];
     const rows = [row({ type: 'transfer', amount: 4000, account_id: 'a', counter_account_id: 'b', category_id: null })];
-    const s = accountSummaries(accounts, rows);
+    const s = accountSummaries(accounts, rows, []);
     expect(s.find((x) => x.account.id === 'a')?.balance).toBe(6000);
     expect(s.find((x) => x.account.id === 'b')?.balance).toBe(4000);
   });

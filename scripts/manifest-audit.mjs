@@ -46,6 +46,18 @@ const check = (name, failures, why) =>
 
 console.log('\nDaily Mint — generated Android manifest audit');
 console.log('Regenerating a PRODUCTION manifest...\n');
+/*
+ * Whether a native project ALREADY existed before this audit ran.
+ *
+ * The audit generates its own android/ to inspect, then tidies up. Tidying up
+ * used to mean deleting android/ whenever it existed — including one that a
+ * release build had just generated and was about to compile. Run between
+ * `expo prebuild` and `gradlew`, this script silently destroyed the build's
+ * input, which surfaced as "cd: no such file or directory: android" and was
+ * blamed on other processes for days. Now it removes only what it created.
+ */
+const hadNativeBefore = existsSync(join(ROOT, 'android'));
+
 prebuild('production');
 
 const xml = readFileSync(MANIFEST, 'utf8');
@@ -108,7 +120,7 @@ for (const f of findings) {
   for (const d of f.failures) console.log(`        → ${d}`);
 }
 
-if (!keepNative && existsSync(join(ROOT, 'android'))) {
+if (!keepNative && !hadNativeBefore && existsSync(join(ROOT, 'android'))) {
   // android/ is generated, never committed: this project uses continuous
   // native generation, so a stale checked-in copy would silently override
   // app.config.ts on the next build.
