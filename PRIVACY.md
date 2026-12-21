@@ -47,19 +47,13 @@ It will not silently fall back to storing your finances unencrypted.
 | Protects against | Does **not** protect against |
 |---|---|
 | Someone extracting the database file from the device | A device that is rooted, jailbroken, or already compromised |
-| The file being readable if copied elsewhere | Someone who knows your device passcode and your app PIN |
 | The file being readable in a device backup | Malware running with your permissions |
 
-## The app lock
-
-The optional PIN and biometric unlock are an **access gate, not encryption**.
-The database key is independent of your PIN.
-
-This is deliberate: it means forgetting your PIN never makes your financial
-records unrecoverable. Deriving the encryption key from a four-digit PIN would
-be stronger against a stolen device, but a forgotten PIN would then mean
-permanent, unrecoverable data loss — and there is no account recovery here,
-because there is no account.
+There is no in-app PIN or biometric lock. The app relies on your device's own
+lock screen for access control, and on SQLCipher for the data itself. The
+encryption key is 32 random bytes held in the device keystore; it was never
+derived from anything you type, so there is nothing to forget and no account
+recovery is needed — because there is no account.
 
 ## Device backups
 
@@ -107,7 +101,6 @@ dumps what actually ships. The released app holds exactly these:
 |---|---|
 | `POST_NOTIFICATIONS` | Declared so Android 13+ can ask. Only *requested* when you turn reminders on |
 | `VIBRATE` | A short buzz when a reminder arrives |
-| `USE_BIOMETRIC` / `USE_FINGERPRINT` | The optional app lock |
 | `RECEIVE_BOOT_COMPLETED` | Re-schedules your reminders after a restart, or they would vanish |
 | `WAKE_LOCK` | Lets a scheduled reminder wake the screen to show |
 | `ACCESS_NETWORK_STATE` | Arrives with the React Native runtime. Inert — without `INTERNET` there is nothing to check |

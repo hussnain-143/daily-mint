@@ -11,20 +11,25 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLedger } from '@/hooks/useLedger';
-import { accountSummaries, toLedgerEntry, toAccountSeed } from '@/services/finance/ledger';
+import { accountSummaries, toLedgerEntry, toAccountSeed, toEarmark } from '@/services/finance/ledger';
 import { totalBalance } from '@/services/finance/balances';
 
 export default function AccountsScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { accounts, transactions } = useLedger();
+  const { accounts, transactions, contributions } = useLedger();
 
   const summaries = useMemo(
-    () => accountSummaries(accounts, transactions),
-    [accounts, transactions]
+    () => accountSummaries(accounts, transactions, contributions),
+    [accounts, transactions, contributions]
   );
   const total = useMemo(
-    () => totalBalance(accounts.map(toAccountSeed), transactions.map(toLedgerEntry)),
+    () =>
+      totalBalance(
+        accounts.map(toAccountSeed),
+        transactions.map(toLedgerEntry),
+        contributions.map(toEarmark)
+      ),
     [accounts, transactions]
   );
 

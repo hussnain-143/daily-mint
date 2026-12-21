@@ -73,7 +73,6 @@ If step 1 fails, stop. Every later phase depends on it.
 
 Still missing, deliberately left unbuilt rather than written blind:
 
-- [ ] App lock screen (PIN entry, biometric prompt, auto-lock)
 - [ ] PDF export
 - [ ] Attachment handling
 - [ ] Execute the four E2E flows in `tests/e2e/`
@@ -227,7 +226,6 @@ the APK tells the truth.
 - [ ] Backup exported and restored successfully on-device
 - [ ] Airplane mode: every feature works
 - [ ] PRIVACY.md matches the Data Safety answers exactly
-- [ ] Play Console permission list shows ONLY biometric, vibrate and notifications
 - [ ] The unverified-on-device caveat removed from PRIVACY.md **only if true**
 - [ ] Support email reachable
 - [ ] Keystore backed up

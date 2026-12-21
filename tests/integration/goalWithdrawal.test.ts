@@ -12,17 +12,20 @@
 import { createTestDriver } from '../database/nodeDriver';
 import { migrate } from '@/database/migrate';
 import { preferencesRepo } from '@/database/repositories/preferences';
+import { accountsRepo } from '@/database/repositories/accounts';
 import { goalsRepo, GoalAmountError } from '@/database/repositories/goals';
 import type { SqlDriver } from '@/database/types';
 
 const Rs = (n: number) => n * 100;
 let db: SqlDriver;
 let goalId: string;
+let cash: string;
 
 beforeEach(() => {
   db = createTestDriver();
   migrate(db);
   preferencesRepo.ensure(db);
+  cash = accountsRepo.create(db, { name: 'Cash', type: 'cash', openingBalance: Rs(500_000), currencyCode: 'PKR' });
   goalId = goalsRepo.create(db, {
     name: 'Laptop',
     targetAmount: Rs(250_000),
@@ -33,7 +36,7 @@ beforeEach(() => {
 afterEach(() => db.close());
 
 const add = (amount: number) =>
-  goalsRepo.addContribution(db, { goalId, amount, occurredOn: '2026-12-11' });
+  goalsRepo.addContribution(db, { goalId, amount, occurredOn: '2026-12-11', accountId: cash });
 
 const saved = () => goalsRepo.savedAmount(db, goalId);
 

@@ -194,7 +194,14 @@ export const accountsRepo = {
        WHERE type = 'transfer' AND (account_id = ? OR counter_account_id = ?)`,
       [id, id]
     );
-    const goals = count('SELECT COUNT(*) AS n FROM savings_goals WHERE linked_account_id = ?', [id]);
+    const goals = count(
+      `SELECT COUNT(*) AS n FROM (
+         SELECT id FROM savings_goals WHERE linked_account_id = ?
+         UNION ALL
+         SELECT id FROM goal_contributions WHERE account_id = ?
+       )`,
+      [id, id]
+    );
     const recurringRules = count(
       'SELECT COUNT(*) AS n FROM recurring_rules WHERE account_id = ? OR counter_account_id = ?',
       [id, id]

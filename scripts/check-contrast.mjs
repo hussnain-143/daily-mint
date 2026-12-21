@@ -96,6 +96,28 @@ for (const [label, fg] of [['white', palette.white], ['mint100', palette.mint100
   }
 }
 
+// --- Budget gauge -----------------------------------------------------------
+// The percentage sits in WHITE on the filled disc once the fill is behind it.
+// The fill is one of the three vivid state colours, in either theme, and the
+// figure is large text (title2/title1, >=24px), so the bar is AA_LARGE.
+console.log('\n  BUDGET GAUGE (percentage on the filled disc, large text)');
+let gaugeFailures = 0;
+// Light theme: white on the vivid fills. Dark theme: the fills are pale by
+// design, so the ink is the dark ground (night900) — white there fails ~2:1.
+for (const [inkName, ink, stop] of [
+  ['white',    palette.white,    'incomeVivid'],
+  ['white',    palette.white,    'warningVivid'],
+  ['white',    palette.white,    'expenseVivid'],
+  ['night900', palette.night900, 'incomeDark'],
+  ['night900', palette.night900, 'warningDark'],
+  ['night900', palette.night900, 'expenseDark'],
+]) {
+  const r = ratio(ink, palette[stop]);
+  const ok = r >= AA_LARGE;
+  if (!ok) gaugeFailures++;
+  console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${r.toFixed(2).padStart(5)} (min ${AA_LARGE})  ${inkName} on ${stop}`);
+}
+
 // --- Category colours -------------------------------------------------------
 // A category glyph must stay visible in BOTH themes, so each colour is checked
 // against the light AND dark surface at the 3:1 non-text bar.
@@ -114,7 +136,7 @@ for (const [name, value] of Object.entries(palette)) {
   );
 }
 
-let failed = categoryFailures + heroFailures;
+let failed = categoryFailures + heroFailures + gaugeFailures;
 for (const [schemeName, tokens] of [['light', light], ['dark', dark]]) {
   console.log(`\n  ${schemeName.toUpperCase()}`);
   for (const [fg, bg, min] of cases(tokens)) {

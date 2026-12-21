@@ -160,10 +160,6 @@ const config: ExpoConfig = {
       },
     ],
     [
-      'expo-local-authentication',
-      { faceIDPermission: 'Daily Mint uses Face ID to unlock the app.' },
-    ],
-    [
       // Without this plugin the manifest never declares POST_NOTIFICATIONS, so
       // on Android 13+ the permission prompt cannot appear and reminders
       // silently never arrive. Caught by `npm run audit:manifest`, which reads

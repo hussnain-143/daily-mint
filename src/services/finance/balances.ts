@@ -40,6 +40,27 @@ export interface AccountSeed {
 }
 
 /**
+ * Money set aside for a savings goal, out of one account.
+ *
+ * Not a transaction: it has not been spent, and it must never reach cash flow
+ * or a budget. But it is no longer FREE either, so the account it came from
+ * shows that much less. A withdrawal is a negative earmark to the same
+ * account. `accountId` is null for rows written before goals moved money —
+ * those count towards the goal only and change no balance, which is what
+ * they always did.
+ */
+export interface Earmark {
+  accountId: string | null;
+  amount: number;
+  occurredOn: string;
+}
+
+export function earmarkDelta(earmark: Earmark, accountId: string): number {
+  assertSafeMinor(earmark.amount);
+  return earmark.accountId === accountId ? -earmark.amount : 0;
+}
+
+/**
  * Effect of one entry on one account.
  *
  * A transfer DEBITS the source and CREDITS the destination by the same amount,
@@ -63,11 +84,16 @@ export function entryDelta(entry: LedgerEntry, accountId: string): number {
   }
 }
 
-export function accountBalance(account: AccountSeed, entries: readonly LedgerEntry[]): number {
-  const balance = entries.reduce(
+export function accountBalance(
+  account: AccountSeed,
+  entries: readonly LedgerEntry[],
+  earmarks: readonly Earmark[] = []
+): number {
+  const fromLedger = entries.reduce(
     (sum, e) => sum + entryDelta(e, account.id),
     account.openingBalance
   );
+  const balance = earmarks.reduce((sum, m) => sum + earmarkDelta(m, account.id), fromLedger);
   return assertSafeMinor(balance);
 }
 
@@ -78,11 +104,12 @@ export function accountBalance(account: AccountSeed, entries: readonly LedgerEnt
  */
 export function totalBalance(
   accounts: readonly AccountSeed[],
-  entries: readonly LedgerEntry[]
+  entries: readonly LedgerEntry[],
+  earmarks: readonly Earmark[] = []
 ): number {
   return accounts
     .filter((a) => (a.includeInTotal ?? true) && !a.archivedAt)
-    .reduce((sum, a) => sum + accountBalance(a, entries), 0);
+    .reduce((sum, a) => sum + accountBalance(a, entries, earmarks), 0);
 }
 
 export interface CashFlow {

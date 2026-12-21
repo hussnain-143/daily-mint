@@ -16,8 +16,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { accountsRepo } from '@/database/repositories/accounts';
-import { accountBalance, cashFlow } from '@/services/finance/balances';
-import { applyFilter, toAccountSeed, toLedgerEntry } from '@/services/finance/ledger';
+import { cashFlow } from '@/services/finance/balances';
+import { applyFilter, toLedgerEntry, accountBalanceOf } from '@/services/finance/ledger';
 
 const HISTORY_LIMIT = 50;
 
@@ -27,7 +27,7 @@ export default function AccountDetailScreen() {
   const router = useRouter();
   const db = useDatabase();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { accounts, categories, transactions, refresh } = useLedger();
+  const { accounts, categories, transactions, contributions, refresh } = useLedger();
 
   const account = accounts.find((a) => a.id === id);
   const rows = useMemo(
@@ -35,7 +35,7 @@ export default function AccountDetailScreen() {
     [transactions, account]
   );
   const balance = useMemo(
-    () => (account ? accountBalance(toAccountSeed(account), transactions.map(toLedgerEntry)) : 0),
+    () => (account ? accountBalanceOf(account, transactions, contributions) : 0),
     [account, transactions]
   );
   // Transfers are excluded from these totals by cashFlow, which is correct:

@@ -98,11 +98,35 @@ describe('average so far', () => {
 });
 
 describe('safe per day', () => {
-  it('spreads what is left across the days that remain', () => {
-    // 10,000 spent of 40,000 by 11 Dec → 30,000 left over 20 remaining days
+  /**
+   * TODAY counts as a remaining day: the user can still spend today. On the
+   * 11th of a 31-day month that is 21 days, not 20. The first version divided
+   * by 20 and quoted an allowance a day's worth too generous — the "wrong
+   * daily amount" reported from a device.
+   */
+  it('spreads what is left across the remaining days INCLUDING today', () => {
+    // 10,000 spent of 40,000 by 11 Dec → 30,000 left over 21 days (11th–31st)
     const p = spendPace([spend(Rs(10_000), '2026-12-05')], DEC, Rs(40_000), '2026-12-11');
     expect(p.daysLeft).toBe(20);
-    expect(p.safePerDay).toBe(Rs(1_500));
+    expect(p.safePerDay).toBe(Math.round(Rs(30_000) / 21));
+  });
+
+  /**
+   * Today's allowance is a stable figure through the day: it is worked out
+   * from what was left BEFORE today's spending, and "left today" is what
+   * shrinks as the day goes on.
+   */
+  it('does not shrink the allowance as today is spent — only what is left of it', () => {
+    const before = spendPace([], DEC, Rs(42_000), '2026-12-11');
+    const after = spendPace([spend(Rs(500), '2026-12-11')], DEC, Rs(42_000), '2026-12-11');
+    expect(after.safePerDay).toBe(before.safePerDay);
+    expect(after.leftToday).toBe(before.leftToday! - Rs(500));
+  });
+
+  it('reports zero left today, never negative, once today is over its share', () => {
+    const p = spendPace([spend(Rs(9_000), '2026-12-11')], DEC, Rs(42_000), '2026-12-11');
+    expect(p.leftToday).toBe(0);
+    expect(p.today).toBe(Rs(9_000));
   });
 
   /** There is no safe daily figure once the budget is gone. */
@@ -112,31 +136,40 @@ describe('safe per day', () => {
     expect(p.onTrack).toBe(false);
   });
 
-  it('is null on the last day, when there are no days left to spread over', () => {
+  it('on the last day, the whole remainder is today\'s allowance', () => {
     const p = spendPace([spend(Rs(1_000), '2026-12-05')], DEC, Rs(40_000), '2026-12-31');
+    expect(p.daysLeft).toBe(0);
+    expect(p.safePerDay).toBe(Rs(39_000));
+    expect(p.leftToday).toBe(Rs(39_000));
+  });
+
+  it('is null — with nothing left today either — once the budget is gone', () => {
+    const p = spendPace([spend(Rs(50_000), '2026-12-05')], DEC, Rs(40_000), '2026-12-11');
     expect(p.safePerDay).toBeNull();
+    expect(p.leftToday).toBeNull();
   });
 });
 
 describe('on track', () => {
   it('is true while the average is under the safe figure', () => {
-    // 2,000 spent over 2 days = 1,000/day; 38,000 left over 29 days = 1,310/day.
+    // 2,000 spent over 2 days = 1,000/day. The allowance is measured before
+    // today's 1,000: 39,000 over 30 days (2nd–31st) = 1,300/day.
     const p = spendPace([spend(Rs(1_000), '2026-12-01'), spend(Rs(1_000), '2026-12-02')],
       DEC, Rs(40_000), '2026-12-02');
     expect(p.perDaySoFar).toBe(Rs(1_000));
-    expect(p.safePerDay).toBe(Math.round(Rs(38_000) / 29));
+    expect(p.safePerDay).toBe(Math.round(Rs(39_000) / 30));
     expect(p.onTrack).toBe(true);
   });
 
   /**
    * The figure that matters: 2,000 a day sounds modest, but against a 40,000
-   * budget with 29 days left it is already above the 1,241 that would hold.
+   * budget with 30 days to go it is already above the 1,267 that would hold.
    */
   it('is false when a modest-looking average still outruns the budget', () => {
     const p = spendPace([spend(Rs(2_000), '2026-12-01'), spend(Rs(2_000), '2026-12-02')],
       DEC, Rs(40_000), '2026-12-02');
     expect(p.perDaySoFar).toBe(Rs(2_000));
-    expect(p.safePerDay).toBe(Math.round(Rs(36_000) / 29));
+    expect(p.safePerDay).toBe(Math.round(Rs(38_000) / 30));
     expect(p.onTrack).toBe(false);
   });
 

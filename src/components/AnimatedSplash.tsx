@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { View, Animated, Easing, AccessibilityInfo } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/ui/AppText';
+import { palette } from '@/theme';
 
 /** Canonical mark geometry — identical to scripts/build-brand.mjs. */
 const LEAF = 'M8 40C8 18 18 8 40 8c0 22-10 32-32 32Z';
@@ -83,15 +85,6 @@ export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashPro
   const [animationDone, setAnimationDone] = useState(false);
 
   /*
-   * The mark does NOT fade in.
-   *
-   * The native splash has already drawn this exact leaf, at this exact size,
-   * on this exact ground. Animating it in from nothing is what produced the
-   * duplicate brand reveal: full mark, blank, mark again. Starting at its
-   * final value makes the handover invisible — the leaf simply stays put
-   * while the animation continues from there.
-   */
-  /*
    * The mark now animates IN from nothing.
    *
    * It used to start at full opacity and scale, because the native splash drew
@@ -101,6 +94,13 @@ export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashPro
    */
   const [markOpacity] = useState(() => new Animated.Value(0));
   const [markScale] = useState(() => new Animated.Value(0.82));
+  /*
+   * Stage 0 also brings the brand ground in. The native splash is a flat
+   * colour (see app.config.ts); this fades the hero gradient over it in the
+   * same beat the mark arrives, so the screen becomes "Daily Mint" rather
+   * than "a green leaf on the default background". Driven by the same value
+   * as the mark, so the two can never drift apart.
+   */
   // Stage 1: the vein draws itself — growth, which is what the mark is about,
   // and the first thing that moves after the OS hands over.
   const [veinOffset] = useState(() => new Animated.Value(VEIN_LENGTH));
@@ -224,22 +224,47 @@ export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashPro
         backgroundColor: theme.colors.background,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: theme.spacing.base,
+        gap: theme.spacing.lg,
       }}
     >
-      <Animated.View style={{ opacity: markOpacity, transform: [{ scale: markScale }] }}>
-        {/*
-          180 is NOT arbitrary: the leaf occupies 32 of these 48 viewBox units,
-          so this renders a 120dp leaf — exactly what `imageWidth: 180` in
-          app.config.ts renders for the native splash. The two must change
-          together or the mark jumps at the handover.
-        */}
-        <Svg width={180} height={180} viewBox="0 0 48 48">
-          <Path d={LEAF} fill={theme.colors.brand} />
+      {/* The brand ground, fading over the flat native colour. */}
+      <Animated.View
+        pointerEvents="none"
+        style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: markOpacity }}
+      >
+        <LinearGradient
+          colors={[palette.heroFrom, palette.heroTo]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{ flex: 1 }}
+        />
+      </Animated.View>
+
+      <Animated.View
+        style={{
+          opacity: markOpacity,
+          transform: [{ scale: markScale }],
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {/* A soft disc behind the mark, so it sits ON the gradient rather
+            than floating in it. */}
+        <View
+          style={{
+            position: 'absolute',
+            width: 228,
+            height: 228,
+            borderRadius: 114,
+            backgroundColor: 'rgba(255,255,255,0.08)',
+          }}
+        />
+        <Svg width={180} height={180} viewBox="5 5 38 38">
+          <Path d={LEAF} fill={palette.mint100} />
           <AnimatedPath
             d={VEIN}
             fill="none"
-            stroke={theme.colors.accent}
+            stroke={palette.heroFrom}
             strokeWidth={3.5}
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -257,8 +282,10 @@ export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashPro
           gap: theme.spacing.xs,
         }}
       >
-        <AppText variant="title1">Daily Mint</AppText>
-        <AppText variant="caption" tone="secondary">
+        <AppText variant="title1" style={{ color: palette.white, letterSpacing: 0.5 }}>
+          Daily Mint
+        </AppText>
+        <AppText variant="caption" style={{ color: palette.mint100 }}>
           Know your money. Grow your future.
         </AppText>
       </Animated.View>

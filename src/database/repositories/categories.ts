@@ -45,6 +45,8 @@ export const DEFAULT_CATEGORIES: DefaultCategory[] = [
   { name: 'Education',         kind: 'expense', icon: 'education',     color: 'indigo' },
   { name: 'Entertainment',     kind: 'expense', icon: 'entertainment', color: 'purple' },
   { name: 'Travel',            kind: 'expense', icon: 'travel',        color: 'blue' },
+  // Written by the app when a reached goal is deleted; see SAVINGS_GOAL_CATEGORY_ID.
+  { name: 'Savings goal',      kind: 'expense', icon: 'investment',    color: 'mint' },
   { name: 'Personal Care',     kind: 'expense', icon: 'personal',      color: 'mint' },
   { name: 'Subscriptions',     kind: 'expense', icon: 'subscriptions', color: 'slate' },
   { name: 'Family',            kind: 'expense', icon: 'family',        color: 'yellow' },

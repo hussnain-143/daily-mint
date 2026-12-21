@@ -13,5 +13,11 @@ export function toGoalDefinition(row: GoalRow): GoalDefinition {
 }
 
 export function toGoalContribution(row: GoalContributionRow): GoalContribution {
-  return { id: row.id, goalId: row.goal_id, amount: row.amount, occurredOn: row.occurred_on };
+  return {
+    id: row.id,
+    goalId: row.goal_id,
+    amount: row.amount,
+    occurredOn: row.occurred_on,
+    accountId: row.account_id,
+  };
 }

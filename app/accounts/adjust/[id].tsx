@@ -17,8 +17,7 @@ import { preferencesRepo } from '@/database/repositories/preferences';
 import { transactionsRepo } from '@/database/repositories/transactions';
 import { parseAmount } from '@/services/finance/money';
 import { planAdjustment } from '@/services/finance/adjustments';
-import { accountBalance } from '@/services/finance/balances';
-import { toAccountSeed, toLedgerEntry } from '@/services/finance/ledger';
+import { accountBalanceOf } from '@/services/finance/ledger';
 import { todayIso } from '@/services/finance/dates';
 
 /**
@@ -40,7 +39,7 @@ export default function AdjustBalanceScreen() {
   const router = useRouter();
   const db = useDatabase();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { accounts, transactions, refresh } = useLedger();
+  const { accounts, transactions, contributions, refresh } = useLedger();
 
   const account = accounts.find((a) => a.id === id);
   const prefs = preferencesRepo.get(db);
@@ -63,7 +62,7 @@ export default function AdjustBalanceScreen() {
   const [saving, setSaving] = useState(false);
 
   const current = useMemo(
-    () => (account ? accountBalance(toAccountSeed(account), transactions.map(toLedgerEntry)) : 0),
+    () => (account ? accountBalanceOf(account, transactions, contributions) : 0),
     [account, transactions]
   );
 

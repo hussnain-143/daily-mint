@@ -6,7 +6,7 @@
  */
 import {
   cashFlow, spendByCategory, savingsRate, accountBalance, totalBalance,
-  type Figure, type LedgerEntry, type AccountSeed,
+  type Figure, type LedgerEntry, type AccountSeed, type Earmark,
 } from './balances';
 import {
   financialPeriod, shiftPeriod, isWithin, formatPeriod, addDays, daysBetween, type Period,
@@ -292,16 +292,19 @@ export function balanceTrend(
   entries: readonly LedgerEntry[],
   period: Period,
   count = 6,
-  startDay = 1
+  startDay = 1,
+  earmarks: readonly Earmark[] = []
 ): BalancePoint[] {
   const points: BalancePoint[] = [];
   for (let i = count - 1; i >= 0; i--) {
     const p = shiftPeriod(period, -i, startDay);
-    // Everything up to and including that period's end.
+    // Everything up to and including that period's end — earmarks too, so a
+    // past point does not show money as free that was already set aside.
     const upTo = entries.filter((e) => e.occurredOn <= p.end);
+    const marksUpTo = earmarks.filter((m) => m.occurredOn <= p.end);
     points.push({
       label: formatPeriod(p, startDay),
-      balance: totalBalance(accounts, upTo),
+      balance: totalBalance(accounts, upTo, marksUpTo),
     });
   }
   return points;
@@ -325,13 +328,14 @@ export interface AllocationSlice {
  */
 export function accountAllocation(
   accounts: readonly AccountSeed[],
-  entries: readonly LedgerEntry[]
+  entries: readonly LedgerEntry[],
+  earmarks: readonly Earmark[] = []
 ): AllocationSlice[] {
   const counted = accounts.filter((a) => (a.includeInTotal ?? true) && !a.archivedAt);
 
   const balances = counted.map((a) => ({
     accountId: a.id,
-    balance: accountBalance(a, entries),
+    balance: accountBalance(a, entries, earmarks),
   }));
 
   const positive = balances.reduce((sum, b) => sum + Math.max(0, b.balance), 0);

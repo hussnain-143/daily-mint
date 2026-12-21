@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { View, Pressable, ScrollView, TextInput } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,11 +13,13 @@ import { AmountKeypad } from '@/components/ui/AmountKeypad';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { CategoryIcon } from '@/components/ui/CategoryIcon';
+import { CategoryChips } from '@/components/ui/CategoryChips';
+import { AccountChips } from '@/components/ui/AccountChips';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger, useActiveAccounts } from '@/hooks/useLedger';
-import { useNotifications } from '@/hooks/useNotifications';
+import { useOverallBudgetProgress } from '@/hooks/useOverallBudgets';
+import { checkBudgetAlerts } from '@/services/notifications/alerts';
 import { transactionsRepo } from '@/database/repositories/transactions';
 import { isAdjustmentCategory } from '@/database/repositories/categories';
 import { parseAmount, toDecimalString } from '@/services/finance/money';
@@ -62,8 +64,13 @@ export default function TransactionFormScreen() {
   // A dialog message is a string, so <Money> cannot go there.
   const moneyText = useMoneyFormatter();
   const db = useDatabase();
-  const { categories, budgets, transactions, refresh } = useLedger();
-  const { checkBudgetAlerts } = useNotifications();
+  const { categories, budgets, transactions, contributions, refresh } = useLedger();
+  /*
+   * NOT the notifications hook. It mounted goal progress, a permission read
+   * and an AppState listener on every open of this form, purely so one call
+   * could run after saving. The budget progress is all the alert check needs.
+   */
+  const budgetProgress = useOverallBudgetProgress();
   const accounts = useActiveAccounts();
   const params = useLocalSearchParams<{ type?: string; id?: string }>();
 
@@ -115,6 +122,22 @@ export default function TransactionFormScreen() {
     () => existing?.include_in_budget !== 0
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /*
+   * Returns the SAME object when nothing is set, so React bails out of the
+   * update. `setErrors({})` on every keystroke was a second state change per
+   * digit even when there was nothing to clear.
+   */
+  const clearErrors = useCallback(
+    () => setErrors((e) => (Object.keys(e).length === 0 ? e : {})),
+    []
+  );
+  const chooseCategory = useCallback(
+    (id: string) => {
+      setCategoryId(id);
+      clearErrors();
+    },
+    [clearErrors]
+  );
 
   /**
    * Whether anything has been typed that is not yet saved.
@@ -149,8 +172,8 @@ export default function TransactionFormScreen() {
   // implementation — so the figure beside the account picker can never
   // disagree with the same account's figure on the dashboard.
   const balances = useMemo(
-    () => accountSummaries(accounts, transactions),
-    [accounts, transactions]
+    () => accountSummaries(accounts, transactions, contributions),
+    [accounts, transactions, contributions]
   );
 
   const relevant = useMemo(
@@ -270,7 +293,7 @@ export default function TransactionFormScreen() {
     // Balances, budgets and reports all recompute from the refreshed ledger.
     // A threshold may have just been crossed either way — editing an amount
     // up can push a budget over just as a new expense can.
-    void checkBudgetAlerts();
+    void checkBudgetAlerts(db, budgetProgress);
 
     /*
      * Confirm the save, AFTER the write is confirmed and never before.
@@ -386,11 +409,11 @@ export default function TransactionFormScreen() {
         {/* The account, and what is in it. Always visible. */}
         {type === 'transfer' ? (
           <View style={{ gap: theme.spacing.sm }}>
-            <AccountPicker label="FROM" accounts={accounts} value={accountId} onChange={setAccountId} testID="from" />
-            <AccountPicker label="TO" accounts={accounts} value={counterAccountId} onChange={setCounterAccountId} testID="to" />
+            <AccountChips label="FROM" accounts={accounts} value={accountId} onChange={setAccountId} testID="from" />
+            <AccountChips label="TO" accounts={accounts} value={counterAccountId} onChange={setCounterAccountId} testID="to" />
           </View>
         ) : (
-          <AccountPicker
+          <AccountChips
             label={type === 'income' ? 'INTO ACCOUNT' : 'PAID FROM'}
             accounts={accounts}
             value={accountId}
@@ -449,38 +472,7 @@ export default function TransactionFormScreen() {
             <AppText variant="micro" tone="secondary">
               CATEGORY
             </AppText>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-                {relevant.map((c) => {
-                  const active = c.id === categoryId;
-                  return (
-                    <Pressable
-                      key={c.id}
-                      onPress={() => { setCategoryId(c.id); setErrors({}); }}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: active }}
-                      testID={`cat-${c.id}`}
-                      style={{
-                        minHeight: theme.hitTarget.min,
-                        paddingHorizontal: theme.spacing.base,
-                        justifyContent: 'center',
-                        borderRadius: theme.radius.pill,
-                        borderWidth: theme.borderWidth.hairline,
-                        borderColor: active ? theme.colors.brand : theme.colors.border,
-                        backgroundColor: active ? theme.colors.brandSubtle : theme.colors.surface,
-                      }}
-                    >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-                        <CategoryIcon icon={c.icon} color={c.color} size={24} circle={false} />
-                        <AppText variant="label" tone={active ? 'brand' : 'secondary'}>
-                          {c.name}
-                        </AppText>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </ScrollView>
+            <CategoryChips categories={relevant} value={categoryId} onChange={chooseCategory} />
             {errors.categoryId ? (
               <AppText variant="caption" tone="error" testID="error-category">
                 {errors.categoryId}
@@ -690,7 +682,7 @@ export default function TransactionFormScreen() {
           borderTopColor: theme.colors.border,
         }}
       >
-        <AmountKeypad value={raw} onChange={(v) => { setRaw(v); setErrors({}); }} minorUnits={currencyMinorUnits} />
+        <AmountKeypad value={raw} onChange={(v) => { setRaw(v); clearErrors(); }} minorUnits={currencyMinorUnits} />
         <Button
           label={isEditing ? 'Save changes' : `Save ${typeLabel}`}
           block
@@ -700,63 +692,6 @@ export default function TransactionFormScreen() {
           testID="save"
         />
       </View>
-    </View>
-  );
-}
-
-function AccountPicker({
-  label,
-  accounts,
-  value,
-  onChange,
-  testID,
-}: {
-  label: string;
-  accounts: { id: string; name: string; icon: string | null; color: string | null }[];
-  value: string;
-  onChange: (id: string) => void;
-  testID: string;
-}) {
-  const theme = useTheme();
-  return (
-    <View style={{ gap: theme.spacing.xs }}>
-      <AppText variant="micro" tone="secondary">
-        {label}
-      </AppText>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-          {accounts.map((a) => {
-            const active = a.id === value;
-            return (
-              <Pressable
-                key={a.id}
-                onPress={() => onChange(a.id)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                testID={`${testID}-${a.id}`}
-                style={{
-                  minHeight: theme.hitTarget.min,
-                  paddingHorizontal: theme.spacing.base,
-                  justifyContent: 'center',
-                  borderRadius: theme.radius.pill,
-                  borderWidth: theme.borderWidth.hairline,
-                  borderColor: active ? theme.colors.brand : theme.colors.border,
-                  backgroundColor: active ? theme.colors.brandSubtle : theme.colors.surface,
-                }}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-                  {/* The account's own face, so the one being paid from is
-                      recognisable at a glance rather than read as text. */}
-                  <CategoryIcon icon={a.icon} color={a.color} size={22} circle={false} />
-                  <AppText variant="label" tone={active ? 'brand' : 'secondary'}>
-                    {a.name}
-                  </AppText>
-                </View>
-              </Pressable>
-            );
-          })}
-        </View>
-      </ScrollView>
     </View>
   );
 }

@@ -63,7 +63,8 @@ describe('the handover is invisible', () => {
 
 describe('the wordmark is revealed exactly once', () => {
   it('reveals it in the animation, not in the native splash', () => {
-    expect(SPLASH).toContain('<AppText variant="title1">Daily Mint</AppText>');
+    // Styled white for the gradient ground, but still the one wordmark.
+    expect(SPLASH).toMatch(/<AppText variant="title1"[^>]*>\s*Daily Mint\s*<\/AppText>/);
     expect(SPLASH).toContain('opacity: textOpacity');
     expect(SPLASH).toContain('new Animated.Value(0)');
   });

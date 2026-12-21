@@ -127,8 +127,8 @@ export function restoreBackup(db: SqlDriver, payload: unknown): RestoreResult {
       }
       for (const c of backup.goalContributions) {
         db.run(
-          'INSERT INTO goal_contributions (id, goal_id, amount, occurred_on, note, created_at) VALUES (?,?,?,?,?,?)',
-          [c.id, c.goal_id, c.amount, c.occurred_on, c.note, c.created_at]
+          'INSERT INTO goal_contributions (id, goal_id, amount, occurred_on, note, created_at, account_id) VALUES (?,?,?,?,?,?,?)',
+          [c.id, c.goal_id, c.amount, c.occurred_on, c.note, c.created_at, c.account_id]
         );
       }
       for (const r of backup.recurringRules) {

@@ -164,6 +164,14 @@ export default function NotificationSettingsScreen() {
       <SectionHeader title="What to tell me about" />
       <Card style={{ gap: theme.spacing.md }}>
         <Toggle
+          label="Daily reminder"
+          description={`Every day at ${formatHour12(settings.reminderHour)}, a nudge to record what you spent.`}
+          value={settings.dailyReminder}
+          onChange={(v) => void update({ dailyReminder: v })}
+          disabled={subToggleDisabled}
+          testID="toggle-daily"
+        />
+        <Toggle
           label="Budget alerts"
           description="When a budget passes one of your thresholds."
           value={settings.budgetAlerts}

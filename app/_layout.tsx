@@ -17,8 +17,8 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { DatabaseProvider } from '@/database/DatabaseProvider';
 import { LedgerProvider } from '@/components/LedgerProvider';
 import { ConfirmProvider } from '@/components/ui/ConfirmDialog';
-import { AppLockProvider } from '@/components/AppLockProvider';
 import { ToastProvider } from '@/components/ui/Toast';
+import { NotificationScheduler } from '@/components/NotificationScheduler';
 
 // Hold the splash until fonts are ready, so the first frame is never the
 // serif fallback. Text reflowing from serif to Inter is a visible flash.
@@ -77,7 +77,6 @@ function RootNavigator() {
         <Stack.Screen name="goals/[id]" options={{ title: 'Goal' }} />
         <Stack.Screen name="settings/data" options={{ title: 'Data & backup' }} />
         <Stack.Screen name="settings/notifications" options={{ title: 'Notifications' }} />
-        <Stack.Screen name="settings/security" options={{ title: 'Security' }} />
         <Stack.Screen name="categories/index" options={{ title: 'Categories' }} />
         <Stack.Screen name="categories/new" options={{ title: 'New category', presentation: 'modal' }} />
         <Stack.Screen name="categories/[id]" options={{ title: 'Edit category' }} />
@@ -116,20 +115,14 @@ export default function RootLayout() {
               {/* Inside the theme, so dialogs are themed; above the navigator,
                   so any screen can ask without mounting its own modal. */}
               <ConfirmProvider>
-                {/*
-                  Inside the providers it needs (theme, database, dialogs) and
-                  wrapping the navigator, so the lock covers every route
-                  including deep links. It renders OVER the app rather than
-                  redirecting, which is what makes it impossible to navigate
-                  past.
-                */}
-                <AppLockProvider>
-                  {/* Above the navigator: a confirmation has to outlive the
-                      screen that triggered it, which is already unmounting. */}
-                  <ToastProvider>
-                    <RootNavigator />
-                  </ToastProvider>
-                </AppLockProvider>
+                {/* Above the navigator: a confirmation has to outlive the
+                    screen that triggered it, which is already unmounting. */}
+                <ToastProvider>
+                  {/* Keeps the OS reminder schedule current on launch and on
+                      return to the foreground. Renders nothing. */}
+                  <NotificationScheduler />
+                  <RootNavigator />
+                </ToastProvider>
               </ConfirmProvider>
             </LedgerProvider>
           </DatabaseProvider>

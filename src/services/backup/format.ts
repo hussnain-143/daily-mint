@@ -136,6 +136,9 @@ const contributionSchema = z.object({
   occurred_on: isoDate,
   note: z.string().nullable(),
   created_at: timestamp,
+  // Added in schema 9. Older backups have no account, and restore as the
+  // legacy kind: counted towards the goal, deducted from nothing.
+  account_id: id.nullable().optional().default(null),
 });
 
 const recurringRuleSchema = z.object({
@@ -285,6 +288,9 @@ export function referentialProblems(backup: Backup): string[] {
   }
   for (const c of backup.goalContributions) {
     check(goals.has(c.goal_id), `Contribution ${c.id} references missing goal ${c.goal_id}.`);
+    if (c.account_id) {
+      check(accounts.has(c.account_id), `Contribution ${c.id} references missing account ${c.account_id}.`);
+    }
   }
   // The double-counting rule must survive a round trip, or a restore would
   // recreate exactly the state the database triggers exist to prevent.

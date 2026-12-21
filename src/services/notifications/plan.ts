@@ -24,6 +24,14 @@ export interface NotificationSettings {
   recurring: boolean;
   savings: boolean;
   monthlySummary: boolean;
+  /**
+   * "Record today's spending", every day at `reminderHour`.
+   *
+   * Scheduled as a REPEATING trigger rather than a dated one, so it keeps
+   * arriving even if the app is not opened for weeks — the dated reminders
+   * are only refreshed when the app runs.
+   */
+  dailyReminder: boolean;
   /** Percentages, ascending, 1-100. */
   budgetThresholds: number[];
   /** Hour of day a scheduled reminder should arrive. */
@@ -39,6 +47,7 @@ export const DEFAULT_SETTINGS: NotificationSettings = {
   recurring: true,
   savings: false,
   monthlySummary: false,
+  dailyReminder: true,
   budgetThresholds: [50, 80, 100],
   reminderHour: 9,
   quietStart: null,
@@ -307,5 +316,40 @@ export function reconcile(
     toSchedule: desired.filter((n) => !current.has(n.key)),
     toCancelKeys: currentKeys.filter((k) => !wanted.has(k)),
     unchangedKeys: desired.filter((n) => current.has(n.key)).map((n) => n.key),
+  };
+}
+
+/** The repeating daily reminder, as hour-of-day, or null when it must not run. */
+export interface DailyReminderPlan {
+  hour: number;
+  minute: number;
+  title: string;
+  body: string;
+}
+
+export const DAILY_REMINDER_ID = 'daily-reminder';
+
+/**
+ * When — and whether — the daily reminder fires.
+ *
+ * Quiet hours are honoured by moving the reminder to the END of the quiet
+ * window, never earlier: a reminder that arrives before it was asked for is
+ * worse than one that arrives late.
+ */
+export function planDailyReminder(settings: NotificationSettings): DailyReminderPlan | null {
+  if (!settings.enabled || !settings.dailyReminder) return null;
+  let hour = settings.reminderHour;
+  if (
+    settings.quietStart !== null &&
+    settings.quietEnd !== null &&
+    isQuiet(hour, settings.quietStart, settings.quietEnd)
+  ) {
+    hour = settings.quietEnd;
+  }
+  return {
+    hour,
+    minute: 0,
+    title: 'Record today\'s spending',
+    body: 'A minute now keeps your balance honest. Open Daily Mint to add what you spent.',
   };
 }

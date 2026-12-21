@@ -42,3 +42,20 @@ export const ADJUSTMENT_CATEGORY_IDS = {
 export function isAdjustmentCategory(id: string | null | undefined): boolean {
   return id === ADJUSTMENT_CATEGORY_IDS.expense || id === ADJUSTMENT_CATEGORY_IDS.income;
 }
+
+/**
+ * Where a REACHED goal's money goes when the goal is deleted.
+ *
+ * Deleting an unreached goal simply returns the earmarked money to its
+ * accounts. Deleting a reached one means the money was used for its purpose,
+ * so it is recorded as an expense in this category — otherwise the balance
+ * would jump back up as if the laptop, or the wedding, had never been paid
+ * for. Seeded by `categoriesRepo.seedDefaults`; hidden from the category
+ * picker because the app writes it, never the user.
+ */
+export const SAVINGS_GOAL_CATEGORY_ID = 'cat_sys_expense_savings_goal';
+
+/** Categories the app writes on the user's behalf; never offered in a picker. */
+export function isSystemManagedCategory(id: string | null | undefined): boolean {
+  return isAdjustmentCategory(id) || id === SAVINGS_GOAL_CATEGORY_ID;
+}

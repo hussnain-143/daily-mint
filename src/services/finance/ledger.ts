@@ -5,8 +5,9 @@
  * here is what makes it testable and what guarantees the dashboard, the account
  * detail page and the reports tab can never disagree about a number.
  */
-import { accountBalance, cashFlow, type CashFlow, type LedgerEntry } from './balances';
+import { accountBalance, cashFlow, type CashFlow, type LedgerEntry, type Earmark } from './balances';
 import type { TransactionRow } from '@/database/repositories/transactions';
+import type { GoalContributionRow } from '@/database/repositories/goals';
 import type { AccountRow } from '@/database/repositories/accounts';
 import { formatDayHeading, isWithin, type Period } from './dates';
 import type { TransactionType } from '@/domain/transaction';
@@ -22,6 +23,11 @@ export function toLedgerEntry(row: TransactionRow): LedgerEntry {
     occurredOn: row.occurred_on,
     isAdjustment: row.is_adjustment === 1,
   };
+}
+
+/** A contribution row as the balance maths sees it. */
+export function toEarmark(row: GoalContributionRow): Earmark {
+  return { accountId: row.account_id, amount: row.amount, occurredOn: row.occurred_on };
 }
 
 export function toAccountSeed(row: AccountRow) {
@@ -76,13 +82,33 @@ export interface AccountSummary {
 
 export function accountSummaries(
   accounts: readonly AccountRow[],
-  rows: readonly TransactionRow[]
+  rows: readonly TransactionRow[],
+  contributions: readonly GoalContributionRow[]
 ): AccountSummary[] {
   const entries = rows.map(toLedgerEntry);
+  const earmarks = contributions.map(toEarmark);
   return accounts.map((account) => ({
     account,
-    balance: accountBalance(toAccountSeed(account), entries),
+    balance: accountBalance(toAccountSeed(account), entries, earmarks),
   }));
+}
+
+/**
+ * One account's balance, with goal earmarks deducted.
+ *
+ * Screens call THIS rather than `accountBalance` directly, so none of them
+ * can forget the contributions and show money as free that is set aside.
+ */
+export function accountBalanceOf(
+  account: AccountRow,
+  rows: readonly TransactionRow[],
+  contributions: readonly GoalContributionRow[]
+): number {
+  return accountBalance(
+    toAccountSeed(account),
+    rows.map(toLedgerEntry),
+    contributions.map(toEarmark)
+  );
 }
 
 export interface PeriodSummary extends CashFlow {
@@ -103,22 +129,30 @@ export interface PeriodSummary extends CashFlow {
 export function periodSummary(
   accounts: readonly AccountRow[],
   rows: readonly TransactionRow[],
-  period: Period
+  period: Period,
+  contributions: readonly GoalContributionRow[] = []
 ): PeriodSummary {
   const included = accounts.filter((a) => a.include_in_total === 1 && !a.archived_at);
   const all = rows.map(toLedgerEntry);
+  const marks = contributions.map(toEarmark);
 
   const before = all.filter((e) => e.occurredOn < period.start);
   const within = all.filter((e) => isWithin(e.occurredOn, period));
   const upToEnd = all.filter((e) => e.occurredOn <= period.end);
+  // Earmarks are dated too: money set aside next month is still free today.
+  const marksBefore = marks.filter((m) => m.occurredOn < period.start);
+  const marksUpToEnd = marks.filter((m) => m.occurredOn <= period.end);
 
-  const sum = (entries: LedgerEntry[]) =>
-    included.reduce((total, a) => total + accountBalance(toAccountSeed(a), entries), 0);
+  const sum = (entries: LedgerEntry[], earmarks: Earmark[]) =>
+    included.reduce(
+      (total, a) => total + accountBalance(toAccountSeed(a), entries, earmarks),
+      0
+    );
 
   return {
     period,
-    openingBalance: sum(before),
-    closingBalance: sum(upToEnd),
+    openingBalance: sum(before, marksBefore),
+    closingBalance: sum(upToEnd, marksUpToEnd),
     ...cashFlow(within),
   };
 }

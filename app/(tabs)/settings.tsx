@@ -269,13 +269,6 @@ export default function SettingsScreen() {
           testID="open-notifications"
         />
         <NavRow
-          icon="lock-outline"
-          label="Security"
-          detail="App lock, PIN and biometric unlock"
-          onPress={() => router.push('/settings/security')}
-          testID="open-security"
-        />
-        <NavRow
           icon="database-arrow-down-outline"
           label="Backup and restore"
           detail="Save a copy of everything, or bring it back"

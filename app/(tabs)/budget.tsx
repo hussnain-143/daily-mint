@@ -1,20 +1,22 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
-import { Money } from '@/components/ui/Money';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { BudgetCard } from '@/components/ui/BudgetCard';
-import { ProgressRail } from '@/components/ui/ProgressRail';
+import { BudgetOverviewCard } from '@/components/ui/BudgetOverviewCard';
 import { PeriodStepper } from '@/components/ui/PeriodStepper';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useOverallBudgetProgress } from '@/hooks/useOverallBudgets';
 import { useLedger } from '@/hooks/useLedger';
 import { budgetsNeedingAttention } from '@/services/finance/overallBudget';
+import { spendPace } from '@/services/finance/pace';
+import { categoryAnalysis } from '@/services/finance/reports';
+import { toLedgerEntry } from '@/services/finance/ledger';
 import { financialPeriod, shiftPeriod, formatPeriod, todayIso } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
 
@@ -26,7 +28,38 @@ export default function BudgetScreen() {
 
   const progresses = useOverallBudgetProgress(period);
   const attention = budgetsNeedingAttention(progresses);
-  const { budgets } = useLedger();
+  const { budgets, transactions, categories } = useLedger();
+
+  const primary = progresses[0];
+
+  /**
+   * Daily figures, from the SAME entries the budget total is built from, so
+   * the per-day numbers can never disagree with the percentage beside them.
+   */
+  const pace = useMemo(() => {
+    if (!primary) return null;
+    return spendPace(
+      transactions.map((r) => ({
+        type: r.type,
+        amount: r.amount,
+        occurredOn: r.occurred_on,
+        includeInBudget: r.include_in_budget === 1,
+      })),
+      primary.period,
+      primary.amount,
+      todayIso()
+    );
+  }, [transactions, primary]);
+
+  const gaugeSlices = useMemo(
+    () =>
+      categoryAnalysis(transactions.map(toLedgerEntry), period, startDay).map((l) => ({
+        id: l.categoryId,
+        sharePct: l.sharePct,
+        colorKey: categories.find((c) => c.id === l.categoryId)?.color ?? null,
+      })),
+    [transactions, period, startDay, categories]
+  );
 
   if (budgets.filter((b) => !b.archived_at).length === 0) {
     return (
@@ -56,7 +89,7 @@ export default function BudgetScreen() {
     );
   }
 
-  const primary = progresses[0];
+
 
   return (
     <Screen scroll>
@@ -84,53 +117,13 @@ export default function BudgetScreen() {
             The headline figure, built from expenses marked "count toward your
             budget" — nothing else. Income and transfers never appear here.
           */}
-          {primary ? (
-            <Card style={{ gap: theme.spacing.md }}>
-              <View style={{ gap: 2 }}>
-                <AppText variant="micro" tone="secondary">SPENT THIS PERIOD</AppText>
-                <Money
-                  minor={primary.spent}
-                  variant="amountHero"
-                  tone={primary.state === 'exceeded' ? 'expense' : 'neutral'}
-                />
-                <AppText variant="caption" tone="secondary">
-                  of <Money minor={primary.amount} variant="amountCaption" tone="inherit" /> budget
-                </AppText>
-              </View>
-
-              <ProgressRail
-                percent={primary.percent}
-                status={
-                  primary.state === 'exceeded' ? 'over' : primary.state === 'warning' ? 'warning' : 'ok'
-                }
-                height={10}
-                label={`${Math.round(primary.percent)} percent of budget used`}
-              />
-
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <AppText variant="label" tone="secondary">
-                  {Math.round(primary.percent)}% used
-                </AppText>
-                <View style={{ flexDirection: 'row', gap: 4 }}>
-                  <AppText
-                    variant="label"
-                    tone={primary.state === 'exceeded' ? 'error' : 'secondary'}
-                  >
-                    {primary.state === 'exceeded' ? 'Over by' : 'Left'}
-                  </AppText>
-                  <Money
-                    minor={primary.state === 'exceeded' ? primary.exceededBy : primary.remaining}
-                    variant="amountRow"
-                    tone={primary.state === 'exceeded' ? 'expense' : 'neutral'}
-                  />
-                </View>
-              </View>
-
+          {primary && pace ? (
+            <>
+              <BudgetOverviewCard progress={primary} pace={pace} slices={gaugeSlices} expanded />
               <AppText variant="caption" tone="secondary">
                 {primary.includedCount} expense{primary.includedCount === 1 ? '' : 's'} counted
-                towards this budget.
+                towards this budget. Income and transfers never count.
               </AppText>
-
               <Button
                 label="See what counted"
                 intent="secondary"
@@ -140,7 +133,7 @@ export default function BudgetScreen() {
                 }
                 testID="see-counted"
               />
-            </Card>
+            </>
           ) : null}
 
           {attention.length > 0 ? (

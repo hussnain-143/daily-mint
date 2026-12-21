@@ -31,11 +31,8 @@ Nothing has been built as a native binary, installed, or submitted to any store.
 | Backup format, validation, atomic restore | Implemented and **tested** (15 integration tests) |
 | CSV export, incl. formula-injection guard | Implemented and **tested** |
 | Recurrence scheduling + duplicate prevention | Implemented and **tested** |
-| App lock: PIN rules, hashing, attempt limiting | Core implemented and **tested** |
 | File read/write/share, document picker | Implemented, **never run** |
 | Local notifications | Implemented; planning logic **tested**, OS delivery **never run** |
-| Biometric unlock | Implemented, **never run** |
-| App lock UI / lock screen | **Not built** |
 | PDF export | **Not built** |
 | Attachment handling | **Not built** |
 
@@ -71,7 +68,6 @@ npm run verify
 
 ## Running
 
-SQLCipher, biometrics and notifications are native and **do not work in Expo
 Go** — a custom dev build is required:
 
 ```bash
