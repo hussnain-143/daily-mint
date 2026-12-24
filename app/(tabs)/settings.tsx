@@ -11,7 +11,9 @@ import { usePreferencesStore } from '@/store/preferences';
 import type { ThemePreference } from '@/store/preferences';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { preferencesRepo } from '@/database/repositories/preferences';
-import { DATE_FORMATS, formatDate, todayIso } from '@/services/finance/dates';
+import { HeroSurface, Frost, heroInk } from '@/components/ui/HeroSurface';
+import { LeafMark } from '@/components/ui/LeafMark';
+import { palette } from '@/theme/palette';
 
 const OPTIONS: { value: ThemePreference; label: string; icon: 'white-balance-sunny' | 'weather-night' | 'cellphone-cog' }[] = [
   { value: 'light', label: 'Light', icon: 'white-balance-sunny' },
@@ -129,8 +131,6 @@ export default function SettingsScreen() {
   const showDecimals = usePreferencesStore((s) => s.showDecimals);
   const setShowDecimals = usePreferencesStore((s) => s.setShowDecimals);
   const currencyCode = usePreferencesStore((s) => s.currencyCode);
-  const dateFormat = usePreferencesStore((s) => s.dateFormat);
-  const setDateFormat = usePreferencesStore((s) => s.setDateFormat);
 
   // Write through to the database as well as the store. The store is a
   // render-time cache; without persisting, every choice here would be lost on
@@ -147,6 +147,65 @@ export default function SettingsScreen() {
 
   return (
     <Screen scroll>
+      {/*
+        The app's own card, in the splash's language: the mark, the version,
+        and the single promise the whole product rests on. It replaces the
+        "About" card at the bottom, which nobody scrolled to, and the date
+        format picker, which offered four ways to write a date that the rest
+        of the app never asked for.
+      */}
+      <HeroSurface testID="settings-hero">
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.base }}>
+          <Frost strong style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: 20 }}>
+            <LeafMark size={40} tight color={palette.white} veinColor={palette.splashVia} accessibilityHidden />
+          </Frost>
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText variant="title2" style={{ color: heroInk.primary }}>Daily Mint</AppText>
+            <AppText variant="caption" style={{ color: heroInk.secondary }}>
+              Version 0.1.0 · {currencyCode}
+            </AppText>
+          </View>
+        </View>
+        <Frost style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, padding: theme.spacing.md }}>
+          <MaterialCommunityIcons name="shield-lock-outline" size={18} color={heroInk.accent} />
+          <AppText variant="caption" style={{ flex: 1, color: heroInk.primary }}>
+            Everything is stored on this device only. No account, nothing uploaded.
+          </AppText>
+        </Frost>
+      </HeroSurface>
+
+      <SectionHeader title="Your data" />
+      <ListCard inset={ICON_ROW_INSET}>
+        <NavRow
+          icon="wallet-outline"
+          label="Accounts"
+          detail="Add, archive or restore where you keep money"
+          onPress={() => router.push('/accounts')}
+          testID="open-accounts"
+        />
+        <NavRow
+          icon="shape-outline"
+          label="Categories"
+          detail="Rename, recolour or retire your categories"
+          onPress={() => router.push('/categories')}
+          testID="open-categories"
+        />
+        <NavRow
+          icon="bell-outline"
+          label="Notifications"
+          detail="Budget alerts, reminders and quiet hours"
+          onPress={() => router.push('/settings/notifications')}
+          testID="open-notifications"
+        />
+        <NavRow
+          icon="database-arrow-down-outline"
+          label="Backup and restore"
+          detail="Save a copy of everything, or bring it back"
+          onPress={() => router.push('/settings/data')}
+          testID="open-data-settings"
+        />
+      </ListCard>
+
       <SectionHeader title="Appearance" />
       <Card style={{ gap: theme.spacing.md }}>
         <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
@@ -207,88 +266,6 @@ export default function SettingsScreen() {
         </Pressable>
       </Card>
 
-      <SectionHeader title="Date format" />
-      <Card style={{ gap: theme.spacing.xs }}>
-        {DATE_FORMATS.map((pattern) => {
-          const selected = pattern === dateFormat;
-          return (
-            <Pressable
-              key={pattern}
-              onPress={() => {
-                preferencesRepo.update(db, { date_format: pattern });
-                setDateFormat(pattern);
-              }}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              accessibilityLabel={`Date format: ${formatDate(todayIso(), pattern)}`}
-              testID={`date-format-${pattern}`}
-              style={{
-                minHeight: theme.hitTarget.min,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                paddingHorizontal: theme.spacing.sm,
-              }}
-            >
-              {/* Shown as today's date, not as a pattern: "dd/MM/yyyy" asks
-                  the reader to parse a format string. */}
-              <AppText variant="body" tone={selected ? 'brand' : 'primary'}>
-                {formatDate(todayIso(), pattern)}
-              </AppText>
-              {selected ? (
-                <AppText variant="label" tone="brand">
-                  Selected
-                </AppText>
-              ) : null}
-            </Pressable>
-          );
-        })}
-      </Card>
-
-      <SectionHeader title="Your data" />
-      <ListCard inset={ICON_ROW_INSET}>
-        <NavRow
-          icon="wallet-outline"
-          label="Accounts"
-          detail="Add, archive or restore where you keep money"
-          onPress={() => router.push('/accounts')}
-          testID="open-accounts"
-        />
-        <NavRow
-          icon="shape-outline"
-          label="Categories"
-          detail="Rename, recolour or retire your categories"
-          onPress={() => router.push('/categories')}
-          testID="open-categories"
-        />
-        <NavRow
-          icon="bell-outline"
-          label="Notifications"
-          detail="Budget alerts, reminders and quiet hours"
-          onPress={() => router.push('/settings/notifications')}
-          testID="open-notifications"
-        />
-        <NavRow
-          icon="database-arrow-down-outline"
-          label="Backup and restore"
-          detail="Save a copy of everything, or bring it back"
-          onPress={() => router.push('/settings/data')}
-          testID="open-data-settings"
-        />
-      </ListCard>
-
-      <SectionHeader title="About" />
-      <Card style={{ gap: theme.spacing.xs }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <AppText variant="body">Daily Mint</AppText>
-          <AppText variant="body" tone="secondary">0.1.0</AppText>
-        </View>
-        <AppText variant="caption" tone="secondary">
-          Your financial records are stored on this device only. There is no
-          account to create and nothing is uploaded. Cloud backup is opt-in and
-          not yet available.
-        </AppText>
-      </Card>
     </Screen>
   );
 }

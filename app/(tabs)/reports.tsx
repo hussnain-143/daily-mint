@@ -9,6 +9,7 @@ import { Money } from '@/components/ui/Money';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PeriodStepper } from '@/components/ui/PeriodStepper';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { HeroSurface, Frost, heroInk } from '@/components/ui/HeroSurface';
 import { TrendChart } from '@/components/charts/TrendChart';
 import { DailySpendChart } from '@/components/charts/DailySpendChart';
 import { WeekdayChart } from '@/components/charts/WeekdayChart';
@@ -79,11 +80,16 @@ export default function ReportsScreen() {
 
   return (
     <Screen scroll>
-      <PeriodStepper
-        label={formatPeriod(period, startDay)}
-        onPrev={() => setPeriod((p) => shiftPeriod(p, -1, startDay))}
-        onNext={() => setPeriod((p) => shiftPeriod(p, 1, startDay))}
-      />
+      <HeroSurface>
+        <PeriodStepper
+          onHero
+          label={formatPeriod(period, startDay)}
+          onPrev={() => setPeriod((p) => shiftPeriod(p, -1, startDay))}
+          onNext={() => setPeriod((p) => shiftPeriod(p, 1, startDay))}
+        />
+        {/* The headline answer first: better or worse than last period. */}
+        <ComparisonStrip comparison={comparison} />
+      </HeroSurface>
 
       {!periodHasData ? (
         <Card>
@@ -96,9 +102,6 @@ export default function ReportsScreen() {
           />
         </Card>
       ) : null}
-
-      {/* The headline answer first: better or worse than last period. */}
-      <ComparisonStrip comparison={comparison} />
 
       <SectionHeader title="Day by day" />
       <Card>
@@ -193,18 +196,16 @@ function ComparisonStrip({ comparison }: { comparison: PeriodComparison }) {
   // plainly rather than rendered as a 0% change, which would be a claim.
   if (expenseChangePct === null && incomeChangePct === null) {
     return (
-      <Card>
-        <AppText variant="caption" tone="secondary">
-          Nothing recorded in the previous period, so there is nothing to
-          compare this one against yet.
-        </AppText>
-      </Card>
+      <AppText variant="caption" style={{ color: heroInk.secondary }}>
+        Nothing recorded in the previous period, so there is nothing to
+        compare this one against yet.
+      </AppText>
     );
   }
 
   return (
-    <Card style={{ gap: theme.spacing.sm }}>
-      <View style={{ flexDirection: 'row', gap: theme.spacing.base }}>
+    <View style={{ gap: theme.spacing.sm }}>
+      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
         <ChangeFigure
           label="Spending"
           now={comparison.expense}
@@ -218,10 +219,10 @@ function ComparisonStrip({ comparison }: { comparison: PeriodComparison }) {
           changePct={incomeChangePct}
         />
       </View>
-      <AppText variant="caption" tone="secondary">
+      <AppText variant="caption" style={{ color: heroInk.secondary }}>
         Compared with the previous period.
       </AppText>
-    </Card>
+    </View>
   );
 }
 
@@ -238,31 +239,32 @@ function ChangeFigure({
   const good = changePct === null ? null : goodWhenDown ? down : !down;
 
   return (
-    <View style={{ flex: 1, gap: 2 }}>
-      <AppText variant="micro" tone="secondary">{label.toUpperCase()}</AppText>
+    <Frost style={{ flex: 1, gap: 2, padding: theme.spacing.md }}>
+      <AppText variant="micro" style={{ color: heroInk.secondary }}>{label.toUpperCase()}</AppText>
       <Money
         minor={now}
         variant="amountRow"
+        tone="inherit"
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.7}
+        style={{ color: heroInk.primary }}
       />
       {changePct === null ? (
-        <AppText variant="caption" tone="secondary">No comparison</AppText>
+        <AppText variant="caption" style={{ color: heroInk.secondary }}>No comparison</AppText>
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
           <MaterialCommunityIcons
             name={down ? 'arrow-down' : 'arrow-up'}
             size={13}
-            color={good ? theme.colors.income : theme.colors.expense}
+            color={good ? heroInk.accent : theme.colors.expenseGraphic}
           />
-          {/* The direction is in the arrow AND the word, never colour alone.
-              AppText has no income tone — 'brand' is the positive one here. */}
-          <AppText variant="caption" tone={good ? 'brand' : 'error'}>
+          {/* The direction is in the arrow AND the word, never colour alone. */}
+          <AppText variant="caption" style={{ color: good ? heroInk.accent : theme.colors.expenseGraphic }}>
             {Math.abs(Math.round(changePct))}% {down ? 'lower' : 'higher'}
           </AppText>
         </View>
       )}
-    </View>
+    </Frost>
   );
 }

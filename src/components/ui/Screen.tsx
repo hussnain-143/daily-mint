@@ -1,6 +1,32 @@
 import { View, ScrollView, type ViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/theme/ThemeProvider';
+import { palette } from '@/theme/palette';
+
+/** How far the splash ground reaches down the page before it becomes the theme ground. */
+const GROUND_FADE = 280;
+
+/**
+ * The page ground.
+ *
+ * The top of every screen continues the header's green straight down and
+ * fades into the theme background, so the hero card at the top sits IN the
+ * brand ground rather than on a black page with a green bar above it. That
+ * was the "black corners" on device: the header's rounded corners showed the
+ * dark page through them, right beside a green hero. Header and page now
+ * share one continuous surface and the header needs no corners at all.
+ */
+export function ScreenGround() {
+  const theme = useTheme();
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={[palette.splashVia, theme.colors.background]}
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, height: GROUND_FADE }}
+    />
+  );
+}
 
 export interface ScreenProps extends ViewProps {
   /** Wrap children in a ScrollView. Off for screens that own their own list. */
@@ -49,8 +75,10 @@ export function Screen({ scroll = false, topInset = false, style, children, ...r
 
   if (scroll) {
     return (
+      <View style={ground}>
+        <ScreenGround />
       <ScrollView
-        style={ground}
+        style={{ flex: 1 }}
         contentContainerStyle={{
           flexGrow: 1,
           paddingTop: topInset ? insets.top : 0,
@@ -66,11 +94,13 @@ export function Screen({ scroll = false, topInset = false, style, children, ...r
       >
         {content}
       </ScrollView>
+      </View>
     );
   }
   // Bottom inset too: without it content sits under the Android gesture bar.
   return (
     <View style={[ground, { paddingTop: topInset ? insets.top : 0, paddingBottom: insets.bottom }]}>
+      <ScreenGround />
       {content}
     </View>
   );

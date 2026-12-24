@@ -2,14 +2,13 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
-import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Money } from '@/components/ui/Money';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { HeroSurface, Frost, heroInk } from '@/components/ui/HeroSurface';
 import { GoalCard } from '@/components/ui/GoalCard';
-import { ProgressRail } from '@/components/ui/ProgressRail';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useGoalProgress } from '@/hooks/useGoals';
 
@@ -54,49 +53,62 @@ export default function GoalsScreen() {
 
   return (
     <Screen scroll>
-      <Card style={{ gap: theme.spacing.md }}>
+      <HeroSurface>
         <View style={{ gap: 2 }}>
-          <AppText variant="micro" tone="secondary">SAVED TOWARDS GOALS</AppText>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: theme.spacing.sm }}>
-            <Money minor={totals.saved} variant="amountHero" />
-          </View>
-          <AppText variant="caption" tone="secondary">
+          <AppText variant="micro" style={{ color: heroInk.secondary }}>SAVED TOWARDS GOALS</AppText>
+          <Money minor={totals.saved} variant="amountHero" tone="inherit" style={{ color: heroInk.primary }} />
+          <AppText variant="caption" style={{ color: heroInk.secondary }}>
             of <Money minor={totals.target} variant="amountCaption" tone="inherit" /> across{' '}
             {goals.length} goal{goals.length === 1 ? '' : 's'}
           </AppText>
         </View>
 
-        <ProgressRail
-          percent={totals.percent}
-          status="ok"
-          height={10}
-          label={`${Math.round(totals.percent)} percent of all goals saved`}
-        />
-
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <AppText variant="label" tone="secondary">
-            {Math.round(totals.percent)}% overall
-          </AppText>
-          <AppText
-            variant="label"
-            tone={totals.behind > 0 ? 'error' : 'secondary'}
-          >
-            {totals.reached > 0 ? `${totals.reached} reached` : null}
-            {totals.reached > 0 && totals.behind > 0 ? ' · ' : null}
-            {totals.behind > 0 ? `${totals.behind} behind` : null}
-            {totals.reached === 0 && totals.behind === 0 ? 'All on track' : null}
-          </AppText>
+        {/* The rail on the gradient: frost for the track, white for the fill. */}
+        <View
+          accessibilityRole="progressbar"
+          accessibilityLabel={`${Math.round(totals.percent)} percent of all goals saved`}
+          accessibilityValue={{ min: 0, max: 100, now: Math.min(100, Math.round(totals.percent)) }}
+          style={{ height: 10, borderRadius: theme.radius.pill, backgroundColor: heroInk.frost, overflow: 'hidden' }}
+        >
+          <View
+            style={{
+              width: `${Math.min(100, Math.max(0, totals.percent))}%`,
+              height: '100%',
+              borderRadius: theme.radius.pill,
+              backgroundColor: heroInk.primary,
+            }}
+          />
         </View>
 
-        <AppText variant="caption" tone="secondary">
-          Earmarked goals set money aside from balances you already have, so this
-          is not additional to your total balance.
-        </AppText>
-      </Card>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <AppText variant="label" style={{ color: heroInk.primary }}>
+            {Math.round(totals.percent)}% overall
+          </AppText>
+          <Frost style={{ paddingHorizontal: theme.spacing.md, paddingVertical: 6, borderRadius: theme.radius.pill }}>
+            <AppText variant="caption" style={{ color: heroInk.primary }}>
+              {totals.reached > 0 ? `${totals.reached} reached` : null}
+              {totals.reached > 0 && totals.behind > 0 ? ' · ' : null}
+              {totals.behind > 0 ? `${totals.behind} behind` : null}
+              {totals.reached === 0 && totals.behind === 0 ? 'All on track' : null}
+            </AppText>
+          </Frost>
+        </View>
+      </HeroSurface>
+      <AppText variant="caption" tone="secondary">
+        Earmarked goals set money aside from balances you already have, so this
+        is not additional to your total balance.
+      </AppText>
 
       {active.length > 0 ? (
         <>
-          <SectionHeader title="In progress" count={active.length} />
+          <SectionHeader
+            title="In progress"
+            count={active.length}
+            actionLabel="New"
+            actionIcon="plus"
+            onAction={() => router.push('/goals/new')}
+            testID="create-goal"
+          />
           <View style={{ gap: theme.spacing.sm }}>
             {active.map((g) => (
               <GoalCard
@@ -124,13 +136,15 @@ export default function GoalsScreen() {
         </>
       ) : null}
 
-      <Button
-        label="Create a goal"
-        block
-        intent="secondary"
-        onPress={() => router.push('/goals/new')}
-        testID="create-goal"
-      />
+      {active.length === 0 ? (
+        <Button
+          label="Create a goal"
+          block
+          intent="secondary"
+          onPress={() => router.push('/goals/new')}
+          testID="create-goal"
+        />
+      ) : null}
     </Screen>
   );
 }

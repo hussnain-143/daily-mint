@@ -6,6 +6,9 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { LeafMark } from '@/components/ui/LeafMark';
 import { StepDots } from '@/components/ui/StepDots';
+import { LinearGradient } from 'expo-linear-gradient';
+import { HERO_STOPS, heroInk, Frost } from '@/components/ui/HeroSurface';
+import { palette } from '@/theme/palette';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
@@ -25,6 +28,16 @@ const CLAIMS: {
   { icon: 'cellphone-lock', label: 'Private to this device' },
 ];
 
+/** A claim's glyph in a frosted tile. Module scope, so it is not recreated per render. */
+function ClaimIcon({ icon }: { icon: (typeof CLAIMS)[number]['icon'] }) {
+  const theme = useTheme();
+  return (
+    <Frost style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md }}>
+      <MaterialCommunityIcons name={icon} size={20} color={heroInk.accent} />
+    </Frost>
+  );
+}
+
 /**
  * The first screen anyone sees.
  *
@@ -42,7 +55,20 @@ export default function WelcomeScreen() {
   const router = useRouter();
 
   return (
-    <Screen topInset>
+    <Screen topInset style={{ backgroundColor: palette.splashFrom }}>
+      {/*
+        The splash's gradient continues straight into this screen, so the
+        hand-off from the opening animation to the first real screen is a
+        change of content, not a change of world.
+      */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[...HERO_STOPS]}
+        locations={[0, 0.55, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ position: 'absolute', top: -200, right: 0, bottom: 0, left: 0 }}
+      />
       {/*
         At the TOP, matching steps 2 and 3. It previously sat just above the
         button here and at the top of the other two, so the indicator jumped
@@ -64,22 +90,25 @@ export default function WelcomeScreen() {
         }}
       >
         <View style={{ alignItems: 'center', gap: theme.spacing.base }}>
-          <LeafMark
-            size={96}
-            color={theme.colors.brand}
-            veinColor={theme.colors.accent}
-            accessibilityHidden
-          />
-          <AppText variant="display" style={{ textAlign: 'center' }}>
+          <Frost strong style={{ width: 124, height: 124, alignItems: 'center', justifyContent: 'center', borderRadius: 36 }}>
+            <LeafMark
+              size={96}
+              tight
+              color={palette.white}
+              veinColor={palette.splashVia}
+              accessibilityHidden
+            />
+          </Frost>
+          <AppText variant="display" style={{ textAlign: 'center', color: heroInk.primary }}>
             Daily Mint
           </AppText>
         </View>
 
         <View style={{ alignItems: 'center', gap: theme.spacing.sm }}>
-          <AppText variant="title2" style={{ textAlign: 'center' }}>
+          <AppText variant="title2" style={{ textAlign: 'center', color: heroInk.primary }}>
             Take control of your money.
           </AppText>
-          <AppText variant="body" tone="secondary" style={{ textAlign: 'center' }}>
+          <AppText variant="body" style={{ textAlign: 'center', color: heroInk.secondary }}>
             Track your income, manage spending and build better financial habits — all
             privately on your device.
           </AppText>
@@ -106,20 +135,24 @@ export default function WelcomeScreen() {
                 gap: theme.spacing.md,
               }}
             >
-              <MaterialCommunityIcons name={icon} size={20} color={theme.colors.brand} />
-              <AppText variant="body">{label}</AppText>
+              <ClaimIcon icon={icon} />
+              <AppText variant="body" style={{ color: heroInk.primary }}>{label}</AppText>
             </View>
           ))}
         </View>
       </View>
 
+      {/* White on the gradient: the one button on the screen should be the
+          brightest thing on it. */}
       <Button
         label="Get Started"
         block
         testID="get-started"
         onPress={() => router.push('/onboarding/preferences')}
+        style={{ backgroundColor: palette.white }}
+        labelColor={palette.splashFrom}
       />
-      <AppText variant="caption" tone="secondary" style={{ textAlign: 'center' }}>
+      <AppText variant="caption" style={{ textAlign: 'center', color: heroInk.secondary }}>
         No account needed. Nothing leaves this device.
       </AppText>
     </Screen>

@@ -49,15 +49,17 @@ export function StatCard({
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
         <View
           style={{
-            width: 28,
-            height: 28,
-            borderRadius: theme.radius.sm,
+            width: 32,
+            height: 32,
+            borderRadius: theme.radius.md,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: theme.colors.surfaceMuted,
+            // The figure's own hue at low opacity — the same tile treatment
+            // the category icons use, so the grid reads as one family.
+            backgroundColor: `${accent}22`,
           }}
         >
-          <MaterialCommunityIcons name={icon} size={16} color={accent} />
+          <MaterialCommunityIcons name={icon} size={18} color={accent} />
         </View>
         <AppText variant="micro" tone="secondary" style={{ flex: 1 }} numberOfLines={1}>
           {label.toUpperCase()}

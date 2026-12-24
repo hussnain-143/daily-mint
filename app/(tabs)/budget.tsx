@@ -10,6 +10,8 @@ import { BudgetCard } from '@/components/ui/BudgetCard';
 import { BudgetOverviewCard } from '@/components/ui/BudgetOverviewCard';
 import { PeriodStepper } from '@/components/ui/PeriodStepper';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { HeroSurface, Frost, heroInk } from '@/components/ui/HeroSurface';
+import { Money } from '@/components/ui/Money';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useOverallBudgetProgress } from '@/hooks/useOverallBudgets';
 import { useLedger } from '@/hooks/useLedger';
@@ -93,11 +95,49 @@ export default function BudgetScreen() {
 
   return (
     <Screen scroll>
-      <PeriodStepper
-        label={formatPeriod(period, startDay)}
-        onPrev={() => setPeriod((p) => shiftPeriod(p, -1, startDay))}
-        onNext={() => setPeriod((p) => shiftPeriod(p, 1, startDay))}
-      />
+      {/*
+        The period and the one figure that matters — what is left — on the
+        splash gradient. The detailed disc and daily pace sit in the flat card
+        beneath, so the headline is read before the breakdown.
+      */}
+      <HeroSurface>
+        <PeriodStepper
+          onHero
+          label={formatPeriod(period, startDay)}
+          onPrev={() => setPeriod((p) => shiftPeriod(p, -1, startDay))}
+          onNext={() => setPeriod((p) => shiftPeriod(p, 1, startDay))}
+        />
+        {primary ? (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: theme.spacing.md }}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="micro" style={{ color: heroInk.secondary }}>
+                {primary.state === 'exceeded' ? 'OVER BUDGET BY' : 'LEFT TO SPEND'}
+              </AppText>
+              <Money
+                minor={primary.state === 'exceeded' ? primary.exceededBy : primary.remaining}
+                variant="amountHero"
+                tone="inherit"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+                style={{ color: primary.state === 'exceeded' ? theme.colors.expenseGraphic : heroInk.primary }}
+              />
+              <AppText variant="caption" style={{ color: heroInk.secondary }}>
+                of <Money minor={primary.amount} variant="amountCaption" tone="inherit" /> · {primary.budget.name}
+              </AppText>
+            </View>
+            <Frost style={{ paddingHorizontal: theme.spacing.md, paddingVertical: 6, borderRadius: theme.radius.pill }}>
+              <AppText variant="label" style={{ color: heroInk.primary }}>
+                {Math.round(primary.percent)}% used
+              </AppText>
+            </Frost>
+          </View>
+        ) : (
+          <AppText variant="caption" style={{ color: heroInk.secondary }}>
+            No budget covers this period.
+          </AppText>
+        )}
+      </HeroSurface>
 
       {progresses.length === 0 ? (
         <Card>

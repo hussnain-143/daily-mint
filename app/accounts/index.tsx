@@ -4,11 +4,11 @@ import { useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
 import { Money } from '@/components/ui/Money';
 import { AccountCard } from '@/components/ui/AccountCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { HeroSurface, heroInk } from '@/components/ui/HeroSurface';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { accountSummaries, toLedgerEntry, toAccountSeed, toEarmark } from '@/services/finance/ledger';
@@ -62,14 +62,19 @@ export default function AccountsScreen() {
         explanation moves to a caption under the list. Previously a long
         sentence sat directly under the figure and competed with it.
       */}
-      <Card style={{ gap: 2 }}>
-        <AppText variant="micro" tone="secondary">TOTAL BALANCE</AppText>
-        <Money minor={total} variant="amountHero" tone={total < 0 ? 'expense' : 'neutral'} />
-        <AppText variant="caption" tone="secondary">
+      <HeroSurface>
+        <AppText variant="micro" style={{ color: heroInk.secondary }}>TOTAL BALANCE</AppText>
+        <Money
+          minor={total}
+          variant="amountHero"
+          tone="inherit"
+          style={{ color: total < 0 ? theme.colors.expenseGraphic : heroInk.primary }}
+        />
+        <AppText variant="caption" style={{ color: heroInk.secondary }}>
           Across {active.length} active account{active.length === 1 ? '' : 's'}
           {archived.length > 0 ? ` · ${archived.length} archived, not counted` : ''}
         </AppText>
-      </Card>
+      </HeroSurface>
 
       {/*
         Archived accounts used to sit in the same list as the active ones while
@@ -90,7 +95,14 @@ export default function AccountsScreen() {
         </Card>
       ) : (
         <>
-          <SectionHeader title="Active" count={active.length} />
+          <SectionHeader
+            title="Active"
+            count={active.length}
+            actionLabel="Add"
+            actionIcon="plus"
+            onAction={() => router.push('/accounts/new')}
+            testID="add-account"
+          />
           <View style={{ gap: theme.spacing.sm }}>
             {active.map(({ account, balance }) => (
               <AccountCard
@@ -128,14 +140,6 @@ export default function AccountsScreen() {
         </>
       ) : null}
 
-      {/* The action sits AFTER the list, where the eye finishes reading. */}
-      <Button
-        label="Add an account"
-        intent="secondary"
-        block
-        onPress={() => router.push('/accounts/new')}
-        testID="add-account"
-      />
     </Screen>
   );
 }

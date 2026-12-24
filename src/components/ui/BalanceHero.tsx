@@ -4,6 +4,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { palette } from '@/theme/palette';
 import { AppText } from './AppText';
 import { Money } from './Money';
+import { HERO_STOPS, heroInk } from './HeroSurface';
 
 export interface BalanceHeroProps {
   label: string;
@@ -81,11 +82,30 @@ export function BalanceHero({
 
   return (
     <LinearGradient
-      colors={[theme.colors.heroFrom, theme.colors.heroTo]}
+      colors={[...HERO_STOPS]}
+      locations={[0, 0.55, 1]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={{ borderRadius: theme.radius.xxl, overflow: 'hidden' }}
+      style={{
+        borderRadius: theme.radius.xxl,
+        overflow: 'hidden',
+        borderWidth: theme.borderWidth.hairline,
+        borderColor: heroInk.frostBorder,
+      }}
     >
+      {/* The splash's soft disc, so the dashboard continues the opening. */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          right: -70,
+          top: -70,
+          width: 190,
+          height: 190,
+          borderRadius: 95,
+          backgroundColor: 'rgba(255,255,255,0.06)',
+        }}
+      />
       <Pressable
         onPress={onPress}
         accessibilityRole={onPress ? 'button' : undefined}
