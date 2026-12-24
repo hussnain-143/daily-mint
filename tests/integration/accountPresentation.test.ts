@@ -84,7 +84,9 @@ describe('the catalogue is shared with categories', () => {
 
   it('uses ONE picker for accounts and categories', () => {
     const picker = read('src/components/ui/IconColorPicker.tsx');
-    expect(picker).toContain('ICON_KEYS');
+    // Both pickers draw their icons through the one grouped grid.
+    expect(picker).toContain('<IconGrid');
+    expect(read('src/components/ui/CategoryEditor.tsx')).toContain('<IconGrid');
     expect(picker).toContain('COLOR_KEYS');
     for (const screen of ['app/accounts/new.tsx', 'app/accounts/edit/[id].tsx']) {
       expect(read(screen)).toContain('<IconColorPicker');

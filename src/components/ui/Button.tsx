@@ -31,9 +31,13 @@ export function Button({
 
   // `danger` is outlined rather than filled on purpose: a filled red button
   // draws the eye straight to the most destructive option on the screen.
+  //
+  // `secondary` carries the brand wash rather than sitting fully transparent:
+  // on the dark ground an outlined green label on nothing read as a status
+  // line, not a control. `ghost` stays bare for genuinely tertiary actions.
   const palette: Record<ButtonIntent, { bg: string; fg: string; border: string }> = {
     primary:   { bg: theme.colors.brand,  fg: theme.colors.textOnBrand, border: 'transparent' },
-    secondary: { bg: 'transparent', fg: theme.colors.brand, border: theme.colors.borderStrong },
+    secondary: { bg: theme.colors.brandSubtle, fg: theme.colors.brand, border: 'transparent' },
     ghost:     { bg: 'transparent', fg: theme.colors.brand, border: 'transparent' },
     danger:    { bg: 'transparent', fg: theme.colors.error, border: theme.colors.borderStrong },
   };
@@ -51,7 +55,10 @@ export function Button({
         {
           minHeight: theme.control.buttonHeight.md,
           paddingHorizontal: theme.spacing.lg,
-          borderRadius: theme.radius.md,
+          // Pill, to match the segmented control, chips and the Add button.
+          // Three different corner radii on one screen read as three
+          // different apps.
+          borderRadius: theme.radius.pill,
           borderWidth: theme.borderWidth.hairline,
           borderColor: inert ? 'transparent' : c.border,
           backgroundColor: inert

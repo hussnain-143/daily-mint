@@ -7,6 +7,14 @@ export interface Segment<T extends string> {
   label: string;
 }
 
+/**
+ * A two-to-four way switch.
+ *
+ * The selected segment is a FILLED brand pill with on-brand text. The earlier
+ * surface-on-muted treatment left the two states a near-identical grey-green
+ * in dark mode — on device you had to read the label colour to know which
+ * side was active.
+ */
 export function SegmentedControl<T extends string>({
   segments,
   value,
@@ -25,9 +33,11 @@ export function SegmentedControl<T extends string>({
       style={{
         flexDirection: 'row',
         backgroundColor: theme.colors.surfaceMuted,
-        borderRadius: theme.radius.md,
-        padding: 3,
-        gap: 3,
+        borderRadius: theme.radius.pill,
+        borderWidth: theme.borderWidth.hairline,
+        borderColor: theme.colors.border,
+        padding: 4,
+        gap: 4,
       }}
     >
       {segments.map((s) => {
@@ -39,16 +49,20 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="radio"
             accessibilityState={{ selected: active }}
             testID={`${testIDPrefix}-${s.value}`}
-            style={{
+            style={({ pressed }) => ({
               flex: 1,
               minHeight: 44,
               alignItems: 'center',
               justifyContent: 'center',
-              borderRadius: theme.radius.sm,
-              backgroundColor: active ? theme.colors.surface : 'transparent',
-            }}
+              borderRadius: theme.radius.pill,
+              backgroundColor: active
+                ? theme.colors.brand
+                : pressed
+                  ? theme.colors.surfacePressed
+                  : 'transparent',
+            })}
           >
-            <AppText variant="label" tone={active ? 'brand' : 'secondary'}>
+            <AppText variant="label" tone={active ? 'onBrand' : 'secondary'}>
               {s.label}
             </AppText>
           </Pressable>

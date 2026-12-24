@@ -1,9 +1,9 @@
-import { View, Pressable, ScrollView } from 'react-native';
+import { View, Pressable } from 'react-native';
 import { AppText } from './AppText';
 import { CategoryIcon } from './CategoryIcon';
+import { IconGrid } from './IconGrid';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
-  ICON_KEYS,
   COLOR_KEYS,
   CATEGORY_COLORS,
   type CategoryIconKey,
@@ -51,35 +51,9 @@ export function IconColorPicker({
         <AppText variant="micro" tone="secondary">
           ICON
         </AppText>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-            {ICON_KEYS.map((key) => {
-              const active = key === icon;
-              return (
-                <Pressable
-                  key={key}
-                  onPress={() => onChangeIcon(key)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`Icon: ${key}`}
-                  testID={`${testIDPrefix}-icon-${key}`}
-                  style={{
-                    width: theme.hitTarget.min,
-                    height: theme.hitTarget.min,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: theme.radius.md,
-                    borderWidth: theme.borderWidth.hairline,
-                    borderColor: active ? theme.colors.brand : theme.colors.border,
-                    backgroundColor: active ? theme.colors.brandSubtle : theme.colors.surface,
-                  }}
-                >
-                  <CategoryIcon icon={key} color={color} size={28} circle={false} />
-                </Pressable>
-              );
-            })}
-          </View>
-        </ScrollView>
+        {/* ICON_KEYS used to be laid out here as one horizontal strip; the
+            grouped grid replaced it once the catalogue passed a hundred. */}
+        <IconGrid value={icon} color={color} onChange={onChangeIcon} testIDPrefix={`${testIDPrefix}-icon`} />
       </View>
 
       <View style={{ gap: theme.spacing.sm }}>

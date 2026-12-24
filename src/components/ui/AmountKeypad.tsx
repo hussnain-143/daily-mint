@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { View, Pressable } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
@@ -20,7 +21,12 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
  * which is what makes sub-five-second expense entry possible. The OS decimal
  * pad pushes content off screen and varies by device.
  */
-export function AmountKeypad({ value, onChange, minorUnits }: AmountKeypadProps) {
+/*
+ * Memoised: twelve bordered pressables redrew on every digit because the
+ * form around them re-renders per keystroke. With a stable `onChange` they
+ * now redraw only when the value itself changes.
+ */
+export const AmountKeypad = memo(function AmountKeypad({ value, onChange, minorUnits }: AmountKeypadProps) {
   const theme = useTheme();
 
   function press(key: string) {
@@ -79,4 +85,4 @@ export function AmountKeypad({ value, onChange, minorUnits }: AmountKeypadProps)
       )}
     </View>
   );
-}
+});

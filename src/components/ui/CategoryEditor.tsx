@@ -4,10 +4,11 @@ import { Card } from './Card';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { CategoryIcon } from './CategoryIcon';
+import { IconGrid } from './IconGrid';
 import { SegmentedControl } from './SegmentedControl';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
-  ICON_KEYS, COLOR_KEYS, CATEGORY_COLORS,
+  COLOR_KEYS, CATEGORY_COLORS,
   type CategoryIconKey, type CategoryColorKey,
 } from '@/domain/categoryIcons';
 import type { CategoryKind } from '@/domain/transaction';
@@ -98,33 +99,7 @@ export function CategoryEditor({
 
       <Card style={{ gap: theme.spacing.md }}>
         <AppText variant="micro" tone="secondary">ICON</AppText>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
-          {ICON_KEYS.map((key) => {
-            const active = key === icon;
-            return (
-              <Pressable
-                key={key}
-                onPress={() => setIcon(key)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={`Icon ${key}`}
-                testID={`icon-${key}`}
-                style={{
-                  width: 56,
-                  height: 56,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: theme.radius.md,
-                  borderWidth: active ? theme.borderWidth.thick : theme.borderWidth.hairline,
-                  borderColor: active ? theme.colors.brand : theme.colors.border,
-                  backgroundColor: active ? theme.colors.brandSubtle : 'transparent',
-                }}
-              >
-                <CategoryIcon icon={key} color={color} size={36} circle={false} />
-              </Pressable>
-            );
-          })}
-        </View>
+        <IconGrid value={icon} color={color} onChange={setIcon} testIDPrefix="icon" />
       </Card>
 
       <Card style={{ gap: theme.spacing.md }}>
