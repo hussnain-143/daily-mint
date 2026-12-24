@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { View, Pressable, ScrollView, TextInput } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Pressable, ScrollView, TextInput, Animated } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -104,6 +104,29 @@ export default function TransactionFormScreen() {
   const [showMore, setShowMore] = useState(isEditing);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  /*
+   * "Selected" amount: the next digit REPLACES the figure instead of
+   * appending to it. Opening an edit selects the stored amount, because the
+   * commonest reason to edit is to retype the number — and backspacing
+   * through "1,500.00" one digit at a time was the "takes too much time"
+   * complaint. Tapping the figure toggles it, the way tapping a selected
+   * field does in a spreadsheet.
+   */
+  const [amountSelected, setAmountSelected] = useState(isEditing);
+  const [caret] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    // A blinking caret is what tells a user the figure is live input. The
+    // amount is not a TextInput (the app keypad drives it, see
+    // AmountKeypad), so the caret has to be drawn here.
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(caret, { toValue: 0, duration: 450, delay: 350, useNativeDriver: true }),
+        Animated.timing(caret, { toValue: 1, duration: 150, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [caret]);
 
   // Defaults ON only when a budget actually applies to this date. A switch
   // that is on while doing nothing is worse than one that is off.
@@ -130,6 +153,22 @@ export default function TransactionFormScreen() {
   const clearErrors = useCallback(
     () => setErrors((e) => (Object.keys(e).length === 0 ? e : {})),
     []
+  );
+  const typeAmount = useCallback(
+    (next: string) => {
+      setRaw((current) => {
+        if (!amountSelected) return next;
+        // The keypad appended to (or shortened) the selected figure; keep
+        // only what was typed, so a selected "1500" + "2" becomes "2", and a
+        // delete clears it.
+        if (next.length < current.length) return '';
+        const typed = next.slice(current.length);
+        return typed === '.' ? '0.' : typed;
+      });
+      setAmountSelected(false);
+      clearErrors();
+    },
+    [amountSelected, clearErrors]
   );
   const chooseCategory = useCallback(
     (id: string) => {
@@ -436,18 +475,55 @@ export default function TransactionFormScreen() {
         ) : null}
 
         {/* ── CENTRE: the amount ───────────────────────────────────────── */}
-        <View style={{ alignItems: 'center', paddingVertical: theme.spacing.sm }}>
-          <Money
-            minor={minor ?? 0}
-            variant="amountHero"
-            tone={type === 'expense' ? 'expense' : type === 'income' ? 'income' : 'transfer'}
-          />
+        <Pressable
+          onPress={() => setAmountSelected((v) => !v)}
+          accessibilityRole="button"
+          accessibilityLabel={`Amount ${moneyText(minor ?? 0)}${amountSelected ? ', selected. The next digit replaces it.' : ''}`}
+          accessibilityHint="Type with the keypad below. Tap to select the whole amount."
+          testID="amount-display"
+          style={{ alignItems: 'center', paddingVertical: theme.spacing.sm }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: theme.spacing.md,
+              paddingVertical: theme.spacing.xs,
+              borderRadius: theme.radius.md,
+              backgroundColor: amountSelected ? theme.colors.brandSubtle : 'transparent',
+            }}
+          >
+            <Money
+              minor={minor ?? 0}
+              variant="amountHero"
+              tone={type === 'expense' ? 'expense' : type === 'income' ? 'income' : 'transfer'}
+            />
+            {/* The decimal point as typed, before any fraction digit exists:
+                parse-then-format would swallow it and the keypad would seem
+                to have ignored the tap. */}
+            {raw.endsWith('.') ? (
+              <AppText style={[theme.amount.amountHero, { color: theme.colors.textSecondary }]}>.</AppText>
+            ) : null}
+            <Animated.View
+              style={{
+                width: 3,
+                height: 34,
+                marginLeft: 3,
+                borderRadius: 2,
+                backgroundColor: theme.colors.brand,
+                opacity: amountSelected ? 1 : caret,
+              }}
+            />
+          </View>
+          <AppText variant="caption" tone="secondary">
+            {amountSelected ? 'Selected · typing replaces it' : 'Type with the keypad'}
+          </AppText>
           {errors.amount ? (
             <AppText variant="caption" tone="error" testID="error-amount">
               {errors.amount}
             </AppText>
           ) : null}
-        </View>
+        </Pressable>
       </View>
 
       {/* ── MIDDLE: scrolls ─────────────────────────────────────────────── */}
@@ -682,7 +758,7 @@ export default function TransactionFormScreen() {
           borderTopColor: theme.colors.border,
         }}
       >
-        <AmountKeypad value={raw} onChange={(v) => { setRaw(v); clearErrors(); }} minorUnits={currencyMinorUnits} />
+        <AmountKeypad value={raw} onChange={typeAmount} minorUnits={currencyMinorUnits} />
         <Button
           label={isEditing ? 'Save changes' : `Save ${typeLabel}`}
           block

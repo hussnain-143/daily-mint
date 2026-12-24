@@ -38,6 +38,15 @@ export const palette = {
   /** Shadow cast colour. The only non-surface black in the system. */
   shadowCast: '#000000',
 
+  /**
+   * Splash-only stops. Deeper than the hero so the opening screen has real
+   * depth: a near-black forest at the top-left rising to the brand green,
+   * with the leaf in white on top.
+   */
+  splashFrom: '#0B3A2A',
+  splashVia:  '#145C42',
+  splashTo:   '#1E8A62',
+
   // --- Brand greens ---------------------------------------------------------
   forest900: '#0E4733',
   forest700: '#176B4D', // primary brand green
@@ -56,11 +65,18 @@ export const palette = {
   ink900:    '#18211D',
 
   // --- Neutrals (dark) ------------------------------------------------------
+  /*
+   * Tuned on a physical AMOLED panel. The earlier ramp (#19221C / #202B24 /
+   * #2C3830) sat so close together that cards, dividers and the page ground
+   * were barely distinguishable — the whole screen read as one grey-green
+   * slab. Each step is now a visible lift from the one below it while the
+   * page ground stays #111713, which the native splash also uses.
+   */
   night900:  '#111713',
-  night800:  '#19221C',
-  night700:  '#202B24',
-  night600:  '#2C3830',
-  ash400:    '#A2B0A7',
+  night800:  '#1A231E',
+  night700:  '#243029',
+  night600:  '#344238',
+  ash400:    '#A6B4AB',
   snow50:    '#F2F6F3',
 
   /**

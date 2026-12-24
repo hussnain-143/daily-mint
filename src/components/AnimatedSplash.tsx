@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { View, Animated, Easing, AccessibilityInfo } from 'react-native';
+import { View, Animated, Easing, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/ui/AppText';
 import { palette } from '@/theme';
@@ -13,6 +15,14 @@ const VEIN = 'M12 35h7v-7h7v-7h7v-7';
 const VEIN_LENGTH = 42;
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+/** Side of the frosted tile the mark sits in. */
+const TILE = 148;
+/** Diameter of the hairline ring drawn around the tile. */
+const RING = 236;
+/** How far above true centre the lockup sits, so it reads as centred once the
+ *  footer is counted. */
+const LOCKUP_LIFT = 24;
 
 /**
  * Stage durations, in milliseconds.
@@ -80,6 +90,8 @@ export interface AnimatedSplashProps {
  */
 export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashProps) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
 
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   const [animationDone, setAnimationDone] = useState(false);
@@ -219,75 +231,160 @@ export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashPro
       accessibilityState={{ busy: true }}
       accessibilityLabel="Daily Mint is starting"
       onLayout={onShown}
-      style={{
-        flex: 1,
-        backgroundColor: theme.colors.background,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: theme.spacing.lg,
-      }}
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
     >
-      {/* The brand ground, fading over the flat native colour. */}
+      {/*
+        The brand ground, fading over the flat native colour.
+
+        Three stops rather than two, and the two decorative discs, are what
+        give the screen depth: the earlier two-stop gradient with a single
+        faint circle behind the leaf read as a flat green rectangle.
+      */}
       <Animated.View
         pointerEvents="none"
         style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: markOpacity }}
       >
         <LinearGradient
-          colors={[palette.heroFrom, palette.heroTo]}
+          colors={[palette.splashFrom, palette.splashVia, palette.splashTo]}
+          locations={[0, 0.55, 1]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={{ flex: 1 }}
         />
-      </Animated.View>
-
-      <Animated.View
-        style={{
-          opacity: markOpacity,
-          transform: [{ scale: markScale }],
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {/* A soft disc behind the mark, so it sits ON the gradient rather
-            than floating in it. */}
+        {/* A large soft disc rising from the bottom-left… */}
         <View
           style={{
             position: 'absolute',
-            width: 228,
-            height: 228,
-            borderRadius: 114,
-            backgroundColor: 'rgba(255,255,255,0.08)',
+            left: -width * 0.35,
+            bottom: -width * 0.25,
+            width: width * 0.9,
+            height: width * 0.9,
+            borderRadius: width * 0.45,
+            backgroundColor: 'rgba(255,255,255,0.05)',
           }}
         />
-        <Svg width={180} height={180} viewBox="5 5 38 38">
-          <Path d={LEAF} fill={palette.mint100} />
-          <AnimatedPath
-            d={VEIN}
-            fill="none"
-            stroke={palette.heroFrom}
-            strokeWidth={3.5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray={VEIN_LENGTH}
-            strokeDashoffset={veinOffset}
-          />
-        </Svg>
+        {/* …and a smaller one in the top-right, so the composition is not
+            perfectly symmetrical. */}
+        <View
+          style={{
+            position: 'absolute',
+            right: -width * 0.2,
+            top: -width * 0.1,
+            width: width * 0.6,
+            height: width * 0.6,
+            borderRadius: width * 0.3,
+            backgroundColor: 'rgba(255,255,255,0.05)',
+          }}
+        />
+        {/* Thin ring around where the mark lands. */}
+        <View
+          style={{
+            position: 'absolute',
+            alignSelf: 'center',
+            top: height * 0.5 - RING / 2 - LOCKUP_LIFT,
+            width: RING,
+            height: RING,
+            borderRadius: RING / 2,
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.10)',
+          }}
+        />
       </Animated.View>
 
-      <Animated.View
+      {/* Centre lockup: tile + mark, then the wordmark beneath. */}
+      <View
         style={{
-          opacity: textOpacity,
-          transform: [{ translateY: textShift }],
+          flex: 1,
           alignItems: 'center',
-          gap: theme.spacing.xs,
+          justifyContent: 'center',
+          gap: theme.spacing.xl,
+          paddingBottom: LOCKUP_LIFT * 2,
         }}
       >
-        <AppText variant="title1" style={{ color: palette.white, letterSpacing: 0.5 }}>
-          Daily Mint
-        </AppText>
-        <AppText variant="caption" style={{ color: palette.mint100 }}>
-          Know your money. Grow your future.
-        </AppText>
+        <Animated.View
+          style={{
+            opacity: markOpacity,
+            transform: [{ scale: markScale }],
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {/* The mark sits in a frosted tile — the same shape as the app icon
+              on the launcher, so the user sees the icon they tapped grow into
+              the app. */}
+          <View
+            style={{
+              width: TILE,
+              height: TILE,
+              borderRadius: TILE * 0.28,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(255,255,255,0.12)',
+              borderWidth: 1,
+              borderColor: 'rgba(255,255,255,0.22)',
+            }}
+          >
+            <Svg width={TILE * 0.66} height={TILE * 0.66} viewBox="5 5 38 38">
+              <Path d={LEAF} fill={palette.white} />
+              <AnimatedPath
+                d={VEIN}
+                fill="none"
+                stroke={palette.splashVia}
+                strokeWidth={3.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray={VEIN_LENGTH}
+                strokeDashoffset={veinOffset}
+              />
+            </Svg>
+          </View>
+        </Animated.View>
+
+        <Animated.View
+          style={{
+            opacity: textOpacity,
+            transform: [{ translateY: textShift }],
+            alignItems: 'center',
+            gap: theme.spacing.sm,
+          }}
+        >
+          <AppText variant="title1" style={{ color: palette.white, fontSize: 36, lineHeight: 42, letterSpacing: -0.5 }}>
+            Daily Mint
+          </AppText>
+          <AppText variant="label" style={{ color: palette.mint200, letterSpacing: 0.2 }}>
+            Know your money. Grow your future.
+          </AppText>
+        </Animated.View>
+      </View>
+
+      {/* Footer: the one promise worth making on the first screen. Rides the
+          same opacity as the wordmark so nothing appears in a separate beat. */}
+      <Animated.View
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: insets.bottom + theme.spacing.xl,
+          alignItems: 'center',
+          opacity: textOpacity,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: theme.spacing.sm,
+            paddingHorizontal: theme.spacing.base,
+            paddingVertical: theme.spacing.sm,
+            borderRadius: theme.radius.pill,
+            backgroundColor: 'rgba(0,0,0,0.18)',
+          }}
+        >
+          <MaterialCommunityIcons name="shield-lock-outline" size={16} color={palette.mint200} />
+          <AppText variant="caption" style={{ color: palette.mint100 }}>
+            Private by design · stays on this device
+          </AppText>
+        </View>
       </Animated.View>
     </View>
   );

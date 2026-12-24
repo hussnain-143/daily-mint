@@ -2,7 +2,8 @@ import { createTestDriver } from './nodeDriver';
 import { migrate } from '@/database/migrate';
 import { MIGRATIONS } from '@/database/migrations';
 import { categoriesRepo } from '@/database/repositories/categories';
-import { resolveIcon, resolveColor, CATEGORY_ICONS, CATEGORY_COLORS } from '@/domain/categoryIcons';
+import { resolveIcon, resolveColor, CATEGORY_ICONS, CATEGORY_COLORS, ICON_KEYS, ICON_GROUPS } from '@/domain/categoryIcons';
+import glyphs from '@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/MaterialCommunityIcons.json';
 import type { SqlDriver } from '@/database/types';
 
 let db: SqlDriver;
@@ -145,3 +146,16 @@ describe('icon and colour resolution', () => {
     }
   });
 });
+
+describe('the icon catalogue', () => {
+  it('places every icon in exactly one picker group', () => {
+    const grouped = ICON_GROUPS.flatMap((g) => g.keys);
+    expect([...grouped].sort()).toEqual([...ICON_KEYS].sort());
+    expect(new Set(grouped).size).toBe(grouped.length);
+    // Broad enough to cover ordinary household spending without a custom icon.
+    expect(ICON_KEYS.length).toBeGreaterThanOrEqual(100);
+    // Every stored key resolves to a real glyph in the bundled font.
+    for (const name of Object.values(CATEGORY_ICONS)) expect(glyphs).toHaveProperty(name);
+  });
+});
+

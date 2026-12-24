@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { View, Pressable } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
@@ -47,48 +48,83 @@ function CategoryRowView({
   onRemove: () => void;
 }) {
   const theme = useTheme();
+  const usage = used === 0 ? 'Not used yet' : `${used} transaction${used === 1 ? '' : 's'}`;
+  /*
+   * The WHOLE row opens the editor, with a chevron saying so. A separate
+   * "Edit" text button beside an "✕" put two controls of different shapes in
+   * the trailing slot of every row; on device the eye read the pair as noise
+   * and the destructive one was a typographic glyph with no affordance.
+   */
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: theme.spacing.md,
-        minHeight: theme.control.rowMinHeight,
-        paddingHorizontal: theme.spacing.base,
-        paddingVertical: theme.spacing.sm,
-      }}
-    >
-      <CategoryIcon icon={category.icon} color={category.color} muted={isArchived} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <AppText variant="bodyStrong" numberOfLines={1}>{category.name}</AppText>
-        <AppText variant="caption" tone="secondary">
-          {used === 0 ? 'Not used yet' : `${used} transaction${used === 1 ? '' : 's'}`}
-          {isArchived ? ' · archived' : ''}
-        </AppText>
-      </View>
-
-      {isArchived ? (
-        <Button label="Restore" intent="secondary" onPress={onRestore} testID={`restore-${category.id}`} />
-      ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
-          <Button label="Edit" intent="ghost" onPress={onEdit} testID={`edit-${category.id}`} />
-          <Pressable
-            onPress={onRemove}
-            accessibilityRole="button"
-            accessibilityLabel={
-              used > 0 ? `Archive ${category.name}` : `Delete ${category.name}`
-            }
-            testID={`remove-${category.id}`}
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Pressable
+        onPress={isArchived ? onRestore : onEdit}
+        accessibilityRole="button"
+        accessibilityLabel={`${category.name}, ${usage}${isArchived ? ', archived' : ''}`}
+        accessibilityHint={isArchived ? 'Restores this category' : 'Opens the editor'}
+        testID={isArchived ? `restore-${category.id}` : `edit-${category.id}`}
+        style={({ pressed }) => ({
+          flex: 1,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: theme.spacing.md,
+          minHeight: theme.control.rowMinHeight,
+          paddingLeft: theme.spacing.base,
+          paddingVertical: theme.spacing.sm,
+          backgroundColor: pressed ? theme.colors.surfacePressed : 'transparent',
+        })}
+      >
+        <CategoryIcon icon={category.icon} color={category.color} muted={isArchived} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText variant="bodyStrong" numberOfLines={1}>{category.name}</AppText>
+          <AppText variant="caption" tone="secondary">
+            {usage}
+            {isArchived ? ' · archived' : ''}
+          </AppText>
+        </View>
+        {isArchived ? (
+          <View
             style={{
-              minHeight: theme.hitTarget.min,
-              minWidth: theme.hitTarget.min,
-              alignItems: 'center',
-              justifyContent: 'center',
+              paddingHorizontal: theme.spacing.md,
+              paddingVertical: 6,
+              borderRadius: theme.radius.pill,
+              backgroundColor: theme.colors.brandSubtle,
             }}
           >
-            <AppText variant="label" tone="secondary">✕</AppText>
-          </Pressable>
-        </View>
+            <AppText variant="label" tone="brand">Restore</AppText>
+          </View>
+        ) : (
+          <MaterialCommunityIcons name="chevron-right" size={22} color={theme.colors.textSecondary} />
+        )}
+      </Pressable>
+
+      {isArchived ? (
+        <View style={{ width: theme.spacing.base }} />
+      ) : (
+        <Pressable
+          onPress={onRemove}
+          accessibilityRole="button"
+          accessibilityLabel={used > 0 ? `Archive ${category.name}` : `Delete ${category.name}`}
+          testID={`remove-${category.id}`}
+          hitSlop={4}
+          style={({ pressed }) => ({
+            width: theme.hitTarget.min,
+            height: theme.hitTarget.min,
+            marginRight: theme.spacing.xs,
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: theme.radius.pill,
+            backgroundColor: pressed ? theme.colors.surfacePressed : 'transparent',
+          })}
+        >
+          {/* The verb is in the glyph: a box for archive, a bin for delete.
+              A bare ✕ said neither. */}
+          <MaterialCommunityIcons
+            name={used > 0 ? 'archive-arrow-down-outline' : 'trash-can-outline'}
+            size={20}
+            color={theme.colors.textSecondary}
+          />
+        </Pressable>
       )}
     </View>
   );
@@ -232,6 +268,7 @@ export default function CategoriesScreen() {
             title={kind === 'expense' ? 'Expense categories' : 'Income categories'}
             count={active.length}
             actionLabel="New"
+            actionIcon="plus"
             onAction={() => router.push({ pathname: '/categories/new', params: { kind } })}
             testID="create-category"
           />

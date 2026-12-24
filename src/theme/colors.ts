@@ -119,8 +119,8 @@ export const darkColors: ColorTokens = {
   textDisabled:  palette.night600,
   textOnBrand:   palette.night900,
 
-  border:       palette.night700,
-  borderStrong: palette.night600,
+  border:       palette.night600,
+  borderStrong: 'rgba(166, 180, 171, 0.32)',
   focusRing:    palette.mint400,
   overlay:      'rgba(0, 0, 0, 0.6)',
 
@@ -130,7 +130,12 @@ export const darkColors: ColorTokens = {
   // make the brightest element on a dark screen a huge block of pale colour.
   heroFrom:     palette.heroFrom,
   heroTo:       palette.heroTo,
-  brandSubtle:  palette.night700,
+  /*
+   * A mint WASH, not a neutral surface. It used to be night700 — the same
+   * value as `surfaceMuted` — so a selected chip and an inert one were the
+   * identical colour and only the hairline border told them apart.
+   */
+  brandSubtle:  'rgba(121, 203, 163, 0.16)',
   accent:       palette.mint200,
 
   income:   palette.incomeDark,
