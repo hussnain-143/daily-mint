@@ -55,7 +55,17 @@ export function HeroSurface({
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       testID={testID}
-      style={[{ borderRadius: theme.radius.xxl, overflow: 'hidden' }, style]}
+      style={[
+        {
+          borderRadius: theme.radius.xxl,
+          overflow: 'hidden',
+          // The page ground is green at the top too, so the card keeps a
+          // frosted edge to stay a card rather than melting into it.
+          borderWidth: theme.borderWidth.hairline,
+          borderColor: heroInk.frostBorder,
+        },
+        style,
+      ]}
     >
       {/* The splash's soft disc, in the corner the eye reaches last. */}
       <View

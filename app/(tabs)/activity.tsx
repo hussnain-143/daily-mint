@@ -10,6 +10,7 @@ import { ICON_ROW_INSET } from '@/components/ui/ListCard';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { AddRecordSheet } from '@/components/ui/AddRecordSheet';
 import { HeroSurface, heroInk } from '@/components/ui/HeroSurface';
+import { ScreenGround } from '@/components/ui/Screen';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLedger } from '@/hooks/useLedger';
@@ -69,6 +70,7 @@ export default function ActivityScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <ScreenGround />
       {/*
         Search and filter on the splash gradient, so the controls that shape
         the list read as the head of the page rather than as two loose inputs

@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { AppText } from './AppText';
 import { LeafMark } from './LeafMark';
-import { HERO_STOPS, heroInk } from './HeroSurface';
+import { heroInk } from './HeroSurface';
 import { useTheme } from '@/theme/ThemeProvider';
 import { palette } from '@/theme/palette';
 
@@ -62,8 +62,8 @@ export function greetingFor(hour: number): string {
  * gradient and every screen now continues it, so there is no moment where
  * the brand disappears and a plain grey bar takes over. The ink is therefore
  * fixed white rather than theme.colors.textPrimary, because the surface it
- * sits on does not change with the theme; the ground behind the band's
- * rounded corners is theme.colors.background, so the corners show the page.
+ * sits on does not change with the theme; the wrapper behind the band is
+ * theme.colors.background, so nothing can flash through during layout.
  *
  * Layout rules, fixed here so they cannot drift:
  *  - one height, below the status-bar inset
@@ -99,16 +99,14 @@ export function AppHeader({
 
   return (
     <View style={{ backgroundColor: theme.colors.background }}>
+      {/*
+        Vertical, ending on the exact colour Screen's ground starts from, so
+        the band and the page are one continuous surface with no seam and no
+        corners for the page to show through.
+      */}
       <LinearGradient
-        colors={[...HERO_STOPS]}
-        locations={[0, 0.6, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{
-          paddingTop: insets.top,
-          borderBottomLeftRadius: theme.radius.xl,
-          borderBottomRightRadius: theme.radius.xl,
-        }}
+        colors={[palette.splashFrom, palette.splashVia]}
+        style={{ paddingTop: insets.top }}
       >
         <View
           style={{

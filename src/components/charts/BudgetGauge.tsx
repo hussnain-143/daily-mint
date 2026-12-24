@@ -1,7 +1,6 @@
 import { View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { useTheme } from '@/theme/ThemeProvider';
-import { palette } from '@/theme';
 import { AppText } from '@/components/ui/AppText';
 import { resolveColor } from '@/domain/categoryIcons';
 import type { RailStatus } from '@/components/ui/ProgressRail';
@@ -91,6 +90,16 @@ export function BudgetGauge({
           <Path d={wedge(shown, discR)!} fill={fill} />
         ) : null}
 
+        {/*
+          A disc of the card surface under the figure. The label used to sit
+          directly on the fill, with its ink flipped at 55% — but the figure
+          is centred, so at 40–70% it straddled fill and track and half of it
+          vanished whichever ink was chosen (visible on device as a black
+          "59%" on a dark card). On its own surface it is readable at any
+          percentage, and the gauge reads as a ring.
+        */}
+        <Circle cx={c} cy={c} r={discR * 0.56} fill={theme.colors.surface} />
+
         {/* The category ring. */}
         <Circle
           cx={c} cy={c} r={ringR}
@@ -111,24 +120,9 @@ export function BudgetGauge({
       </Svg>
 
       <View style={{ position: 'absolute', alignItems: 'center' }}>
-        {/*
-          The figure sits on the fill once there is enough fill behind it, and
-          on the track before that. On the fill the ink depends on the theme:
-          the light theme's vivid fills take WHITE, but the dark theme's fills
-          are pale by design (so they clear 3:1 on a dark card) and white on
-          them fails at ~2:1 — the contrast script caught exactly that. There
-          the ink is the dark ground colour instead. Both are checked.
-        */}
         <AppText
           variant={size >= 140 ? 'title1' : 'title2'}
-          style={{
-            color:
-              shown >= 55
-                ? theme.scheme === 'dark'
-                  ? palette.night900
-                  : palette.white
-                : theme.colors.textPrimary,
-          }}
+          style={{ color: theme.colors.textPrimary }}
         >
           {Math.round(percent)}%
         </AppText>

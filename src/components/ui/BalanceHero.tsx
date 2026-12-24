@@ -4,7 +4,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { palette } from '@/theme/palette';
 import { AppText } from './AppText';
 import { Money } from './Money';
-import { HERO_STOPS } from './HeroSurface';
+import { HERO_STOPS, heroInk } from './HeroSurface';
 
 export interface BalanceHeroProps {
   label: string;
@@ -86,7 +86,12 @@ export function BalanceHero({
       locations={[0, 0.55, 1]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={{ borderRadius: theme.radius.xxl, overflow: 'hidden' }}
+      style={{
+        borderRadius: theme.radius.xxl,
+        overflow: 'hidden',
+        borderWidth: theme.borderWidth.hairline,
+        borderColor: heroInk.frostBorder,
+      }}
     >
       {/* The splash's soft disc, so the dashboard continues the opening. */}
       <View
