@@ -13,6 +13,8 @@ export interface ButtonProps {
   /** Stretch to the container width. */
   block?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Overrides the label colour, for a button drawn on a hero surface. */
+  labelColor?: string;
   testID?: string;
 }
 
@@ -24,6 +26,7 @@ export function Button({
   loading = false,
   block = false,
   style,
+  labelColor,
   testID,
 }: ButtonProps) {
   const theme = useTheme();
@@ -80,7 +83,7 @@ export function Button({
         <ActivityIndicator color={inert ? theme.colors.textDisabled : c.fg} />
       ) : (
         <View>
-          <AppText variant="bodyStrong" style={{ color: inert ? theme.colors.textDisabled : c.fg }}>
+          <AppText variant="bodyStrong" style={{ color: inert ? theme.colors.textDisabled : (labelColor ?? c.fg) }}>
             {label}
           </AppText>
         </View>

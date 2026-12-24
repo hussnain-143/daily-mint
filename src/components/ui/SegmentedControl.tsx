@@ -1,6 +1,7 @@
 import { View, Pressable } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
+import { heroInk } from './HeroSurface';
 
 export interface Segment<T extends string> {
   value: T;
@@ -20,11 +21,14 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   testIDPrefix = 'segment',
+  onHero = false,
 }: {
   segments: readonly Segment<T>[];
   value: T;
   onChange: (next: T) => void;
   testIDPrefix?: string;
+  /** Drawn on a HeroSurface: frosted track, white active pill. */
+  onHero?: boolean;
 }) {
   const theme = useTheme();
   return (
@@ -32,10 +36,10 @@ export function SegmentedControl<T extends string>({
       accessibilityRole="radiogroup"
       style={{
         flexDirection: 'row',
-        backgroundColor: theme.colors.surfaceMuted,
+        backgroundColor: onHero ? heroInk.frost : theme.colors.surfaceMuted,
         borderRadius: theme.radius.pill,
         borderWidth: theme.borderWidth.hairline,
-        borderColor: theme.colors.border,
+        borderColor: onHero ? heroInk.frostBorder : theme.colors.border,
         padding: 4,
         gap: 4,
       }}
@@ -56,13 +60,17 @@ export function SegmentedControl<T extends string>({
               justifyContent: 'center',
               borderRadius: theme.radius.pill,
               backgroundColor: active
-                ? theme.colors.brand
+                ? onHero ? heroInk.primary : theme.colors.brand
                 : pressed
-                  ? theme.colors.surfacePressed
+                  ? onHero ? heroInk.frostStrong : theme.colors.surfacePressed
                   : 'transparent',
             })}
           >
-            <AppText variant="label" tone={active ? 'onBrand' : 'secondary'}>
+            <AppText
+              variant="label"
+              tone={active ? 'onBrand' : 'secondary'}
+              style={onHero ? { color: active ? theme.colors.heroFrom : heroInk.secondary } : null}
+            >
               {s.label}
             </AppText>
           </Pressable>

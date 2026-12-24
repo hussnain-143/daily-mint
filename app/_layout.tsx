@@ -11,7 +11,7 @@ import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
-import { ThemeProvider, useThemePreference, useTheme } from '@/theme/ThemeProvider';
+import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { DatabaseProvider } from '@/database/DatabaseProvider';
@@ -26,11 +26,12 @@ void SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
   const theme = useTheme();
-  const { scheme } = useThemePreference();
 
   return (
     <>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      {/* Light in both themes: the status bar sits over the header's green
+          gradient band, never over the page ground. */}
+      <StatusBar style="light" />
       <Stack
         screenOptions={{
           /*

@@ -9,6 +9,8 @@ import { TransactionRow } from '@/components/ui/TransactionRow';
 import { ICON_ROW_INSET } from '@/components/ui/ListCard';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { AddRecordSheet } from '@/components/ui/AddRecordSheet';
+import { HeroSurface, heroInk } from '@/components/ui/HeroSurface';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { groupByDay, applyFilter, netOf } from '@/services/finance/ledger';
@@ -67,72 +69,100 @@ export default function ActivityScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <View style={{ padding: theme.spacing.base, gap: theme.spacing.md }}>
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search description or note"
-          placeholderTextColor={theme.colors.textDisabled}
-          accessibilityLabel="Search transactions"
-          testID="search"
-          style={{
-            height: theme.control.inputHeight,
-            paddingHorizontal: theme.spacing.md,
-            borderRadius: theme.radius.md,
-            borderWidth: theme.borderWidth.hairline,
-            borderColor: theme.colors.borderStrong,
-            backgroundColor: theme.colors.surface,
-            color: theme.colors.textPrimary,
-            ...theme.text.body,
-          }}
-        />
-        <SegmentedControl segments={FILTERS} value={type} onChange={setType} testIDPrefix="filter" />
-
-        {/*
-          A result bar, so a filtered view states its own scope. Without it the
-          screen looked identical whether 4 of 400 rows were showing or all 400.
-        */}
-        {hasAny && filtered.length > 0 ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: theme.spacing.sm,
-            }}
-          >
-            <AppText variant="caption" tone="secondary" testID="result-count">
-              {filtered.length} record{filtered.length === 1 ? '' : 's'}
-              {isFiltering ? ' shown' : ''}
-            </AppText>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-              {shownNet !== 0 ? (
-                <Money
-                  minor={shownNet}
-                  variant="amountCaption"
-                  tone={shownNet < 0 ? 'expense' : 'income'}
-                  signed
-                />
-              ) : null}
-              {isFiltering ? (
+      {/*
+        Search and filter on the splash gradient, so the controls that shape
+        the list read as the head of the page rather than as two loose inputs
+        floating above it.
+      */}
+      <View style={{ padding: theme.spacing.base, paddingBottom: 0 }}>
+        <HeroSurface style={{ borderRadius: theme.radius.xl }} padded={false}>
+          <View style={{ padding: theme.spacing.base, gap: theme.spacing.md }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: theme.spacing.sm,
+                height: theme.control.inputHeight,
+                paddingHorizontal: theme.spacing.md,
+                borderRadius: theme.radius.pill,
+                backgroundColor: heroInk.frost,
+                borderWidth: theme.borderWidth.hairline,
+                borderColor: heroInk.frostBorder,
+              }}
+            >
+              <MaterialCommunityIcons name="magnify" size={20} color={heroInk.secondary} />
+              <TextInput
+                value={search}
+                onChangeText={setSearch}
+                placeholder="Search description or note"
+                placeholderTextColor={heroInk.secondary}
+                selectionColor={heroInk.accent}
+                accessibilityLabel="Search transactions"
+                testID="search"
+                style={{ flex: 1, color: heroInk.primary, ...theme.text.body }}
+              />
+              {search ? (
                 <Pressable
-                  onPress={clearFilters}
+                  onPress={() => setSearch('')}
                   accessibilityRole="button"
-                  accessibilityLabel="Clear filters"
-                  testID="clear-filters"
-                  style={{
-                    minHeight: theme.hitTarget.min,
-                    minWidth: theme.hitTarget.min,
-                    alignItems: 'flex-end',
-                    justifyContent: 'center',
-                  }}
+                  accessibilityLabel="Clear search"
+                  hitSlop={10}
                 >
-                  <AppText variant="caption" tone="brand">Clear</AppText>
+                  <MaterialCommunityIcons name="close-circle" size={18} color={heroInk.secondary} />
                 </Pressable>
               ) : null}
             </View>
+            <SegmentedControl onHero segments={FILTERS} value={type} onChange={setType} testIDPrefix="filter" />
+
+            {/*
+              A result bar, so a filtered view states its own scope. Without it
+              the screen looked identical whether 4 of 400 rows were showing or
+              all 400.
+            */}
+            {hasAny && filtered.length > 0 ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: theme.spacing.sm,
+                }}
+              >
+                <AppText variant="caption" style={{ color: heroInk.secondary }} testID="result-count">
+                  {filtered.length} record{filtered.length === 1 ? '' : 's'}
+                  {isFiltering ? ' shown' : ''}
+                </AppText>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+                  {shownNet !== 0 ? (
+                    <Money
+                      minor={shownNet}
+                      variant="amountCaption"
+                      tone="inherit"
+                      signed
+                      style={{ color: shownNet < 0 ? theme.colors.expenseGraphic : heroInk.accent }}
+                    />
+                  ) : null}
+                  {isFiltering ? (
+                    <Pressable
+                      onPress={clearFilters}
+                      accessibilityRole="button"
+                      accessibilityLabel="Clear filters"
+                      testID="clear-filters"
+                      style={{
+                        minHeight: theme.hitTarget.min,
+                        minWidth: theme.hitTarget.min,
+                        alignItems: 'flex-end',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <AppText variant="caption" style={{ color: heroInk.primary }}>Clear</AppText>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            ) : null}
           </View>
-        ) : null}
+        </HeroSurface>
       </View>
 
       <SectionList
