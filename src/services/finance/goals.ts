@@ -149,3 +149,47 @@ export function canContribute(goal: GoalDefinition): { allowed: boolean; reason?
   }
   return { allowed: true };
 }
+
+/** How much of one goal each account currently holds. */
+export interface GoalHolding {
+  /** Null for rows older than schema 9, which name no account. */
+  accountId: string | null;
+  amount: number;
+}
+
+/**
+ * Where a goal's money is sitting, per account, largest first.
+ *
+ * Drives the Withdraw picker: money can only go back to an account that put
+ * it in, so the screen offers exactly those accounts and caps the figure at
+ * what each one holds. A withdrawal to any other account would leave the
+ * original one permanently short.
+ */
+export function goalHoldings(
+  goalId: string,
+  contributions: readonly GoalContribution[]
+): GoalHolding[] {
+  const byAccount = new Map<string | null, number>();
+  for (const c of contributions) {
+    if (c.goalId !== goalId) continue;
+    const key = c.accountId ?? null;
+    byAccount.set(key, (byAccount.get(key) ?? 0) + c.amount);
+  }
+  return [...byAccount.entries()]
+    .filter(([, amount]) => amount > 0)
+    .map(([accountId, amount]) => ({ accountId, amount }))
+    .sort((a, b) => b.amount - a.amount);
+}
+
+/**
+ * The most a withdrawal INTO `accountId` may be: that account's own holding,
+ * plus any legacy amount that belongs to no account. Mirrors the repository
+ * rule so the screen can disable and explain before the database refuses.
+ */
+export function withdrawableInto(holdings: readonly GoalHolding[], accountId: string): number {
+  let total = 0;
+  for (const h of holdings) {
+    if (h.accountId === accountId || h.accountId === null) total += h.amount;
+  }
+  return total;
+}
