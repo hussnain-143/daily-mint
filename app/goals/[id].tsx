@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
@@ -11,20 +11,29 @@ import { ProgressRail } from '@/components/ui/ProgressRail';
 import { AmountKeypad } from '@/components/ui/AmountKeypad';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ListCard } from '@/components/ui/ListCard';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { useGoalProgress } from '@/hooks/useGoals';
 import { goalsRepo, GoalAmountError } from '@/database/repositories/goals';
-import { canContribute } from '@/services/finance/goals';
-import { parseAmount } from '@/services/finance/money';
+import { canContribute, goalHoldings, withdrawableInto } from '@/services/finance/goals';
+import { toGoalContribution } from '@/services/finance/goalMapping';
+import { parseAmount, toDecimalString } from '@/services/finance/money';
 import { todayIso } from '@/services/finance/dates';
 import { AccountChips } from '@/components/ui/AccountChips';
 import { accountBalanceOf } from '@/services/finance/ledger';
 import { useToast } from '@/components/ui/Toast';
 import { useDateFormat } from '@/hooks/useDateFormat';
 import { usePreferencesStore } from '@/store/preferences';
+
+type Mode = 'add' | 'withdraw';
+
+const MODES = [
+  { value: 'add', label: 'Set aside' },
+  { value: 'withdraw', label: 'Withdraw' },
+] as const;
 
 export default function GoalDetailScreen() {
   const theme = useTheme();
@@ -39,14 +48,18 @@ export default function GoalDetailScreen() {
   // Dialog and toast copy are strings, so <Money> cannot go there.
   const moneyText = useMoneyFormatter();
 
+  const [mode, setMode] = useState<Mode>('add');
   const [amount, setAmount] = useState('');
+  const active = useMemo(() => accounts.filter((a) => !a.archived_at), [accounts]);
   /*
-   * The account money is set aside FROM, or returned TO. Setting money aside
-   * now moves it: the chosen account shows that much less, and a withdrawal
-   * puts it back. Defaults to the first active account.
+   * SET ASIDE takes from any active account, defaulting to the first.
+   * WITHDRAW returns money only to an account that put it in, defaulting to
+   * the one holding the most. The two selections are kept apart so switching
+   * modes never silently points a withdrawal at the wrong account — which is
+   * exactly how money set aside from Bank used to come back into Cash.
    */
-  const active = accounts.filter((a) => !a.archived_at);
-  const [accountId, setAccountId] = useState(() => active[0]?.id ?? '');
+  const [addAccountId, setAddAccountId] = useState(() => active[0]?.id ?? '');
+  const [withdrawAccountId, setWithdrawAccountId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   /*
    * The figure the user IS allowed, kept as minor units rather than baked into
@@ -56,6 +69,25 @@ export default function GoalDetailScreen() {
   const [errorLimit, setErrorLimit] = useState<number | null>(null);
 
   const progress = useGoalProgress().find((g) => g.goal.id === id);
+
+  const rows = useMemo(
+    () => contributions.filter((c) => c.goal_id === id),
+    [contributions, id]
+  );
+  const holdings = useMemo(
+    () => (id ? goalHoldings(id, rows.map(toGoalContribution)) : []),
+    [id, rows]
+  );
+  /* Accounts that hold some of this goal, largest holder first. A legacy
+     (accountless) holding makes every active account eligible. */
+  const holderAccounts = useMemo(() => {
+    const hasLegacy = holdings.some((h) => h.accountId === null);
+    if (hasLegacy) return active;
+    const order = new Map(holdings.map((h, i) => [h.accountId, i]));
+    return active
+      .filter((a) => order.has(a.id))
+      .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  }, [holdings, active]);
 
   if (!progress) {
     return (
@@ -74,25 +106,38 @@ export default function GoalDetailScreen() {
 
   const { goal, saved, remaining, percent, status, model, pace } = progress;
   const contributionRule = canContribute(goal);
-  const rows = contributions.filter((c) => c.goal_id === goal.id);
   const linkedAccount = accounts.find((a) => a.id === goal.linkedAccountId);
   const money = { code: currencyCode, minorUnits: currencyMinorUnits, symbol: '', showDecimals: true };
   const typed = parseAmount(amount, money);
-  const canSubmit = typed !== null && typed > 0;
 
+  const effectiveWithdrawId =
+    withdrawAccountId && holderAccounts.some((a) => a.id === withdrawAccountId)
+      ? withdrawAccountId
+      : holderAccounts[0]?.id ?? '';
+  const accountId = mode === 'add' ? addAccountId : effectiveWithdrawId;
   const sourceAccount = accounts.find((a) => a.id === accountId);
   const sourceBalance = sourceAccount
     ? accountBalanceOf(sourceAccount, transactions, contributions)
     : 0;
+  const withdrawLimit = sourceAccount ? withdrawableInto(holdings, sourceAccount.id) : 0;
 
-  function contribute(sign: 1 | -1) {
+  const canSubmit =
+    typed !== null && typed > 0 && !!sourceAccount && (mode === 'add' || withdrawLimit > 0);
+
+  function switchMode(next: Mode) {
+    setMode(next);
+    setError(null);
+    setErrorLimit(null);
+  }
+
+  function submit() {
     const parsed = parseAmount(amount, money);
     if (parsed === null || parsed <= 0) {
       setError('Enter an amount greater than zero.');
       return;
     }
     if (!sourceAccount) {
-      setError('Choose the account this comes from.');
+      setError(mode === 'add' ? 'Choose the account this comes from.' : 'Choose the account to return it to.');
       return;
     }
     /*
@@ -100,15 +145,20 @@ export default function GoalDetailScreen() {
      * zero. Unlike an expense there is no overdraft to confirm here: money
      * you do not have cannot be set aside.
      */
-    if (sign === 1 && parsed > sourceBalance && sourceAccount.allow_overdraft !== 1) {
+    if (mode === 'add' && parsed > sourceBalance && sourceAccount.allow_overdraft !== 1) {
       setError(`${sourceAccount.name} does not have that much.`);
       setErrorLimit(Math.max(0, sourceBalance));
+      return;
+    }
+    if (mode === 'withdraw' && parsed > withdrawLimit) {
+      setError(`${sourceAccount.name} only holds part of this goal.`);
+      setErrorLimit(withdrawLimit);
       return;
     }
     try {
       goalsRepo.addContribution(db, {
         goalId: goal.id,
-        amount: sign * parsed,
+        amount: mode === 'add' ? parsed : -parsed,
         occurredOn: todayIso(),
         accountId: sourceAccount.id,
       });
@@ -116,6 +166,11 @@ export default function GoalDetailScreen() {
       setError(null);
       setErrorLimit(null);
       refresh();
+      toast(
+        mode === 'add'
+          ? `${moneyText(parsed)} set aside from ${sourceAccount.name}.`
+          : `${moneyText(parsed)} returned to ${sourceAccount.name}.`
+      );
     } catch (e) {
       /*
        * The repository is the authority on whether a withdrawal is allowed.
@@ -149,7 +204,13 @@ export default function GoalDetailScreen() {
       destructive: true,
     });
     if (!agreed) return;
-    const result = goalsRepo.remove(db, goal.id);
+    let result;
+    try {
+      result = goalsRepo.remove(db, goal.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not delete the goal.');
+      return;
+    }
     refresh();
     toast(
       result.outcome === 'spent'
@@ -160,6 +221,9 @@ export default function GoalDetailScreen() {
     );
     router.back();
   }
+
+  const accountName = (accountId: string | null) =>
+    accountId === null ? 'Earlier savings' : accounts.find((a) => a.id === accountId)?.name ?? 'Removed account';
 
   return (
     <Screen scroll>
@@ -187,6 +251,17 @@ export default function GoalDetailScreen() {
             </View>
           )}
         </View>
+        {/* Where the money is sitting, so "saved" is never a mystery figure. */}
+        {holdings.length > 0 ? (
+          <View style={{ gap: 2, paddingTop: theme.spacing.xs }}>
+            {holdings.map((h) => (
+              <View key={h.accountId ?? 'legacy'} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <AppText variant="caption" tone="secondary">Held in {accountName(h.accountId)}</AppText>
+                <Money minor={h.amount} variant="amountCaption" />
+              </View>
+            ))}
+          </View>
+        ) : null}
       </Card>
 
       {goal.targetDate ? (
@@ -212,78 +287,90 @@ export default function GoalDetailScreen() {
       */}
       {contributionRule.allowed ? (
         <Card style={{ gap: theme.spacing.sm }}>
-          <AppText variant="micro" tone="secondary">SET ASIDE ({currencyCode})</AppText>
+          <SegmentedControl segments={MODES} value={mode} onChange={switchMode} testIDPrefix="goal-mode" />
           <AppText variant="caption" tone="secondary">
-            Money set aside leaves the account you choose and is held for this
-            goal. Withdrawing puts it back.
+            {mode === 'add'
+              ? 'Money set aside leaves the account you choose and is held for this goal.'
+              : 'Withdrawn money goes back to the account it was set aside from.'}
           </AppText>
-          <AccountChips
-            label="ACCOUNT"
-            accounts={active}
-            value={accountId}
-            onChange={setAccountId}
-            testID="goal-account"
-          />
-          {sourceAccount ? (
-            <AppText variant="caption" tone="secondary">
-              {sourceAccount.name} has{' '}
-              <Money minor={sourceBalance} variant="amountCaption" tone="inherit" /> available.
-            </AppText>
-          ) : null}
-          {/*
-            The app's own keypad, not the OS decimal pad. The system keyboard
-            covered half this screen — including the figure being typed — and
-            its layout differs on every device. AmountKeypad was already built
-            for Add Record; this screen simply never used it.
-          */}
-          <View
-            style={{
-              minHeight: 56,
-              justifyContent: 'center',
-              paddingHorizontal: theme.spacing.md,
-              borderRadius: theme.radius.md,
-              borderWidth: theme.borderWidth.hairline,
-              borderColor: error ? theme.colors.error : theme.colors.borderStrong,
-              backgroundColor: theme.colors.surfaceMuted,
-            }}
-            accessibilityLabel={`Amount entered: ${amount === '' ? 'nothing yet' : amount}`}
-            testID="contribution-amount"
-          >
-            {amount === '' ? (
-              <AppText variant="title3" tone="secondary">0</AppText>
-            ) : (
-              <Money minor={parseAmount(amount, money) ?? 0} variant="amountRow" />
-            )}
-          </View>
 
-          <AmountKeypad
-            value={amount}
-            onChange={(v) => { setAmount(v); setError(null); setErrorLimit(null); }}
-            minorUnits={currencyMinorUnits}
-          />
-
-          <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-            <Button
-              label="Add"
-              onPress={() => contribute(1)}
-              testID="add-contribution"
-              disabled={!canSubmit}
-            />
-            <Button
-              label="Withdraw"
-              intent="secondary"
-              onPress={() => contribute(-1)}
-              testID="withdraw-contribution"
-              /* Disabled when there is nothing to take out, so the control
-                 cannot promise something the repository will refuse. */
-              disabled={!canSubmit || saved <= 0}
-            />
-          </View>
-          {saved > 0 ? (
-            <AppText variant="caption" tone="secondary">
-              You can withdraw up to <Money minor={saved} variant="amountCaption" tone="inherit" />.
+          {mode === 'withdraw' && holderAccounts.length === 0 ? (
+            <AppText variant="label" tone="secondary" testID="nothing-to-withdraw">
+              Nothing is set aside yet, so there is nothing to withdraw.
             </AppText>
-          ) : null}
+          ) : (
+            <>
+              <AccountChips
+                label={mode === 'add' ? 'FROM ACCOUNT' : 'BACK TO ACCOUNT'}
+                accounts={mode === 'add' ? active : holderAccounts}
+                value={accountId}
+                onChange={mode === 'add' ? setAddAccountId : setWithdrawAccountId}
+                testID="goal-account"
+              />
+              {sourceAccount ? (
+                <AppText variant="caption" tone="secondary">
+                  {mode === 'add' ? (
+                    <>
+                      {sourceAccount.name} has{' '}
+                      <Money minor={sourceBalance} variant="amountCaption" tone="inherit" /> available.
+                    </>
+                  ) : (
+                    <>
+                      Up to <Money minor={withdrawLimit} variant="amountCaption" tone="inherit" /> can go back
+                      to {sourceAccount.name}.
+                    </>
+                  )}
+                </AppText>
+              ) : null}
+
+              {/*
+                The app's own keypad, not the OS decimal pad. The system keyboard
+                covered half this screen — including the figure being typed — and
+                its layout differs on every device.
+              */}
+              <View
+                style={{
+                  minHeight: 56,
+                  justifyContent: 'center',
+                  paddingHorizontal: theme.spacing.md,
+                  borderRadius: theme.radius.md,
+                  borderWidth: theme.borderWidth.hairline,
+                  borderColor: error ? theme.colors.error : theme.colors.borderStrong,
+                  backgroundColor: theme.colors.surfaceMuted,
+                }}
+                accessibilityLabel={`Amount entered: ${amount === '' ? 'nothing yet' : amount}`}
+                testID="contribution-amount"
+              >
+                {amount === '' ? (
+                  <AppText variant="title3" tone="secondary">0</AppText>
+                ) : (
+                  <Money minor={typed ?? 0} variant="amountRow" />
+                )}
+              </View>
+
+              <AmountKeypad
+                value={amount}
+                onChange={(v) => { setAmount(v); setError(null); setErrorLimit(null); }}
+                minorUnits={currencyMinorUnits}
+              />
+
+              {mode === 'withdraw' && withdrawLimit > 0 ? (
+                <Button
+                  label="Withdraw everything held here"
+                  intent="secondary"
+                  onPress={() => { setAmount(toDecimalString(withdrawLimit, currencyMinorUnits)); setError(null); setErrorLimit(null); }}
+                  testID="withdraw-all"
+                />
+              ) : null}
+
+              <Button
+                label={mode === 'add' ? 'Set aside' : 'Withdraw'}
+                onPress={submit}
+                testID={mode === 'add' ? 'add-contribution' : 'withdraw-contribution'}
+                disabled={!canSubmit}
+              />
+            </>
+          )}
         </Card>
       ) : (
         <Card style={{ gap: theme.spacing.xs }}>
@@ -307,7 +394,7 @@ export default function GoalDetailScreen() {
 
       {model === 'earmark' ? (
         <>
-          <SectionHeader title="Set aside" count={rows.length} />
+          <SectionHeader title="History" count={rows.length} />
           {rows.length === 0 ? (
             <Card>
               {/* `compact`: one quiet region of a populated screen, not a dead end. */}
@@ -315,7 +402,7 @@ export default function GoalDetailScreen() {
                 icon="target"
                 compact
                 title="Nothing set aside yet"
-                body="Every amount you earmark towards this goal is listed here, so the saved figure above is always explainable."
+                body="Every amount you set aside or withdraw is listed here, so the saved figure above is always explainable."
               />
             </Card>
           ) : (
@@ -333,7 +420,7 @@ export default function GoalDetailScreen() {
                 >
                   <View>
                     <AppText variant="label">
-                      {c.amount < 0 ? 'Withdrawn' : 'Set aside'}
+                      {c.amount < 0 ? 'Withdrawn to' : 'Set aside from'} {accountName(c.account_id)}
                     </AppText>
                     <AppText variant="caption" tone="secondary">{formatDate(c.occurred_on)}</AppText>
                   </View>

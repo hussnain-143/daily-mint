@@ -1,4 +1,5 @@
-# An EARMARK goal records intent and must NOT move any account balance.
+# An EARMARK goal MOVES money: set aside leaves the account, withdraw returns it
+# to the SAME account, and deleting an unfinished goal gives everything back.
 appId: com.dailymint.app
 ---
 - launchApp:
@@ -19,14 +20,30 @@ appId: com.dailymint.app
 
 - tapOn:
     text: "Laptop"
-- tapOn: { id: "contribution-amount" }
-- inputText: "50000"
+# 50,000 on the in-app keypad.
+- tapOn: { id: "key-5" }
+- repeat:
+    times: 4
+    commands:
+      - tapOn: { id: "key-0" }
 - tapOn: { id: "add-contribution" }
-
 - assertVisible: "Rs 50,000"
-- assertVisible: "This records intent. It does not move money between your accounts."
 
-# Back on Home, the total balance must be untouched by the earmark.
+# Home shows the money as no longer free.
+- tapOn:
+    text: "Home"
+- assertVisible: "Rs 50,000"
+
+# Withdraw it: back to the account it came from.
+- tapOn:
+    text: "Budget"
+- tapOn:
+    id: "goals-link"
+- tapOn:
+    text: "Laptop"
+- tapOn: { id: "goal-mode-withdraw" }
+- tapOn: { id: "withdraw-all" }
+- tapOn: { id: "withdraw-contribution" }
 - tapOn:
     text: "Home"
 - assertVisible: "Rs 100,000"

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useToday } from '@/hooks/useToday';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
@@ -24,7 +25,7 @@ import { periodSummary, toLedgerEntry, toAccountSeed, toEarmark } from '@/servic
 import { balanceTrend, categoryAnalysis } from '@/services/finance/reports';
 import { spendPace } from '@/services/finance/pace';
 import { budgetsNeedingAttention } from '@/services/finance/overallBudget';
-import { financialPeriod, shiftPeriod, formatPeriod, todayIso } from '@/services/finance/dates';
+import { financialPeriod, shiftPeriod, formatPeriod, isWithin } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
 
 export default function HomeScreen() {
@@ -36,30 +37,57 @@ export default function HomeScreen() {
   const { accounts, categories, transactions, contributions } = useLedger();
   const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
 
-  const [period, setPeriod] = useState(() => financialPeriod(todayIso(), startDay));
+  const { today } = useToday();
+  const [period, setPeriod] = useState(() => financialPeriod(today, startDay));
   const [addOpen, setAddOpen] = useState(false);
+  /*
+   * The period follows the clock and the settings. A lazy initialiser alone
+   * froze it: an app open past midnight, or a changed financial-month start
+   * day, kept showing a period computed from the old values until the tab
+   * remounted. Adjusted during render (React's pattern for state derived
+   * from props) rather than in an effect, so there is no extra commit with a
+   * stale period in it. Only when the date or start day actually changes, so
+   * a period the user stepped to is otherwise left alone.
+   */
+  const [periodBasis, setPeriodBasis] = useState({ today, startDay });
+  if (periodBasis.today !== today || periodBasis.startDay !== startDay) {
+    setPeriodBasis({ today, startDay });
+    setPeriod(financialPeriod(today, startDay));
+  }
 
   const summary = useMemo(
     () => periodSummary(accounts, transactions, period, contributions),
     [accounts, transactions, period, contributions]
   );
   const budgets = useOverallBudgetProgress(period);
-  const alerts = budgetsNeedingAttention(budgets);
+  const alerts = useMemo(() => budgetsNeedingAttention(budgets), [budgets]);
   const goals = useGoalProgress();
 
   const entries = useMemo(() => transactions.map(toLedgerEntry), [transactions]);
 
   const seeds = useMemo(() => accounts.map(toAccountSeed), [accounts]);
   const earmarks = useMemo(() => contributions.map(toEarmark), [contributions]);
+  // `listAll` already orders by date then creation, so the newest four are
+  // the last four — no copy and sort of the whole ledger for four rows, and
+  // same-day rows keep a stable order.
+  const recent = useMemo(() => transactions.slice(-4).reverse(), [transactions]);
+
+  const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
+  const categoryOf = useCallback(
+    (id: string | null) => (id ? categoryById.get(id) : undefined),
+    [categoryById]
+  );
+
   /** Where this period's spending went, for the ring around the budget disc. */
   const gaugeSlices = useMemo(
     () =>
       categoryAnalysis(entries, period, startDay).map((l) => ({
         id: l.categoryId,
         sharePct: l.sharePct,
-        colorKey: categories.find((c) => c.id === l.categoryId)?.color ?? null,
+        colorKey: categoryById.get(l.categoryId)?.color ?? null,
       })),
-    [entries, period, startDay, categories]
+    [entries, period, startDay, categoryById]
   );
   const balanceHistory = useMemo(
     () => balanceTrend(seeds, entries, period, 6, startDay, earmarks),
@@ -67,12 +95,6 @@ export default function HomeScreen() {
   );
 
 
-  const recent = useMemo(
-    () => [...transactions].sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : -1)).slice(0, 4),
-    [transactions]
-  );
-
-  const categoryOf = (id: string | null) => categories.find((c) => c.id === id);
 
   /** The budget that drives the fourth card. Undefined when none covers this period. */
   const primaryBudget = budgets[0];
@@ -84,7 +106,9 @@ export default function HomeScreen() {
    * percentage above it.
    */
   const pace = useMemo(() => {
-    if (!primaryBudget) return null;
+    // Daily pace only means something for the period we are IN. For a past
+    // month it rendered "safe to spend today: 0" and "last day" — nonsense.
+    if (!primaryBudget || !isWithin(today, primaryBudget.period)) return null;
     return spendPace(
       transactions.map((r) => ({
         type: r.type,
@@ -94,9 +118,9 @@ export default function HomeScreen() {
       })),
       primaryBudget.period,
       primaryBudget.amount,
-      todayIso()
+      today
     );
-  }, [transactions, primaryBudget]);
+  }, [transactions, primaryBudget, today]);
 
   const savedTotal = goals.reduce((sum, g) => sum + g.saved, 0);
   const activeGoals = goals.filter((g) => g.status !== 'reached');
@@ -186,7 +210,7 @@ export default function HomeScreen() {
                 caption: `Towards ${goals.length} goal${goals.length === 1 ? '' : 's'}`,
                 onPress: () => router.push('/goals'),
               }
-            : { unavailable: 'No goals', caption: 'Tap to set one' })}
+            : { unavailable: 'No goals', caption: 'Tap to set one', onPress: () => router.push('/goals') })}
           testID="stat-saved"
         />
         <StatCard
@@ -332,8 +356,8 @@ export default function HomeScreen() {
               categoryName={categoryOf(r.category_id)?.name}
               categoryIcon={categoryOf(r.category_id)?.icon}
               categoryColor={categoryOf(r.category_id)?.color}
-              accountName={accounts.find((a) => a.id === r.account_id)?.name}
-              counterAccountName={accounts.find((a) => a.id === r.counter_account_id)?.name}
+              accountName={accountById.get(r.account_id)?.name}
+              counterAccountName={r.counter_account_id ? accountById.get(r.counter_account_id)?.name : undefined}
               onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: r.id } })}
             />
           ))}

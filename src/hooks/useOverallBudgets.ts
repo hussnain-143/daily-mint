@@ -6,6 +6,8 @@ import {
   type BudgetEntry, type OverallBudgetProgress,
 } from '@/services/finance/overallBudget';
 import { financialPeriod, todayIso, type Period } from '@/services/finance/dates';
+import type { BudgetRow } from '@/database/repositories/budgets';
+import type { TransactionRow } from '@/database/repositories/transactions';
 
 /**
  * Budget progress for a period, using the OVERALL budget model.
@@ -16,6 +18,38 @@ import { financialPeriod, todayIso, type Period } from '@/services/finance/dates
  * entirely. The old engine has been removed rather than deprecated, because
  * two engines is how that happened.
  */
+/**
+ * The calculation behind the hook, as a plain function.
+ *
+ * The transaction form needs the progress AFTER its write, from freshly read
+ * rows — the hook's value in its closure is the one computed BEFORE the save,
+ * which made every budget alert arrive one save late.
+ */
+export function overallBudgetProgressFor(
+  budgets: readonly BudgetRow[],
+  transactions: readonly TransactionRow[],
+  viewed: Period
+): OverallBudgetProgress[] {
+  const entries: BudgetEntry[] = transactions.map((r) => ({
+    type: r.type,
+    amount: r.amount,
+    occurredOn: r.occurred_on,
+    includeInBudget: r.include_in_budget === 1,
+  }));
+
+  return budgets
+    .filter((row) => !row.archived_at)
+    .map((row) => {
+      const definition = toOverallBudget(row);
+      // A budget that does not apply to this period is omitted rather than
+      // shown at zero, which would read as "nothing spent".
+      const applicable = periodFor(definition, viewed);
+      if (!applicable) return null;
+      return overallBudgetProgress(definition, entries, applicable);
+    })
+    .filter((p): p is OverallBudgetProgress => p !== null);
+}
+
 export function useOverallBudgetProgress(period?: Period): OverallBudgetProgress[] {
   const { budgets, transactions } = useLedger();
   const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
@@ -35,24 +69,6 @@ export function useOverallBudgetProgress(period?: Period): OverallBudgetProgress
 
   return useMemo(() => {
     const viewed = start && end ? { start, end } : financialPeriod(todayIso(), startDay);
-
-    const entries: BudgetEntry[] = transactions.map((r) => ({
-      type: r.type,
-      amount: r.amount,
-      occurredOn: r.occurred_on,
-      includeInBudget: r.include_in_budget === 1,
-    }));
-
-    return budgets
-      .filter((row) => !row.archived_at)
-      .map((row) => {
-        const definition = toOverallBudget(row);
-        // A budget that does not apply to this period is omitted rather than
-        // shown at zero, which would read as "nothing spent".
-        const applicable = periodFor(definition, viewed);
-        if (!applicable) return null;
-        return overallBudgetProgress(definition, entries, applicable);
-      })
-      .filter((p): p is OverallBudgetProgress => p !== null);
+    return overallBudgetProgressFor(budgets, transactions, viewed);
   }, [budgets, transactions, start, end, startDay]);
 }

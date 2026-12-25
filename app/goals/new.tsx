@@ -35,7 +35,10 @@ export default function NewGoalScreen() {
 
   const money = { code: currencyCode, minorUnits: currencyMinorUnits, symbol: '', showDecimals: true };
 
+  const [saving, setSaving] = useState(false);
+
   function save() {
+    if (saving) return;
     if (!name.trim()) {
       setError('Give the goal a name.');
       return;
@@ -60,6 +63,7 @@ export default function NewGoalScreen() {
      * reachable from here — and it would have thrown straight through the
      * screen rather than telling the user anything.
      */
+    setSaving(true);
     try {
       goalsRepo.create(db, {
         name: name.trim(),
@@ -69,6 +73,7 @@ export default function NewGoalScreen() {
       });
     } catch (e) {
       // The form keeps everything that was typed.
+      setSaving(false);
       setError(e instanceof Error ? e.message : 'Could not save the goal.');
       return;
     }
@@ -115,7 +120,7 @@ export default function NewGoalScreen() {
           active={model === 'earmark'}
           onPress={() => { setModel('earmark'); setError(null); }}
           title="Set aside from what I have"
-          body="Record what you are earmarking. Your account balances do not change."
+          body="The amount leaves the account you choose and is held for this goal until you withdraw it."
           testID="model-earmark"
         />
         <ModelOption
@@ -164,7 +169,7 @@ export default function NewGoalScreen() {
           TARGET DATE
         </AppText>
         <View style={{ flexDirection: 'row', gap: theme.spacing.sm, alignItems: 'center' }}>
-          <Button label="−1 mo" intent="secondary" onPress={() => setTargetDate((d) => (d ? addMonths(d, -1) : addMonths(todayIso(), 1)))} />
+          <Button label="−1 mo" intent="secondary" onPress={() => setTargetDate((d) => addMonths(d ?? todayIso(), -1))} />
           <AppText variant="label" tone="secondary" style={{ flex: 1, textAlign: 'center' }}>
             {targetDate ? formatDate(targetDate) : 'No date'}
           </AppText>
@@ -184,7 +189,7 @@ export default function NewGoalScreen() {
         </AppText>
       ) : null}
 
-      <Button label="Create goal" block onPress={save} testID="save-goal" />
+      <Button label="Create goal" block onPress={save} loading={saving} testID="save-goal" />
     </Screen>
   );
 }

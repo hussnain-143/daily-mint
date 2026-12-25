@@ -56,6 +56,12 @@ export interface GoalRemoval {
   amount: number;
 }
 
+/** Today in the device's local calendar, as YYYY-MM-DD. */
+function localIsoDate(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 export const goalsRepo = {
   create(db: SqlDriver, input: SaveGoalInput): string {
     const id = newId('goal');
@@ -153,6 +159,27 @@ export const goalsRepo = {
             available
           );
         }
+        /*
+         * Money goes back to the account it CAME FROM. Without this cap a
+         * withdrawal defaulted to whichever account the screen had selected,
+         * so 5,000 set aside from Bank could land in Cash: Bank never
+         * recovered, Cash grew by money it never held, and the user read it
+         * as "withdraw does not give my money back". Rows older than schema
+         * 9 name no account and may be withdrawn to any one.
+         */
+        const inAccount = goalsRepo.withdrawableFrom(db, input.goalId, input.accountId);
+        if (inAccount <= 0) {
+          throw new GoalAmountError(
+            'Nothing from this goal was set aside from that account.',
+            0
+          );
+        }
+        if (-input.amount > inAccount) {
+          throw new GoalAmountError(
+            'That account only holds part of this goal.',
+            inAccount
+          );
+        }
       }
 
       db.run(
@@ -174,6 +201,29 @@ export const goalsRepo = {
       Date.now(),
       id,
     ]);
+  },
+
+  /** Set aside by rows that predate schema 9 and name no account. */
+  legacyEarmark(db: SqlDriver, goalId: string): number {
+    return (
+      db.get<{ total: number }>(
+        'SELECT COALESCE(SUM(amount), 0) AS total FROM goal_contributions WHERE goal_id = ? AND account_id IS NULL',
+        [goalId]
+      )?.total ?? 0
+    );
+  },
+
+  /**
+   * How much of a goal may be withdrawn back INTO one account: what that
+   * account put in, plus any legacy amount that belongs to no account.
+   */
+  withdrawableFrom(db: SqlDriver, goalId: string, accountId: string): number {
+    const own =
+      db.get<{ total: number }>(
+        'SELECT COALESCE(SUM(amount), 0) AS total FROM goal_contributions WHERE goal_id = ? AND account_id = ?',
+        [goalId, accountId]
+      )?.total ?? 0;
+    return Math.max(0, own) + Math.max(0, goalsRepo.legacyEarmark(db, goalId));
   },
 
   /** Net amount set aside per account, for the rows that name one. */
@@ -216,7 +266,9 @@ export const goalsRepo = {
           'SELECT currency_code, currency_minor_units FROM preferences WHERE id = 1'
         );
         if (!prefs) throw new Error('Preferences row is missing.');
-        const today = new Date().toISOString().slice(0, 10);
+        // Local date, not UTC: before 05:00 in Pakistan the UTC day is still
+        // yesterday, which would file the expense in the wrong period.
+        const today = localIsoDate();
         const now = Date.now();
         for (const share of goalsRepo.earmarksByAccount(db, id)) {
           db.run(

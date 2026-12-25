@@ -6,7 +6,8 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { TabIcon, type TabIconName } from '@/components/ui/TabIcon';
 import { AppHeader, greetingFor } from '@/components/ui/AppHeader';
-import { formatDate, todayIso } from '@/services/finance/dates';
+import { formatDate } from '@/services/finance/dates';
+import { useToday } from '@/hooks/useToday';
 import { AddRecordSheet } from '@/components/ui/AddRecordSheet';
 import { useBackPolicy } from '@/hooks/useBackPolicy';
 
@@ -34,6 +35,7 @@ const TABS: { name: string; title: string; icon: TabIconName }[] = [
  * five tabs, implemented once, and cannot drift between them.
  */
 export default function TabsLayout() {
+  const clock = useToday();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [addOpen, setAddOpen] = useState(false);
@@ -66,8 +68,8 @@ export default function TabsLayout() {
           route.name === 'index' ? (
             <AppHeader
               brand
-              title={greetingFor(new Date().getHours())}
-              subtitle={formatDate(todayIso())}
+              title={greetingFor(clock.hour)}
+              subtitle={formatDate(clock.today)}
             />
           ) : (
             <AppHeader title={options.title ?? route.name} />

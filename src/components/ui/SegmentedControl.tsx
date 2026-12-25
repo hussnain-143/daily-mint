@@ -55,7 +55,7 @@ export function SegmentedControl<T extends string>({
             testID={`${testIDPrefix}-${s.value}`}
             style={({ pressed }) => ({
               flex: 1,
-              minHeight: 44,
+              minHeight: theme.hitTarget.min - 8, // the track's 4px padding on each side makes up the rest
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: theme.radius.pill,

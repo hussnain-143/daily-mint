@@ -71,6 +71,8 @@ function RootNavigator() {
         <Stack.Screen name="accounts/index" options={{ title: 'Accounts' }} />
         <Stack.Screen name="accounts/new" options={{ title: 'New account', presentation: 'modal' }} />
         <Stack.Screen name="accounts/[id]" options={{ title: 'Account' }} />
+        <Stack.Screen name="accounts/edit/[id]" options={{ title: 'Edit account' }} />
+        <Stack.Screen name="accounts/adjust/[id]" options={{ title: 'Correct balance' }} />
         <Stack.Screen name="budget/new" options={{ title: 'New budget', presentation: 'modal' }} />
         <Stack.Screen name="budget/[id]" options={{ title: 'Budget' }} />
         <Stack.Screen name="goals/index" options={{ title: 'Savings goals' }} />

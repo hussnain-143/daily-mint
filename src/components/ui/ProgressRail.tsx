@@ -41,7 +41,7 @@ export function ProgressRail({
           }
         : {
             accessibilityRole: 'progressbar' as const,
-            accessibilityValue: { min: 0, max: 100, now: Math.round(percent) },
+            accessibilityValue: { min: 0, max: 100, now: Math.min(100, Math.max(0, Math.round(percent))) },
             accessibilityLabel: label,
           })}
       style={{

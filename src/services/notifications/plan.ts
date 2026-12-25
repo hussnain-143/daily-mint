@@ -173,6 +173,9 @@ export function supersededKeys(
 
 // ── Scheduled: recurring, savings, summary ───────────────────────────────────
 
+/** See `pendingRecurringDue`. */
+export const MAX_RECURRING_REMINDERS = 20;
+
 export interface RecurringDue {
   ruleId: string;
   description: string;
@@ -219,7 +222,11 @@ export function pendingRecurringDue(
       out.push({ ruleId: rule.id, description: rule.description ?? 'Upcoming transaction', dueOn });
     }
   }
-  return out;
+  // Soonest first, and capped: iOS keeps at most 64 pending local
+  // notifications, and a single daily rule alone would otherwise fill 45 of
+  // them and silently push the savings and summary reminders out.
+  out.sort((a, b) => (a.dueOn < b.dueOn ? -1 : a.dueOn > b.dueOn ? 1 : 0));
+  return out.slice(0, MAX_RECURRING_REMINDERS);
 }
 
 export function planRecurring(

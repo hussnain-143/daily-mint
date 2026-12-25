@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/ui/AppText';
-import { Money } from '@/components/ui/Money';
+import { Money, useMoneyFormatter } from '@/components/ui/Money';
 import type { WeekdayPoint } from '@/services/finance/reports';
 
 const TRACK = 96;
@@ -22,6 +22,9 @@ const TRACK = 96;
  */
 export function WeekdayChart({ days }: { days: WeekdayPoint[] }) {
   const theme = useTheme();
+  // Through the one formatter: a hardcoded ÷100 was wrong for every
+  // currency without two decimals.
+  const money = useMoneyFormatter();
 
   const max = Math.max(...days.map((d) => d.average));
   if (max <= 0) {
@@ -40,7 +43,7 @@ export function WeekdayChart({ days }: { days: WeekdayPoint[] }) {
         style={{ flexDirection: 'row', alignItems: 'flex-end', gap: theme.spacing.xs }}
         accessibilityRole="image"
         accessibilityLabel={days
-          .map((d) => `${d.label} average ${Math.round(d.average / 100)}`)
+          .map((d) => `${d.label} average ${money(d.average, { bare: true })}`)
           .join(', ')}
       >
         {days.map((d) => {
@@ -53,7 +56,7 @@ export function WeekdayChart({ days }: { days: WeekdayPoint[] }) {
                 tone={d.average === 0 ? 'secondary' : peak ? 'error' : 'primary'}
                 numberOfLines={1}
               >
-                {d.average === 0 ? '–' : Math.round(d.average / 100).toLocaleString()}
+                {d.average === 0 ? '–' : money(d.average, { bare: true })}
               </AppText>
               <View
                 style={{

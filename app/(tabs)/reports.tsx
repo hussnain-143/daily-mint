@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useToday } from '@/hooks/useToday';
 import { View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useRouter } from 'expo-router';
@@ -23,7 +24,7 @@ import {
   dailySpending, comparePeriods, weekdayPattern,
   type PeriodComparison,
 } from '@/services/finance/reports';
-import { financialPeriod, shiftPeriod, formatPeriod, todayIso, isWithin } from '@/services/finance/dates';
+import { financialPeriod, shiftPeriod, formatPeriod, isWithin } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
 
 export default function ReportsScreen() {
@@ -31,7 +32,22 @@ export default function ReportsScreen() {
   const router = useRouter();
   const { transactions, categories } = useLedger();
   const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
-  const [period, setPeriod] = useState(() => financialPeriod(todayIso(), startDay));
+  const { today } = useToday();
+  const [period, setPeriod] = useState(() => financialPeriod(today, startDay));
+  /*
+   * The period follows the clock and the settings. A lazy initialiser alone
+   * froze it: an app open past midnight, or a changed financial-month start
+   * day, kept showing a period computed from the old values until the tab
+   * remounted. Adjusted during render (React's pattern for state derived
+   * from props) rather than in an effect, so there is no extra commit with a
+   * stale period in it. Only when the date or start day actually changes, so
+   * a period the user stepped to is otherwise left alone.
+   */
+  const [periodBasis, setPeriodBasis] = useState({ today, startDay });
+  if (periodBasis.today !== today || periodBasis.startDay !== startDay) {
+    setPeriodBasis({ today, startDay });
+    setPeriod(financialPeriod(today, startDay));
+  }
 
   const entries = useMemo(() => transactions.map(toLedgerEntry), [transactions]);
   const trend = useMemo(() => monthlyTrend(entries, period, 6, startDay), [entries, period, startDay]);
@@ -45,7 +61,6 @@ export default function ReportsScreen() {
   const weekdays = useMemo(() => weekdayPattern(entries, period), [entries, period]);
 
   /** Dim the unfinished tail, but only while viewing the period we are IN. */
-  const today = todayIso();
   const todayInPeriod = isWithin(today, period) ? today : undefined;
 
   /**
@@ -55,9 +70,12 @@ export default function ReportsScreen() {
    */
   const periodHasData = summary.income > 0 || summary.netExpense > 0 || categoryLines.length > 0;
 
-  const nameOf = (id: string) => categories.find((c) => c.id === id)?.name ?? 'Uncategorised';
-  const colorOf = (id: string) => categories.find((c) => c.id === id)?.color ?? null;
-  const iconOf = (id: string) => categories.find((c) => c.id === id)?.icon ?? null;
+  // One map, stable accessors: three inline `find`s per slice, rebuilt every
+  // render, defeated every memo in the charts below.
+  const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const nameOf = useCallback((id: string) => categoryById.get(id)?.name ?? 'Uncategorised', [categoryById]);
+  const colorOf = useCallback((id: string) => categoryById.get(id)?.color ?? null, [categoryById]);
+  const iconOf = useCallback((id: string) => categoryById.get(id)?.icon ?? null, [categoryById]);
 
   if (transactions.length === 0) {
     return (
@@ -86,6 +104,7 @@ export default function ReportsScreen() {
           label={formatPeriod(period, startDay)}
           onPrev={() => setPeriod((p) => shiftPeriod(p, -1, startDay))}
           onNext={() => setPeriod((p) => shiftPeriod(p, 1, startDay))}
+          nextDisabled={period.end >= today}
         />
         {/* The headline answer first: better or worse than last period. */}
         <ComparisonStrip comparison={comparison} />
@@ -101,8 +120,8 @@ export default function ReportsScreen() {
             body="Step back to a period you have records in. Your other periods are untouched."
           />
         </Card>
-      ) : null}
-
+      ) : (
+        <>
       <SectionHeader title="Day by day" />
       <Card>
         <DailySpendChart days={days} {...(todayInPeriod ? { today: todayInPeriod } : {})} />
@@ -153,10 +172,12 @@ export default function ReportsScreen() {
         />
       </Card>
 
-      <SectionHeader title="Compared with last period" />
+      <SectionHeader title="By category" />
       <Card style={{ gap: theme.spacing.md }}>
         <CategoryBars lines={categoryLines} nameOf={nameOf} colorOf={colorOf} iconOf={iconOf} />
       </Card>
+        </>
+      )}
 
       <AppText variant="caption" tone="secondary">
         Transfers between your own accounts are excluded from every figure on
@@ -236,7 +257,8 @@ function ChangeFigure({
 }) {
   const theme = useTheme();
   const down = changePct !== null && changePct < 0;
-  const good = changePct === null ? null : goodWhenDown ? down : !down;
+  const flat = changePct !== null && Math.round(changePct) === 0;
+  const good = changePct === null ? null : flat ? true : goodWhenDown ? down : !down;
 
   return (
     <Frost style={{ flex: 1, gap: 2, padding: theme.spacing.md }}>
@@ -255,13 +277,13 @@ function ChangeFigure({
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
           <MaterialCommunityIcons
-            name={down ? 'arrow-down' : 'arrow-up'}
+            name={flat ? 'minus' : down ? 'arrow-down' : 'arrow-up'}
             size={13}
             color={good ? heroInk.accent : theme.colors.expenseGraphic}
           />
           {/* The direction is in the arrow AND the word, never colour alone. */}
           <AppText variant="caption" style={{ color: good ? heroInk.accent : theme.colors.expenseGraphic }}>
-            {Math.abs(Math.round(changePct))}% {down ? 'lower' : 'higher'}
+            {flat ? 'Unchanged' : `${Math.abs(Math.round(changePct))}% ${down ? 'lower' : 'higher'}`}
           </AppText>
         </View>
       )}

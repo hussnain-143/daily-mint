@@ -1,4 +1,4 @@
-import type { SqlDriver } from '../types';
+import { withTransaction, type SqlDriver } from '../types';
 import { newId } from './ids';
 
 import type { CategoryKind } from '@/domain/transaction';
@@ -109,13 +109,17 @@ export const categoriesRepo = {
    */
   seedDefaults(db: SqlDriver): void {
     const now = Date.now();
-    DEFAULT_CATEGORIES.forEach((c, i) => {
-      db.run(
-        `INSERT OR IGNORE INTO categories (id, name, kind, icon, color, is_system, sort_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)`,
-        [`cat_sys_${c.kind}_${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
-         c.name, c.kind, c.icon, c.color, i, now, now]
-      );
+    // One transaction: 25 separate implicit commits on every launch sat
+    // inside the splash window for no reason.
+    withTransaction(db, () => {
+      DEFAULT_CATEGORIES.forEach((c, i) => {
+        db.run(
+          `INSERT OR IGNORE INTO categories (id, name, kind, icon, color, is_system, sort_order, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+          [`cat_sys_${c.kind}_${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+           c.name, c.kind, c.icon, c.color, i, now, now]
+        );
+      });
     });
   },
 

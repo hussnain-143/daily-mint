@@ -13,6 +13,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ListCard, ICON_ROW_INSET } from '@/components/ui/ListCard';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useToast } from '@/components/ui/Toast';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { categoriesRepo } from '@/database/repositories/categories';
@@ -131,6 +132,7 @@ function CategoryRowView({
 }
 
 export default function CategoriesScreen() {
+  const toast = useToast();
   const theme = useTheme();
   const confirm = useConfirm();
   const router = useRouter();
@@ -215,8 +217,14 @@ export default function CategoriesScreen() {
         isArchived={isArchived}
         onEdit={() => router.push({ pathname: '/categories/[id]', params: { id: c.id } })}
         onRestore={() => {
-          categoriesRepo.restore(db, c.id);
+          try {
+            categoriesRepo.restore(db, c.id);
+          } catch (e) {
+            toast(e instanceof Error ? e.message : 'Could not restore the category.');
+            return;
+          }
           refresh();
+          toast(`${c.name} restored`);
         }}
         onRemove={() => (used > 0 ? confirmArchive(c.id, c.name, used) : confirmDelete(c.id, c.name))}
       />

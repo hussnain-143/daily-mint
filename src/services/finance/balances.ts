@@ -98,6 +98,51 @@ export function accountBalance(
 }
 
 /**
+ * Every account's balance in ONE pass over the ledger.
+ *
+ * `accountBalance` per account re-reads every entry per account, so a screen
+ * listing eight accounts walked the ledger eight times, and the Home trend
+ * did that six more times for its six periods. Here each entry is touched
+ * once and its delta is posted to the one or two accounts it names. Same
+ * arithmetic as `entryDelta`, so the two can never disagree.
+ */
+export function accountBalances(
+  accounts: readonly AccountSeed[],
+  entries: readonly LedgerEntry[],
+  earmarks: readonly Earmark[] = []
+): Map<string, number> {
+  const totals = new Map<string, number>();
+  for (const a of accounts) totals.set(a.id, a.openingBalance);
+  const post = (id: string | null | undefined, delta: number) => {
+    if (!id) return;
+    const current = totals.get(id);
+    if (current !== undefined) totals.set(id, current + delta);
+  };
+  for (const e of entries) {
+    assertSafeMinor(e.amount);
+    switch (e.type) {
+      case 'income':
+      case 'refund':
+        post(e.accountId, e.amount);
+        break;
+      case 'expense':
+        post(e.accountId, -e.amount);
+        break;
+      case 'transfer':
+        post(e.accountId, -e.amount);
+        post(e.counterAccountId, e.amount);
+        break;
+    }
+  }
+  for (const m of earmarks) {
+    assertSafeMinor(m.amount);
+    post(m.accountId, -m.amount);
+  }
+  for (const [id, value] of totals) totals.set(id, assertSafeMinor(value));
+  return totals;
+}
+
+/**
  * Sum of balances across accounts.
  * Accounts may opt out of the total (`includeInTotal: false`); archived
  * accounts keep their history but leave the headline figure.
@@ -107,9 +152,11 @@ export function totalBalance(
   entries: readonly LedgerEntry[],
   earmarks: readonly Earmark[] = []
 ): number {
-  return accounts
-    .filter((a) => (a.includeInTotal ?? true) && !a.archivedAt)
-    .reduce((sum, a) => sum + accountBalance(a, entries, earmarks), 0);
+  const included = accounts.filter((a) => (a.includeInTotal ?? true) && !a.archivedAt);
+  const balances = accountBalances(included, entries, earmarks);
+  let total = 0;
+  for (const value of balances.values()) total += value;
+  return total;
 }
 
 export interface CashFlow {

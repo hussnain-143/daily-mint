@@ -38,7 +38,7 @@ export default function GoalsScreen() {
           body="Name something you are saving for, set the amount, and watch it fill up."
           hints={[
             'Set aside from money you already have, or track a whole account towards the goal.',
-            'Earmarked money stays in your balance — a goal never hides it from you.',
+            'Money set aside is held out of its account until you withdraw it or delete the goal.',
             'Give a goal a date and Daily Mint works out the monthly pace.',
           ]}
           actionLabel="Create your first goal"
@@ -95,8 +95,8 @@ export default function GoalsScreen() {
         </View>
       </HeroSurface>
       <AppText variant="caption" tone="secondary">
-        Earmarked goals set money aside from balances you already have, so this
-        is not additional to your total balance.
+        Money set aside is held out of your account balances. Withdraw it or
+        delete an unfinished goal and it goes back where it came from.
       </AppText>
 
       {active.length > 0 ? (
@@ -142,7 +142,7 @@ export default function GoalsScreen() {
           block
           intent="secondary"
           onPress={() => router.push('/goals/new')}
-          testID="create-goal"
+          testID="create-goal-footer"
         />
       ) : null}
     </Screen>
