@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useToday } from './useToday';
 import { AppState } from 'react-native';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from './useLedger';
@@ -12,7 +13,7 @@ import {
 } from '@/services/notifications/plan';
 import { checkBudgetAlerts as fireBudgetAlerts } from '@/services/notifications/alerts';
 import * as os from '@/services/notifications/local';
-import { financialPeriod, todayIso } from '@/services/finance/dates';
+import { financialPeriod } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
 
 /**
@@ -33,7 +34,8 @@ export function useNotifications() {
    * it invalidated every downstream memo keyed on it — the reason editing an
    * amount recomputed the whole ledger on each keystroke.
    */
-  const period = useMemo(() => financialPeriod(todayIso(), startDay), [startDay]);
+  const { today } = useToday();
+  const period = useMemo(() => financialPeriod(today, startDay), [today, startDay]);
 
   const budgets = useOverallBudgetProgress(period);
   const goals = useGoalProgress();
@@ -71,8 +73,8 @@ export function useNotifications() {
     };
   }, []);
 
-  /** Bring the OS in line with the current settings and data. */
-  const reconcileAll = useCallback(async () => {
+  /** The actual work; see `reconcileAll` for why it is wrapped. */
+  const reconcileOnce = useCallback(async () => {
     const current = notificationsRepo.settings(db);
     const granted = (await os.getPermissionState()) === 'granted';
 
@@ -104,6 +106,24 @@ export function useNotifications() {
     setScheduledCount(desired.length + (daily ? 1 : 0));
     return plan;
   }, [db, goals, period]);
+
+  /*
+   * One reconcile at a time. Launch, foreground, a settings toggle and a
+   * permission grant can all call this within the same second; two runs that
+   * both read the OS's scheduled keys before either writes would both see
+   * the same gaps and schedule every reminder twice.
+   */
+  const inFlight = useRef<Promise<ReturnType<typeof reconcile>> | null>(null);
+
+  /** Bring the OS in line with the current settings and data. */
+  const reconcileAll = useCallback(() => {
+    if (inFlight.current) return inFlight.current;
+    const run = reconcileOnce().finally(() => {
+      inFlight.current = null;
+    });
+    inFlight.current = run;
+    return run;
+  }, [reconcileOnce]);
 
   /** Delegates to the service so screens can call it without this hook. */
   const checkBudgetAlerts = useCallback(() => fireBudgetAlerts(db, budgets), [db, budgets]);

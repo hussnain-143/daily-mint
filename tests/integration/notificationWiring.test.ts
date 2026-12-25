@@ -50,7 +50,9 @@ describe('the transaction form stays light', () => {
   it('does not mount the notifications hook', () => {
     const form = read('app/transaction/new.tsx');
     expect(form).not.toMatch(/useNotifications\(/);
-    expect(form).toMatch(/checkBudgetAlerts\(db, budgetProgress\)/);
+    // The alert check reads budgets and rows fresh, after the write.
+    expect(form).toMatch(/checkBudgetAlerts\(\s*db,\s*overallBudgetProgressFor\(/);
+    expect(form).not.toMatch(/useOverallBudgetProgress\(/);
   });
 
   it('memoises the chip rows, so a keystroke does not redraw them', () => {

@@ -36,7 +36,7 @@ export default function AccountDetailScreen() {
   );
   const balance = useMemo(
     () => (account ? accountBalanceOf(account, transactions, contributions) : 0),
-    [account, transactions]
+    [account, transactions, contributions]
   );
   // Transfers are excluded from these totals by cashFlow, which is correct:
   // money moving between your own accounts is not income or expenditure.

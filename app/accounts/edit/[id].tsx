@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View, Pressable, TextInput } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
@@ -72,7 +72,18 @@ export default function EditAccountScreen() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  if (!account) {
+  // Both ran on every keystroke: a full-ledger balance pass and four COUNT
+  // queries on the JS thread, for a figure that only moves when the ledger does.
+  const currentBalance = useMemo(
+    () => (account ? accountBalanceOf(account, transactions, contributions) : 0),
+    [account, transactions, contributions]
+  );
+  const dependencies = useMemo(
+    () => (account ? accountsRepo.dependencies(db, account.id) : null),
+    [db, account]
+  );
+
+  if (!account || !dependencies) {
     return (
       <Screen>
         <EmptyState
@@ -86,8 +97,8 @@ export default function EditAccountScreen() {
     );
   }
 
-  const current = accountBalanceOf(account, transactions, contributions);
-  const deps = accountsRepo.dependencies(db, account.id);
+  const current = currentBalance;
+  const deps = dependencies;
 
   function save() {
     if (saving) return;
@@ -280,7 +291,7 @@ export default function EditAccountScreen() {
           <Money minor={current} variant="amountCaption" />
         </View>
         <Button
-          label="Correct today&apos;s balance instead"
+          label="Correct today’s balance instead"
           intent="secondary"
           block
           testID="go-adjust"

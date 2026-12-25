@@ -56,6 +56,12 @@ export interface GoalRemoval {
   amount: number;
 }
 
+/** Today in the device's local calendar, as YYYY-MM-DD. */
+function localIsoDate(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
 export const goalsRepo = {
   create(db: SqlDriver, input: SaveGoalInput): string {
     const id = newId('goal');
@@ -260,7 +266,9 @@ export const goalsRepo = {
           'SELECT currency_code, currency_minor_units FROM preferences WHERE id = 1'
         );
         if (!prefs) throw new Error('Preferences row is missing.');
-        const today = new Date().toISOString().slice(0, 10);
+        // Local date, not UTC: before 05:00 in Pakistan the UTC day is still
+        // yesterday, which would file the expense in the wrong period.
+        const today = localIsoDate();
         const now = Date.now();
         for (const share of goalsRepo.earmarksByAccount(db, id)) {
           db.run(

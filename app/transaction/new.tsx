@@ -18,7 +18,8 @@ import { AccountChips } from '@/components/ui/AccountChips';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger, useActiveAccounts } from '@/hooks/useLedger';
-import { useOverallBudgetProgress } from '@/hooks/useOverallBudgets';
+import { overallBudgetProgressFor } from '@/hooks/useOverallBudgets';
+import { budgetsRepo } from '@/database/repositories/budgets';
 import { checkBudgetAlerts } from '@/services/notifications/alerts';
 import { transactionsRepo } from '@/database/repositories/transactions';
 import { isAdjustmentCategory } from '@/database/repositories/categories';
@@ -66,11 +67,10 @@ export default function TransactionFormScreen() {
   const db = useDatabase();
   const { categories, budgets, transactions, contributions, refresh } = useLedger();
   /*
-   * NOT the notifications hook. It mounted goal progress, a permission read
-   * and an AppState listener on every open of this form, purely so one call
-   * could run after saving. The budget progress is all the alert check needs.
+   * NOT the notifications hook, and not the budget hook either. The alert
+   * check after a save reads the budgets and rows fresh from the database,
+   * so this form subscribes to nothing it does not display.
    */
-  const budgetProgress = useOverallBudgetProgress();
   const accounts = useActiveAccounts();
   const params = useLocalSearchParams<{ type?: string; id?: string }>();
 
@@ -191,6 +191,8 @@ export default function TransactionFormScreen() {
       categoryId !== (existing!.category_id ?? '') ||
       occurredOn !== existing!.occurred_on ||
       description !== (existing!.description ?? '') ||
+      type !== existing!.type ||
+      counterAccountId !== (existing!.counter_account_id ?? '') ||
       includeInBudget !== (existing!.include_in_budget !== 0)
     : raw.trim() !== '' || description.trim() !== '';
 
@@ -312,6 +314,14 @@ export default function TransactionFormScreen() {
       // whether a budget exists for the date is decided at calculation time by
       // `countsTowardsBudget`, which is where that question belongs.
       includeInBudget: type === 'expense' ? includeInBudget : false,
+      /*
+       * Editing a balance correction must keep it one. The update writes
+       * every column, so leaving these out turned a correction into an
+       * ordinary expense that then counted in every report, and dropped the
+       * reason the user typed for it.
+       */
+      isAdjustment: existing?.is_adjustment === 1,
+      note: existing?.note ?? null,
     };
 
     try {
@@ -329,10 +339,18 @@ export default function TransactionFormScreen() {
     }
 
     refresh();
-    // Balances, budgets and reports all recompute from the refreshed ledger.
     // A threshold may have just been crossed either way — editing an amount
-    // up can push a budget over just as a new expense can.
-    void checkBudgetAlerts(db, budgetProgress);
+    // up can push a budget over just as a new expense can. Computed from the
+    // rows as they are NOW: the hook's value in this closure predates the
+    // write, which made every alert arrive one save late.
+    void checkBudgetAlerts(
+      db,
+      overallBudgetProgressFor(
+        budgetsRepo.listActive(db),
+        transactionsRepo.listAll(db),
+        financialPeriod(data.occurredOn, financialMonthStartDay)
+      )
+    );
 
     /*
      * Confirm the save, AFTER the write is confirmed and never before.
@@ -548,7 +566,23 @@ export default function TransactionFormScreen() {
             <AppText variant="micro" tone="secondary">
               CATEGORY
             </AppText>
-            <CategoryChips categories={relevant} value={categoryId} onChange={chooseCategory} />
+            {relevant.length === 0 ? (
+              /* Every category of this kind is archived. Without this branch
+                 the row was blank and Save said "Choose a category" with
+                 nothing to choose. */
+              <Pressable
+                onPress={() => router.push('/categories/new')}
+                accessibilityRole="button"
+                testID="no-categories"
+                style={{ minHeight: theme.hitTarget.min, justifyContent: 'center' }}
+              >
+                <AppText variant="label" tone="brand">
+                  No {type === 'income' ? 'income' : 'expense'} categories yet — create one
+                </AppText>
+              </Pressable>
+            ) : (
+              <CategoryChips categories={relevant} value={categoryId} onChange={chooseCategory} />
+            )}
             {errors.categoryId ? (
               <AppText variant="caption" tone="error" testID="error-category">
                 {errors.categoryId}

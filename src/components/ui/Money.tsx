@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { Text, type TextProps, type StyleProp, type TextStyle } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { usePreferencesStore } from '@/store/preferences';
@@ -35,8 +36,21 @@ export interface MoneyProps extends Omit<TextProps, 'children' | 'style'> {
  * focus targets takes three swipes to read and never says which amount
  * belongs to which row.
  */
+/**
+ * The three preference fields money formatting depends on, selected
+ * individually. Subscribing to the whole store made every <Money> on screen
+ * (dozens per list) re-render when an unrelated preference such as the theme
+ * changed.
+ */
+function useCurrencyPrefs() {
+  const currencyCode = usePreferencesStore((s) => s.currencyCode);
+  const currencyMinorUnits = usePreferencesStore((s) => s.currencyMinorUnits);
+  const showDecimals = usePreferencesStore((s) => s.showDecimals);
+  return { currencyCode, currencyMinorUnits, showDecimals };
+}
+
 export function useMoneyDescription(minor: number): string {
-  const { currencyCode, currencyMinorUnits, showDecimals } = usePreferencesStore();
+  const { currencyCode, currencyMinorUnits, showDecimals } = useCurrencyPrefs();
   return describeMoney(
     minor,
     currencyFor(currencyCode, { minorUnits: currencyMinorUnits, showDecimals })
@@ -55,15 +69,19 @@ export function useMoneyFormatter(): (
   minor: number,
   options?: { signed?: boolean; bare?: boolean }
 ) => string {
-  const { currencyCode, currencyMinorUnits, showDecimals } = usePreferencesStore();
+  const { currencyCode, currencyMinorUnits, showDecimals } = useCurrencyPrefs();
   // Returns a FUNCTION, not a string: the amount a dialog needs to name is
-  // usually not known until the user acts, long after render.
-  return (minor, options = {}) =>
-    formatMoney(
-      minor,
-      currencyFor(currencyCode, { minorUnits: currencyMinorUnits, showDecimals }),
-      options
-    );
+  // usually not known until the user acts, long after render. Stable across
+  // renders so a memo keyed on it does not silently recompute every time.
+  return useCallback(
+    (minor: number, options: { signed?: boolean; bare?: boolean } = {}) =>
+      formatMoney(
+        minor,
+        currencyFor(currencyCode, { minorUnits: currencyMinorUnits, showDecimals }),
+        options
+      ),
+    [currencyCode, currencyMinorUnits, showDecimals]
+  );
 }
 
 export function Money({
@@ -76,7 +94,7 @@ export function Money({
   ...rest
 }: MoneyProps) {
   const theme = useTheme();
-  const { currencyCode, currencyMinorUnits, showDecimals } = usePreferencesStore();
+  const { currencyCode, currencyMinorUnits, showDecimals } = useCurrencyPrefs();
 
   /*
    * From the registry, not from a ternary here.

@@ -5,7 +5,7 @@
  * here is what makes it testable and what guarantees the dashboard, the account
  * detail page and the reports tab can never disagree about a number.
  */
-import { accountBalance, cashFlow, type CashFlow, type LedgerEntry, type Earmark } from './balances';
+import { accountBalance, accountBalances, cashFlow, type CashFlow, type LedgerEntry, type Earmark } from './balances';
 import type { TransactionRow } from '@/database/repositories/transactions';
 import type { GoalContributionRow } from '@/database/repositories/goals';
 import type { AccountRow } from '@/database/repositories/accounts';
@@ -85,11 +85,11 @@ export function accountSummaries(
   rows: readonly TransactionRow[],
   contributions: readonly GoalContributionRow[]
 ): AccountSummary[] {
-  const entries = rows.map(toLedgerEntry);
-  const earmarks = contributions.map(toEarmark);
+  const seeds = accounts.map(toAccountSeed);
+  const balances = accountBalances(seeds, rows.map(toLedgerEntry), contributions.map(toEarmark));
   return accounts.map((account) => ({
     account,
-    balance: accountBalance(toAccountSeed(account), entries, earmarks),
+    balance: balances.get(account.id) ?? account.opening_balance,
   }));
 }
 
@@ -143,11 +143,12 @@ export function periodSummary(
   const marksBefore = marks.filter((m) => m.occurredOn < period.start);
   const marksUpToEnd = marks.filter((m) => m.occurredOn <= period.end);
 
-  const sum = (entries: LedgerEntry[], earmarks: Earmark[]) =>
-    included.reduce(
-      (total, a) => total + accountBalance(toAccountSeed(a), entries, earmarks),
-      0
-    );
+  const seeds = included.map(toAccountSeed);
+  const sum = (entries: LedgerEntry[], earmarks: Earmark[]) => {
+    let total = 0;
+    for (const v of accountBalances(seeds, entries, earmarks).values()) total += v;
+    return total;
+  };
 
   return {
     period,

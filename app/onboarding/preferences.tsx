@@ -55,7 +55,7 @@ export default function PreferencesScreen() {
       <StepDots step={2} total={3} />
       <AppText variant="title1">Set up your money</AppText>
       <AppText variant="body" tone="secondary">
-        You can change any of this later in Settings.
+        Decimals and theme can be changed later in Settings. Pick the currency and month start carefully — they stay with your records.
       </AppText>
 
       <Card style={{ gap: theme.spacing.sm }}>

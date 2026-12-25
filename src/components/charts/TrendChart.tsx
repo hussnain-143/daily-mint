@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import Svg, { Rect, Line, G } from 'react-native-svg';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/ui/AppText';
+import { useMoneyFormatter } from '@/components/ui/Money';
 import type { PeriodPoint } from '@/services/finance/reports';
 
 /**
@@ -17,6 +18,7 @@ import type { PeriodPoint } from '@/services/finance/reports';
  */
 export function TrendChart({ points, height = 160 }: { points: PeriodPoint[]; height?: number }) {
   const theme = useTheme();
+  const money = useMoneyFormatter();
 
   const max = Math.max(1, ...points.flatMap((p) => [p.income, p.expense]));
   const width = 320;
@@ -37,7 +39,7 @@ export function TrendChart({ points, height = 160 }: { points: PeriodPoint[]; he
   }
 
   const summary = points
-    .map((p) => `${p.label}: income ${Math.round(p.income / 100)}, spending ${Math.round(p.expense / 100)}`)
+    .map((p) => `${p.label}: income ${money(p.income, { bare: true })}, spending ${money(p.expense, { bare: true })}`)
     .join('. ');
 
   return (

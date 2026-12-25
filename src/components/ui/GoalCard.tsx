@@ -79,7 +79,7 @@ export function GoalCard({ progress, onPress }: { progress: GoalProgress; onPres
       <AppText variant="caption" tone="secondary">
         {model === 'linked'
           ? 'Tracks a linked account balance'
-          : 'Set aside from your existing balance'}
+          : 'Held out of your account balances'}
         {pace?.overdue ? ' · past its date' : ''}
       </AppText>
 

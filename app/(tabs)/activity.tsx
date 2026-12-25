@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { View, SectionList, TextInput, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -40,13 +40,19 @@ export default function ActivityScreen() {
     return { acc, cat };
   }, [accounts, categories]);
 
+  /*
+   * The input updates on every keystroke; the filter runs on a DEFERRED copy
+   * so typing stays responsive and the full-ledger scan, grouping and sort
+   * happen once the user pauses rather than per character.
+   */
+  const deferredSearch = useDeferredValue(search);
   const filtered = useMemo(
     () =>
       applyFilter(transactions, {
         ...(type === 'all' ? {} : { type }),
-        ...(search.trim() ? { search } : {}),
+        ...(deferredSearch.trim() ? { search: deferredSearch } : {}),
       }),
-    [transactions, type, search]
+    [transactions, type, deferredSearch]
   );
 
   const sections = useMemo(

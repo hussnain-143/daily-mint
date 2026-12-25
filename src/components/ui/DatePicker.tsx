@@ -46,6 +46,14 @@ export function DatePicker({ visible, value, maxDate, onClose, onSelect }: DateP
   // The month being browsed, which is not the selected date: a user may look
   // at March without committing to a day in it.
   const [cursor, setCursor] = useState<IsoDate>(value);
+  // The sheet stays mounted while hidden, so the browsed month must be
+  // re-seeded from the selected date each time it opens — otherwise
+  // stepping the date with the arrows and reopening showed a stale month.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) setCursor(value);
+  }
   const { year, month } = parseIso(cursor);
   const cells = monthGrid(year, month);
 

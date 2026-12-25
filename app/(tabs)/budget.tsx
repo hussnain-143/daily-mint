@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useToday } from '@/hooks/useToday';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
@@ -19,17 +20,32 @@ import { budgetsNeedingAttention } from '@/services/finance/overallBudget';
 import { spendPace } from '@/services/finance/pace';
 import { categoryAnalysis } from '@/services/finance/reports';
 import { toLedgerEntry } from '@/services/finance/ledger';
-import { financialPeriod, shiftPeriod, formatPeriod, todayIso } from '@/services/finance/dates';
+import { financialPeriod, shiftPeriod, formatPeriod, isWithin } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
 
 export default function BudgetScreen() {
   const theme = useTheme();
   const router = useRouter();
   const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
-  const [period, setPeriod] = useState(() => financialPeriod(todayIso(), startDay));
+  const { today } = useToday();
+  const [period, setPeriod] = useState(() => financialPeriod(today, startDay));
+  /*
+   * The period follows the clock and the settings. A lazy initialiser alone
+   * froze it: an app open past midnight, or a changed financial-month start
+   * day, kept showing a period computed from the old values until the tab
+   * remounted. Adjusted during render (React's pattern for state derived
+   * from props) rather than in an effect, so there is no extra commit with a
+   * stale period in it. Only when the date or start day actually changes, so
+   * a period the user stepped to is otherwise left alone.
+   */
+  const [periodBasis, setPeriodBasis] = useState({ today, startDay });
+  if (periodBasis.today !== today || periodBasis.startDay !== startDay) {
+    setPeriodBasis({ today, startDay });
+    setPeriod(financialPeriod(today, startDay));
+  }
 
   const progresses = useOverallBudgetProgress(period);
-  const attention = budgetsNeedingAttention(progresses);
+  const attention = useMemo(() => budgetsNeedingAttention(progresses), [progresses]);
   const { budgets, transactions, categories } = useLedger();
 
   const primary = progresses[0];
@@ -39,7 +55,8 @@ export default function BudgetScreen() {
    * the per-day numbers can never disagree with the percentage beside them.
    */
   const pace = useMemo(() => {
-    if (!primary) return null;
+    // Only for the period we are in: a past month has no "today" to pace.
+    if (!primary || !isWithin(today, primary.period)) return null;
     return spendPace(
       transactions.map((r) => ({
         type: r.type,
@@ -49,9 +66,9 @@ export default function BudgetScreen() {
       })),
       primary.period,
       primary.amount,
-      todayIso()
+      today
     );
-  }, [transactions, primary]);
+  }, [transactions, primary, today]);
 
   const gaugeSlices = useMemo(
     () =>
@@ -106,6 +123,7 @@ export default function BudgetScreen() {
           label={formatPeriod(period, startDay)}
           onPrev={() => setPeriod((p) => shiftPeriod(p, -1, startDay))}
           onNext={() => setPeriod((p) => shiftPeriod(p, 1, startDay))}
+          nextDisabled={period.end >= today}
         />
         {primary ? (
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: theme.spacing.md }}>
@@ -169,7 +187,10 @@ export default function BudgetScreen() {
                 intent="secondary"
                 block
                 onPress={() =>
-                  router.push({ pathname: '/budget/[id]', params: { id: primary.budget.id } })
+                  router.push({
+                    pathname: '/budget/[id]',
+                    params: { id: primary.budget.id, start: period.start, end: period.end },
+                  })
                 }
                 testID="see-counted"
               />
@@ -198,7 +219,10 @@ export default function BudgetScreen() {
                   key={p.budget.id}
                   progress={p}
                   onPress={() =>
-                    router.push({ pathname: '/budget/[id]', params: { id: p.budget.id } })
+                    router.push({
+                      pathname: '/budget/[id]',
+                      params: { id: p.budget.id, start: period.start, end: period.end },
+                    })
                   }
                 />
               ))}

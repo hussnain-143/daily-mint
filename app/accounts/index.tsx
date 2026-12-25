@@ -11,8 +11,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { HeroSurface, heroInk } from '@/components/ui/HeroSurface';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLedger } from '@/hooks/useLedger';
-import { accountSummaries, toLedgerEntry, toAccountSeed, toEarmark } from '@/services/finance/ledger';
-import { totalBalance } from '@/services/finance/balances';
+import { accountSummaries } from '@/services/finance/ledger';
 
 export default function AccountsScreen() {
   const theme = useTheme();
@@ -23,14 +22,14 @@ export default function AccountsScreen() {
     () => accountSummaries(accounts, transactions, contributions),
     [accounts, transactions, contributions]
   );
+  // From the same per-account figures shown below, so the headline and the
+  // cards cannot disagree — and the ledger is walked once, not twice.
   const total = useMemo(
     () =>
-      totalBalance(
-        accounts.map(toAccountSeed),
-        transactions.map(toLedgerEntry),
-        contributions.map(toEarmark)
-      ),
-    [accounts, transactions]
+      summaries
+        .filter((s) => s.account.include_in_total === 1 && !s.account.archived_at)
+        .reduce((sum, s) => sum + s.balance, 0),
+    [summaries]
   );
 
   if (accounts.length === 0) {

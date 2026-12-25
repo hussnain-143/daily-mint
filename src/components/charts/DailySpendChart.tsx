@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import Svg, { Rect, Line, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/ui/AppText';
-import { Money } from '@/components/ui/Money';
+import { Money, useMoneyFormatter } from '@/components/ui/Money';
 import type { DayPoint } from '@/services/finance/reports';
 
 /**
@@ -29,6 +29,7 @@ export function DailySpendChart({
   today?: string;
 }) {
   const theme = useTheme();
+  const money = useMoneyFormatter();
 
   const spent = days.filter((d) => d.expense > 0);
   if (spent.length === 0) {
@@ -72,12 +73,12 @@ export function DailySpendChart({
         accessibilityRole="image"
         accessibilityLabel={
           `Daily spending across ${days.length} days. Highest was day ${busiest.day}. ` +
-          `The daily average is ${Math.round(average / 100)}.`
+          `The daily average is ${money(average, { bare: true })}.`
         }
       >
         {/* The top of the scale, stated. Without it a tall bar means nothing. */}
         <SvgText x={0} y={9} fontSize={9} fill={theme.colors.textSecondary}>
-          {`${Math.round(max / 100).toLocaleString()}`}
+          {money(max, { bare: true })}
         </SvgText>
         <Line
           x1={0} y1={padTop + plot} x2={width} y2={padTop + plot}

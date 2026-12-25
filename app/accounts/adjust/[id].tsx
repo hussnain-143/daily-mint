@@ -18,7 +18,7 @@ import { transactionsRepo } from '@/database/repositories/transactions';
 import { parseAmount } from '@/services/finance/money';
 import { planAdjustment } from '@/services/finance/adjustments';
 import { accountBalanceOf } from '@/services/finance/ledger';
-import { todayIso } from '@/services/finance/dates';
+import { useToday } from '@/hooks/useToday';
 
 /**
  * Correct an account's balance.
@@ -57,13 +57,14 @@ export default function AdjustBalanceScreen() {
 
   const [raw, setRaw] = useState('');
   const [reason, setReason] = useState('');
-  const [occurredOn] = useState(todayIso);
+  // Today as of NOW: a correction made just after midnight is dated today.
+  const { today: occurredOn } = useToday();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const current = useMemo(
     () => (account ? accountBalanceOf(account, transactions, contributions) : 0),
-    [account, transactions]
+    [account, transactions, contributions]
   );
 
   const desired = useMemo(() => parseAmount(raw, currency), [raw, currency]);
@@ -138,7 +139,7 @@ export default function AdjustBalanceScreen() {
         </AppText>
         <Money minor={current} variant="amountHero" tone={current < 0 ? 'expense' : 'neutral'} />
         <AppText variant="caption" tone="secondary">
-          Worked out from your opening balance and every transaction on this account.
+          Worked out from your opening balance, every transaction on this account, and anything set aside for a goal.
         </AppText>
       </Card>
 

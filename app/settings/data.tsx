@@ -16,6 +16,7 @@ import { restoreBackup } from '@/services/backup/restore';
 import { transactionsToCsv, csvFileName } from '@/services/backup/csv';
 import { writeExport, shareFile, pickBackupFile, cleanUpExport } from '@/services/backup/files';
 import { usePreferencesStore } from '@/store/preferences';
+import { preferencesRepo } from '@/database/repositories/preferences';
 
 const APP_VERSION = '0.1.0';
 
@@ -101,6 +102,18 @@ export default function DataSettingsScreen() {
     const result = restoreBackup(db, payload);
     setBusy(null);
     if (result.ok) {
+      // The backup carried its own preferences row; the store is a cache of
+      // that row and must follow it, or every amount renders in the OLD
+      // currency's precision until the app is relaunched.
+      const prefs = preferencesRepo.ensure(db);
+      usePreferencesStore.getState().hydrate({
+        currencyCode: prefs.currency_code,
+        currencyMinorUnits: prefs.currency_minor_units,
+        showDecimals: prefs.show_decimals === 1,
+        financialMonthStartDay: prefs.financial_month_start_day,
+        dateFormat: prefs.date_format,
+        theme: prefs.theme,
+      });
       refresh();
       setMessage(
         `Restored ${result.counts.transactions} transactions across ${result.counts.accounts} accounts.`

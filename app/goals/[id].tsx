@@ -204,7 +204,13 @@ export default function GoalDetailScreen() {
       destructive: true,
     });
     if (!agreed) return;
-    const result = goalsRepo.remove(db, goal.id);
+    let result;
+    try {
+      result = goalsRepo.remove(db, goal.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not delete the goal.');
+      return;
+    }
     refresh();
     toast(
       result.outcome === 'spent'

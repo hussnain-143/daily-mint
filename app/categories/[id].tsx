@@ -12,13 +12,14 @@ import type { CategoryIconKey, CategoryColorKey } from '@/domain/categoryIcons';
 export default function EditCategoryScreen() {
   const router = useRouter();
   const db = useDatabase();
-  const { refresh } = useLedger();
+  const { allCategories, refresh } = useLedger();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const category = id ? categoriesRepo.findById(db, id) : undefined;
+  // From the ledger snapshot, not a query per render.
+  const category = id ? allCategories.find((c) => c.id === id) : undefined;
 
   if (!category) {
     return (

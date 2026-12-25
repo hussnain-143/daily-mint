@@ -142,7 +142,7 @@ export default function GoalsScreen() {
           block
           intent="secondary"
           onPress={() => router.push('/goals/new')}
-          testID="create-goal"
+          testID="create-goal-footer"
         />
       ) : null}
     </Screen>

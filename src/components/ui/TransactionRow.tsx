@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { View, Pressable } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
@@ -32,7 +33,12 @@ const TONE: Record<Row['type'], MoneyTone> = {
   refund: 'income',
 };
 
-export function TransactionRow({
+/*
+ * Memoised: every visible row re-rendered on each keystroke in the Activity
+ * search box. Props are primitives plus the row object from the snapshot,
+ * which keeps its identity until the ledger changes.
+ */
+export const TransactionRow = memo(function TransactionRow({
   row,
   categoryName,
   categoryIcon,
@@ -128,4 +134,4 @@ export function TransactionRow({
       </View>
     </Pressable>
   );
-}
+});

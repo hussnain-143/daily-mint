@@ -25,12 +25,23 @@ export default function BudgetDetailScreen() {
   const confirm = useConfirm();
   const router = useRouter();
   const db = useDatabase();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, start, end } = useLocalSearchParams<{ id: string; start?: string; end?: string }>();
   const { accounts, categories, transactions, refresh } = useLedger();
   const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
   const [error, setError] = useState<string | null>(null);
 
-  const progress = useOverallBudgetProgress().find((p) => p.budget.id === id);
+  /*
+   * The period the user was LOOKING AT, when the list passed it along.
+   * Without it this always computed the current period, so "See what
+   * counted" from a past month showed the wrong month's rows.
+   */
+  const viewed = useMemo(
+    () => (start && end ? { start, end } : undefined),
+    [start, end]
+  );
+  const progress = useOverallBudgetProgress(viewed).find((p) => p.budget.id === id);
+  const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
 
   /**
    * Exactly the transactions that produced the figure above — the same rule
@@ -76,7 +87,6 @@ export default function BudgetDetailScreen() {
 
   const { budget, spent, remaining, percent, state, amount, exceededBy, includedCount } = progress;
   const over = state === 'exceeded';
-  const categoryOf = (cid: string | null) => categories.find((c) => c.id === cid);
 
   async function confirmDelete() {
     const agreed = await confirm({
@@ -98,10 +108,10 @@ export default function BudgetDetailScreen() {
 
   const rowProps = (r: (typeof counted)[number]) => ({
     row: r,
-    categoryName: categoryOf(r.category_id)?.name,
-    categoryIcon: categoryOf(r.category_id)?.icon,
-    categoryColor: categoryOf(r.category_id)?.color,
-    accountName: accounts.find((a) => a.id === r.account_id)?.name,
+    categoryName: r.category_id ? categoryById.get(r.category_id)?.name : undefined,
+    categoryIcon: r.category_id ? categoryById.get(r.category_id)?.icon : undefined,
+    categoryColor: r.category_id ? categoryById.get(r.category_id)?.color : undefined,
+    accountName: accountById.get(r.account_id)?.name,
     onPress: () => router.push({ pathname: '/transaction/[id]', params: { id: r.id } }),
   });
 

@@ -40,7 +40,7 @@ describe('useOverallBudgetProgress dependencies', () => {
 describe('callers do not rebuild the period every render', () => {
   it('useNotifications memoises it', () => {
     const notif = read('src/hooks/useNotifications.ts');
-    expect(notif).toMatch(/useMemo\(\(\) => financialPeriod\(todayIso\(\), startDay\), \[startDay\]\)/);
+    expect(notif).toMatch(/useMemo\(\(\) => financialPeriod\(today, startDay\), \[today, startDay\]\)/);
   });
 
   /**
