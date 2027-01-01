@@ -74,8 +74,3 @@ export function isReservedCategory(id: string | null | undefined): boolean {
  * picker because the app writes it, never the user.
  */
 export const SAVINGS_GOAL_CATEGORY_ID = 'cat_sys_expense_savings_goal';
-
-/** Categories the app writes on the user's behalf; never offered in a picker. */
-export function isSystemManagedCategory(id: string | null | undefined): boolean {
-  return isAdjustmentCategory(id) || id === SAVINGS_GOAL_CATEGORY_ID;
-}

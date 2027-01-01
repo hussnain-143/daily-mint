@@ -52,7 +52,8 @@ describe('the transaction form stays light', () => {
     const form = read('app/transaction/new.tsx');
     expect(form).not.toMatch(/useNotifications\(/);
     // The alert check reads budgets and rows fresh, after the write.
-    expect(form).toMatch(/checkBudgetAlerts\(\s*db,\s*overallBudgetProgressFor\(/);
+    expect(form).toMatch(/checkBudgetAlertsAfterSave\(db, /);
+    expect(form).not.toMatch(/listAll\(/);
     expect(form).not.toMatch(/useOverallBudgetProgress\(/);
   });
 

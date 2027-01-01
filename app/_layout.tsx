@@ -13,7 +13,7 @@ import { Outfit_600SemiBold } from '@expo-google-fonts/outfit/600SemiBold';
 import { Outfit_700Bold } from '@expo-google-fonts/outfit/700Bold';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { AppHeader } from '@/components/ui/AppHeader';
-import { ErrorBoundary } from '@/components/ErrorBoundary';
+import { ErrorBoundary, screenBoundary } from '@/components/ErrorBoundary';
 import { DatabaseProvider } from '@/database/DatabaseProvider';
 import { LedgerProvider } from '@/components/LedgerProvider';
 import { ConfirmProvider } from '@/components/ui/ConfirmDialog';
@@ -32,6 +32,7 @@ function RootNavigator() {
       {/* The header takes the page's own colour, so the icons follow the theme. */}
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
+        screenLayout={screenBoundary}
         screenOptions={{
           /*
            * One header for every screen in the stack.

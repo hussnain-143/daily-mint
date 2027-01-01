@@ -70,6 +70,12 @@ released or tested on a physical device.**
   category opens its own records
 - Looking back a month on Home no longer mixes in today's balances
 - Switches that are off, and the edges of inputs, can be seen
+- Saving no longer reads the whole ledger a second time, and the full database
+  check runs weekly and after an update rather than on every launch
+- A screen that fails is contained, leaving the tabs working, and is readable in
+  dark mode
+- A budget alert says "fully used" at exactly the limit, and stays quiet about
+  months that are over
 
 - **Production builds no longer ship the `INTERNET` permission.** Expo's Android
   template adds it automatically so the dev client can reach Metro, and it was

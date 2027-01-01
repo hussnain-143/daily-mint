@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import { File, Paths } from 'expo-file-system';
 import type { SqlDriver, SqlValue } from './types';
+import { toDayNumber, todayIso } from '@/services/finance/dates';
 import { migrate, verifyIntegrity } from './migrate';
 import { DatabaseDamagedError, DatabaseKeyMissingError, DatabaseUnavailableError } from './errors';
 import {
@@ -92,6 +93,22 @@ export async function openDatabase(): Promise<SqlDriver> {
   return db;
 }
 
+/** Days between full integrity checks when nothing has changed the schema. */
+const CHECK_EVERY_DAYS = 7;
+
+/**
+ * The full check reads every page, and blocks start-up while it does: most of
+ * a second with years of records. So it runs after a migration and once a
+ * week, not on every launch. SQLite still reports a damaged page when it is
+ * read. `user_version` holds the day of the last check; migrations keep their
+ * own table and do not use it.
+ */
+function checkIsDue(db: SqlDriver): boolean {
+  const last = db.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
+  const today = toDayNumber(todayIso());
+  return last > today || today - last >= CHECK_EVERY_DAYS;
+}
+
 /** Steps 3 to 6 of `openDatabase`. */
 function prepare(db: SqlDriver, hexKey: string): void {
   try {
@@ -108,11 +125,13 @@ function prepare(db: SqlDriver, hexKey: string): void {
   db.exec('PRAGMA foreign_keys = ON');
   db.exec('PRAGMA journal_mode = WAL');
 
-  migrate(db);
-
-  const integrity = verifyIntegrity(db);
-  if (!integrity.ok) {
-    throw new DatabaseDamagedError(integrity.details);
+  const { applied } = migrate(db);
+  if (applied.length > 0 || checkIsDue(db)) {
+    const integrity = verifyIntegrity(db);
+    if (!integrity.ok) {
+      throw new DatabaseDamagedError(integrity.details);
+    }
+    db.exec(`PRAGMA user_version = ${toDayNumber(todayIso())}`);
   }
 }
 

@@ -21,20 +21,19 @@ import { OptionSheet } from '@/components/ui/OptionSheet';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger, useActiveAccounts } from '@/hooks/useLedger';
-import { overallBudgetProgressFor } from '@/hooks/useOverallBudgets';
-import { budgetsRepo } from '@/database/repositories/budgets';
-import { checkBudgetAlerts } from '@/services/notifications/alerts';
+import { checkBudgetAlertsAfterSave } from '@/services/notifications/alerts';
+import { useBudgetChoice } from '@/hooks/useBudgetChoice';
+import { AccountPick, Choice } from '@/components/ui/EntryPickers';
 import { transactionsRepo } from '@/database/repositories/transactions';
 import { parseAmount, toInputString } from '@/services/finance/money';
 import { checkOverdraft, balanceExcluding, pendingDelta } from '@/services/finance/overdraft';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
-import { todayIso, financialPeriod, formatDayHeading } from '@/services/finance/dates';
+import { todayIso, formatDayHeading } from '@/services/finance/dates';
 import { accountSummaries, categoryUsage, toEarmark, toLedgerEntry } from '@/services/finance/ledger';
 import { transactionSchema, fieldErrors } from '@/validation/transaction';
 import { useDateFormat } from '@/hooks/useDateFormat';
 import { usePreferencesStore } from '@/store/preferences';
-import { budgetIdsOf, budgetsForDate, toOverallBudget } from '@/services/finance/overallBudget';
 import { isReservedCategory, type TransactionType } from '@/domain/transaction';
 
 /**
@@ -88,6 +87,7 @@ export default function TransactionFormScreen() {
   /** The row being edited, if any. Absent means this is a new transaction. */
   const existing = params.id ? transactions.find((t) => t.id === params.id) : undefined;
   const isEditing = existing !== undefined;
+  const missing = params.id !== undefined && !existing;
   const { currencyCode, currencyMinorUnits, financialMonthStartDay } = usePreferencesStore();
 
   /**
@@ -145,81 +145,10 @@ export default function TransactionFormScreen() {
     return () => loop.stop();
   }, [caret, reduceMotion]);
 
-  // The budgets this expense could count towards. Keyed on the DATE, not a freshly built period object: this recomputed on
-  // every keystroke of the amount field, which does not change the date.
-  const applicable = useMemo(
-    () => budgetsForDate(budgets.map(toOverallBudget), occurredOn, financialMonthStartDay),
-    [budgets, occurredOn, financialMonthStartDay]
-  );
-
-  const [includeInBudget, setIncludeInBudget] = useState(
-    () => existing?.include_in_budget !== 0
-  );
-
-  /** What the stored record says. Null means every budget covering its date. */
-  const storedBudgetIds = existing ? budgetIdsOf(existing) : null;
-  /** The choice made on THIS screen. Null until the user touches it. */
-  const [pickedBudgetIds, setPickedBudgetIds] = useState<string[] | null>(null);
-
-  /**
-   * Same budgets as last time. Nobody wants to re-tick "Groceries" on every
-   * grocery run, and ticking all of them is what charged one expense twice.
-   */
-  const usualBudgetIds = useMemo(() => {
-    let latest: (typeof transactions)[number] | undefined;
-    for (const t of transactions) {
-      if (t.type !== 'expense' || t.include_in_budget !== 1 || !budgetIdsOf(t)?.length) continue;
-      if (!latest || t.created_at >= latest.created_at) latest = t;
-    }
-    const last = latest ? budgetIdsOf(latest) ?? [] : [];
-    const usable = applicable.filter((b) => last.includes(b.id)).map((b) => b.id);
-    return usable.length > 0 ? usable : applicable.slice(0, 1).map((b) => b.id);
-  }, [transactions, applicable]);
-
-  const selectedBudgetIds = useMemo(() => {
-    const wanted =
-      pickedBudgetIds ??
-      (isEditing ? storedBudgetIds ?? applicable.map((b) => b.id) : usualBudgetIds);
-    return applicable.filter((b) => wanted.includes(b.id)).map((b) => b.id);
-  }, [pickedBudgetIds, isEditing, storedBudgetIds, applicable, usualBudgetIds]);
-
-  // On while ticking nothing would be a switch that does nothing.
-  const counted = includeInBudget && (applicable.length === 0 || selectedBudgetIds.length > 0);
-
-  /**
-   * For a stored record that was never an expense, so its "not counted" was
-   * never anybody's choice. Left alone once the user has made one here.
-   */
-  const startCounting = useCallback(() => {
-    if (pickedBudgetIds !== null || includeInBudget) return;
-    setIncludeInBudget(true);
-    setPickedBudgetIds(usualBudgetIds);
-  }, [pickedBudgetIds, includeInBudget, usualBudgetIds]);
-
-  function toggleCounted() {
-    if (counted) {
-      setIncludeInBudget(false);
-      return;
-    }
-    setIncludeInBudget(true);
-    if (selectedBudgetIds.length === 0) setPickedBudgetIds(usualBudgetIds);
-  }
-
-  function toggleBudget(id: string) {
-    // Nothing is ticked while it is not counted, so a tap can only mean "count
-    // it here". Without this the last untick could never be taken back.
-    if (!counted) {
-      setIncludeInBudget(true);
-      setPickedBudgetIds([id]);
-      return;
-    }
-    const next = selectedBudgetIds.includes(id)
-      ? selectedBudgetIds.filter((x) => x !== id)
-      : [...selectedBudgetIds, id];
-    // Unticking the last one IS choosing not to count it.
-    if (next.length === 0) setIncludeInBudget(false);
-    else setPickedBudgetIds(next);
-  }
+  const budget = useBudgetChoice({
+    existing, budgets, transactions, occurredOn, startDay: financialMonthStartDay,
+  });
+  const { applicable, counted, startCounting } = budget;
   const [errors, setErrors] = useState<Record<string, string>>({});
   /*
    * Returns the SAME object when nothing is set, so React bails out of the
@@ -267,8 +196,7 @@ export default function TransactionFormScreen() {
       description !== (existing!.description ?? '') ||
       type !== existing!.type ||
       counterAccountId !== (existing!.counter_account_id ?? '') ||
-      includeInBudget !== (existing!.include_in_budget !== 0) ||
-      pickedBudgetIds !== null
+      budget.touched
     : raw.trim() !== '' || description.trim() !== '';
 
   const { frame, scroll: scroller, onScroll, inset: keyboardInset, open: keyboardOpen } = useKeyboardInset();
@@ -388,19 +316,6 @@ export default function TransactionFormScreen() {
 
   function commit(data: ReturnType<typeof transactionSchema.parse>) {
     setSaving(true);
-    /*
-     * Null, "every budget", is kept for the one case that needs it: no budget
-     * covers the date yet, so one created later should count this. An edit
-     * that never touched the choice stores back exactly what was there.
-     */
-    const budgetChoice =
-      type !== 'expense' || !counted
-        ? null
-        : isEditing && pickedBudgetIds === null
-          ? storedBudgetIds
-          : applicable.length === 0
-            ? null
-            : selectedBudgetIds;
     const payload = {
       ...data,
       currencyCode,
@@ -414,7 +329,7 @@ export default function TransactionFormScreen() {
       // whether a budget exists for the date is decided at calculation time by
       // `countsTowardsBudget`, which is where that question belongs.
       includeInBudget: type === 'expense' ? counted : false,
-      budgetIds: budgetChoice,
+      budgetIds: type === 'expense' ? budget.toStore : null,
       /*
        * Editing a balance correction must keep it one. The update writes
        * every column, so leaving these out turned a correction into an
@@ -444,18 +359,9 @@ export default function TransactionFormScreen() {
     }
 
     refresh();
-    // A threshold may have just been crossed either way — editing an amount
-    // up can push a budget over just as a new expense can. Computed from the
-    // rows as they are NOW: the hook's value in this closure predates the
-    // write, which made every alert arrive one save late.
-    void checkBudgetAlerts(
-      db,
-      overallBudgetProgressFor(
-        budgetsRepo.listActive(db),
-        transactionsRepo.listAll(db),
-        financialPeriod(data.occurredOn, financialMonthStartDay)
-      )
-    );
+    // A threshold may have just been crossed either way: editing an amount up
+    // can push a budget over just as a new expense can.
+    void checkBudgetAlertsAfterSave(db, data.occurredOn, financialMonthStartDay);
 
     /*
      * Confirm the save, AFTER the write is confirmed and never before.
@@ -482,6 +388,22 @@ export default function TransactionFormScreen() {
   // user type an amount and tap a button that silently does nothing.
   const hasAccount = accounts.length > 0;
   const canSave = hasAccount && minor !== null && minor > 0;
+
+  // An id that matches nothing must not fall through to a blank new record.
+  if (missing) {
+    return (
+      <Screen topInset>
+        <EmptyState
+          icon="receipt-text-outline"
+          tone="attention"
+          title="Record not found"
+          body="It may have been deleted."
+          actionLabel="Go to Home"
+          onAction={() => router.replace('/')}
+        />
+      </Screen>
+    );
+  }
 
   if (!hasAccount) {
     return (
@@ -517,7 +439,7 @@ export default function TransactionFormScreen() {
   const amountSize = Math.round(Math.min(compact ? 54 : 70, 300 / (shownLength * 0.5)));
   const account = accounts.find((a) => a.id === accountId);
   const counterAccount = accounts.find((a) => a.id === counterAccountId);
-  const pickedBudgets = applicable.filter((b) => selectedBudgetIds.includes(b.id));
+  const pickedBudgets = applicable.filter((b) => budget.selected.includes(b.id));
   const budgetText = !counted
     ? 'Not counted'
     : applicable.length === 0
@@ -724,7 +646,7 @@ export default function TransactionFormScreen() {
                   : `Counts toward ${counted ? pickedBudgets.map((b) => b.name).join(', ') : 'no budget'}. Changes the budgets.`
               }
               // With no list to choose from it is simply on or off.
-              onPress={applicable.length === 0 ? toggleCounted : () => setSheet('budgets')}
+              onPress={applicable.length === 0 ? budget.toggleCounted : () => setSheet('budgets')}
               testID="include-in-budget"
             />
           ) : null}
@@ -838,92 +760,11 @@ export default function TransactionFormScreen() {
           spoken: `${b.name}, limit ${moneyText(b.amount)}`,
           detail: <>Limit <Money minor={b.amount} variant="amountCaption" tone="inherit" /></>,
         }))}
-        selected={counted ? selectedBudgetIds : []}
-        onPick={toggleBudget}
+        selected={counted ? budget.selected : []}
+        onPick={budget.toggleBudget}
         onClose={() => setSheet(null)}
         testIDPrefix="budget-pick"
       />
     </View>
-  );
-}
-
-/** One answer on the form, as a pill that opens its list. */
-function Choice({
-  icon, text, label, onPress, muted = false, testID,
-}: {
-  icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
-  text: string;
-  label: string;
-  onPress: () => void;
-  muted?: boolean;
-  testID: string;
-}) {
-  const theme = useTheme();
-  // Two to a row once text is enlarged; three would leave a few letters each.
-  const { fontScale } = useWindowDimensions();
-  const ink = muted ? theme.colors.textSecondary : theme.colors.textPrimary;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      testID={testID}
-      style={({ pressed }) => ({
-        flexGrow: 1,
-        flexShrink: 1,
-        flexBasis: fontScale > 1.2 ? '40%' : 0,
-        minHeight: theme.hitTarget.min,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 6,
-        paddingHorizontal: theme.spacing.sm,
-        borderRadius: theme.radius.pill,
-        backgroundColor: pressed ? theme.colors.surfacePressed : theme.colors.surface,
-      })}
-    >
-      <MaterialCommunityIcons name={icon} size={19} color={ink} />
-      <AppText variant="label" numberOfLines={1} style={{ color: ink, flexShrink: 1 }}>{text}</AppText>
-    </Pressable>
-  );
-}
-
-/** One side of a transfer. */
-function AccountPick({
-  label, name, icon, color, balance, onPress, testID,
-}: {
-  label: string;
-  name: string | undefined;
-  icon: string | null | undefined;
-  color: string | null | undefined;
-  balance: number;
-  onPress: () => void;
-  testID: string;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${label} ${name ?? 'no account'}. Changes the account.`}
-      testID={testID}
-      style={({ pressed }) => ({
-        minHeight: 64,
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: theme.spacing.md,
-        paddingHorizontal: theme.spacing.md,
-        borderRadius: theme.radius.lg,
-        backgroundColor: pressed ? theme.colors.surfacePressed : theme.colors.surface,
-      })}
-    >
-      <CategoryIcon icon={icon ?? null} color={color ?? null} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <AppText variant="caption" tone="secondary">{label}</AppText>
-        <AppText variant="bodyStrong" numberOfLines={1}>{name ?? 'Choose an account'}</AppText>
-      </View>
-      {name ? <Money minor={balance} bare variant="amountRow" tone={balance < 0 ? 'expense' : 'neutral'} /> : null}
-      <MaterialCommunityIcons name="chevron-down" size={22} color={theme.colors.textSecondary} />
-    </Pressable>
   );
 }

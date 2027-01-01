@@ -30,19 +30,29 @@ if (!existsSync(apkPath)) {
 
 /** aapt lives under a versioned build-tools directory. */
 function findAapt() {
-  const base = join(homedir(), 'Library/Android/sdk/build-tools');
-  if (!existsSync(base)) return null;
-  const versions = readdirSync(base).sort().reverse();
-  for (const v of versions) {
-    const candidate = join(base, v, 'aapt');
-    if (existsSync(candidate)) return candidate;
+  const sdks = [
+    process.env.ANDROID_HOME,
+    process.env.ANDROID_SDK_ROOT,
+    join(homedir(), 'Library/Android/sdk'), // macOS
+    join(homedir(), 'AppData/Local/Android/Sdk'), // Windows
+    join(homedir(), 'Android/Sdk'), // Linux
+  ].filter(Boolean);
+  for (const sdk of sdks) {
+    const base = join(sdk, 'build-tools');
+    if (!existsSync(base)) continue;
+    for (const v of readdirSync(base).sort().reverse()) {
+      for (const name of ['aapt', 'aapt.exe']) {
+        const candidate = join(base, v, name);
+        if (existsSync(candidate)) return candidate;
+      }
+    }
   }
   return null;
 }
 
 const aapt = findAapt();
 if (!aapt) {
-  console.error('\nCould not find aapt in the Android SDK build-tools.\n');
+  console.error('\nCould not find aapt. Set ANDROID_HOME to your Android SDK.\n');
   process.exit(1);
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useToday } from './useToday';
 import { AppState } from 'react-native';
 import { useDatabase } from '@/database/DatabaseProvider';
@@ -15,6 +15,8 @@ import { checkBudgetAlerts as fireBudgetAlerts } from '@/services/notifications/
 import * as os from '@/services/notifications/local';
 import { financialPeriod } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
+
+let inFlight: Promise<unknown> | null = null;
 
 /**
  * Notification state and reconciliation.
@@ -111,17 +113,15 @@ export function useNotifications() {
    * One reconcile at a time. Launch, foreground, a settings toggle and a
    * permission grant can all call this within the same second; two runs that
    * both read the OS's scheduled keys before either writes would both see
-   * the same gaps and schedule every reminder twice.
+   * the same gaps and schedule every reminder twice. Module-wide, because the
+   * background scheduler and the settings screen each mount this hook.
    */
-  const inFlight = useRef<Promise<ReturnType<typeof reconcile>> | null>(null);
-
   /** Bring the OS in line with the current settings and data. */
   const reconcileAll = useCallback(() => {
-    if (inFlight.current) return inFlight.current;
-    const run = reconcileOnce().finally(() => {
-      inFlight.current = null;
-    });
-    inFlight.current = run;
+    // After the one running, not instead of it: that one may have read the
+    // settings before the change this call is about.
+    const run = (inFlight ?? Promise.resolve()).then(reconcileOnce);
+    inFlight = run.catch(() => undefined);
     return run;
   }, [reconcileOnce]);
 

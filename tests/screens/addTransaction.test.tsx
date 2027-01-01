@@ -12,7 +12,7 @@ import AddScreen from '../../app/transaction/new';
 
 jest.mock('expo-router', () => jest.requireActual<typeof import('./harness')>('./harness').routerMock());
 jest.mock('@/database/DatabaseProvider', () => jest.requireActual<typeof import('./harness')>('./harness').databaseMock());
-jest.mock('@/services/notifications/alerts', () => ({ checkBudgetAlerts: jest.fn(async () => undefined) }));
+jest.mock('@/services/notifications/alerts', () => ({ checkBudgetAlertsAfterSave: jest.fn(async () => 0) }));
 
 // The caret blinks for ever, which would keep the test environment awake.
 beforeAll(() => {

@@ -23,7 +23,7 @@ import { toGoalContribution } from '@/services/finance/goalMapping';
 import { parseAmount, toInputString } from '@/services/finance/money';
 import { todayIso } from '@/services/finance/dates';
 import { AccountChips } from '@/components/ui/AccountChips';
-import { accountBalanceOf } from '@/services/finance/ledger';
+import { accountSummaries } from '@/services/finance/ledger';
 import { useToast } from '@/components/ui/Toast';
 import { useDateFormat } from '@/hooks/useDateFormat';
 import { usePreferencesStore } from '@/store/preferences';
@@ -93,6 +93,12 @@ export default function GoalDetailScreen() {
       .sort((a, b) => (order.get(a.id) ?? last) - (order.get(b.id) ?? last));
   }, [holdings, accounts]);
 
+  // Once per change to the ledger, not once per key on the keypad.
+  const balances = useMemo(
+    () => new Map(accountSummaries(accounts, transactions, contributions).map((s) => [s.account.id, s.balance])),
+    [accounts, transactions, contributions]
+  );
+
   if (!progress) {
     return (
       <Screen>
@@ -120,9 +126,7 @@ export default function GoalDetailScreen() {
       : holderAccounts[0]?.id ?? '';
   const accountId = mode === 'add' ? addAccountId : effectiveWithdrawId;
   const sourceAccount = accounts.find((a) => a.id === accountId);
-  const sourceBalance = sourceAccount
-    ? accountBalanceOf(sourceAccount, transactions, contributions)
-    : 0;
+  const sourceBalance = balances.get(accountId) ?? 0;
   const withdrawLimit = sourceAccount ? withdrawableInto(holdings, sourceAccount.id) : 0;
 
   const canSubmit =

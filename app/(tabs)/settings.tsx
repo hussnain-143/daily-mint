@@ -10,6 +10,7 @@ import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ListCard, ICON_ROW_INSET } from '@/components/ui/ListCard';
+import { APP_VERSION } from '@/services/appVersion';
 import { useTheme, useThemePreference } from '@/theme/ThemeProvider';
 import { usePreferencesStore } from '@/store/preferences';
 import type { ThemePreference } from '@/store/preferences';
@@ -174,7 +175,7 @@ export default function SettingsScreen() {
           <View style={{ flex: 1 }}>
             <AppText variant="title2" style={{ color: theme.colors.onHero }}>Daily Mint</AppText>
             <AppText variant="caption" style={{ color: theme.colors.onHeroMuted }}>
-              Version 0.1.0 · {currencyCode}
+              Version {APP_VERSION} · {currencyCode}
             </AppText>
           </View>
         </View>

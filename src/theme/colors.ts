@@ -22,7 +22,6 @@ export interface ColorTokens {
   textSecondary: string;
   /** Placeholders only. Fails AA by design — never for information the user
    *  needs to read. */
-  textDisabled: string;
   /** Text drawn on top of `brand`. */
   textOnBrand: string;
 
@@ -31,13 +30,11 @@ export interface ColorTokens {
   /** Input outlines and anything needing a visible, not-just-implied edge. */
   borderStrong: string;
   /** Keyboard / accessibility focus ring. */
-  focusRing: string;
   /** Scrim behind sheets and dialogs. */
   overlay: string;
 
   /** Green TEXT, and the outline of a selected thing. */
   brand: string;
-  brandPressed: string;
   /** Tinted wash for selected states and secondary buttons. */
   brandSubtle: string;
   /** Green MARKS: rings, bars, underlines. */
@@ -97,7 +94,6 @@ export interface ColorTokens {
   /** Non-text variants for charts, rails and large glyphs. */
   incomeGraphic: string;
   expenseGraphic: string;
-  warningGraphic: string;
 
   /** Track behind any ring or rail. */
   progressTrack: string;
@@ -112,16 +108,13 @@ export const lightColors: ColorTokens = {
 
   textPrimary:   palette.ink950,
   textSecondary: palette.moss600,
-  textDisabled:  palette.cream300,
   textOnBrand:   palette.white,
 
   border:       palette.cream100,
   borderStrong: palette.cream500,
-  focusRing:    palette.green500,
   overlay:      'rgba(11, 42, 32, 0.45)',
 
   brand:        palette.green700,
-  brandPressed: palette.ink800,
   brandSubtle:  palette.mint100,
   accent:       palette.green500,
 
@@ -162,7 +155,6 @@ export const lightColors: ColorTokens = {
 
   incomeGraphic:  palette.green500,
   expenseGraphic: palette.expenseVivid,
-  warningGraphic: palette.warningVivid,
 
   progressTrack: palette.cream200,
 };
@@ -176,16 +168,13 @@ export const darkColors: ColorTokens = {
 
   textPrimary:   palette.snow50,
   textSecondary: palette.ash400,
-  textDisabled:  palette.night500,
   textOnBrand:   palette.night950,
 
   border:       palette.night700,
   borderStrong: palette.night400,
-  focusRing:    palette.neon400,
   overlay:      'rgba(0, 0, 0, 0.6)',
 
   brand:        palette.neon400,
-  brandPressed: palette.mint200,
   brandSubtle:  palette.night600,
   accent:       palette.neon400,
 
@@ -227,7 +216,6 @@ export const darkColors: ColorTokens = {
 
   incomeGraphic:  palette.neon400,
   expenseGraphic: palette.expenseDark,
-  warningGraphic: palette.warningDark,
 
   progressTrack: palette.night600,
 };

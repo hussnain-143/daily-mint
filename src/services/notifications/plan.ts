@@ -149,11 +149,16 @@ export function dueBudgetAlerts(
     out.push({
       key,
       kind: 'budget',
-      title: highest >= 100 ? `${p.budget.name} is over budget` : `${p.budget.name} is at ${highest}%`,
+      title:
+        p.percent > 100 && highest >= 100
+          ? `${p.budget.name} is over budget`
+          : highest >= 100 ? `${p.budget.name} is fully used` : `${p.budget.name} is at ${highest}%`,
       body:
-        highest >= 100
+        p.percent > 100 && highest >= 100
           ? 'You have spent more than you planned for this period.'
-          : `You have used ${Math.round(p.percent)}% of this budget.`,
+          : highest >= 100
+            ? 'You have spent exactly what you planned. Anything more goes over.'
+            : `You have used ${Math.round(p.percent)}% of this budget.`,
     });
   }
   return out;

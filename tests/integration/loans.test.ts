@@ -8,7 +8,7 @@ import { LoanAmountError, loansRepo } from '@/database/repositories/loans';
 import { preferencesRepo } from '@/database/repositories/preferences';
 import { transactionsRepo } from '@/database/repositories/transactions';
 import { LOAN_CATEGORY_IDS, type LoanDirection } from '@/domain/transaction';
-import { overallBudgetProgressFor } from '@/hooks/useOverallBudgets';
+import { overallBudgetProgressFor } from '@/services/finance/overallBudget';
 import { exportBackup } from '@/services/backup/exporter';
 import { restoreBackup } from '@/services/backup/restore';
 import { cashFlow } from '@/services/finance/balances';

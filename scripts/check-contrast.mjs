@@ -78,7 +78,6 @@ const cases = () => [
   ['accent', 'surface', AA_GRAPHIC],
   ['incomeGraphic', 'surface', AA_GRAPHIC],
   ['expenseGraphic', 'surface', AA_GRAPHIC],
-  ['warningGraphic', 'surface', AA_GRAPHIC],
 ];
 
 /**

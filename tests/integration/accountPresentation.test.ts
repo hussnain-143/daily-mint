@@ -107,7 +107,8 @@ describe('the face appears where accounts are shown', () => {
     const form = read('app/transaction/new.tsx');
     // Both the From/To rows and the list they open.
     expect(form).toContain('<AccountPick');
-    expect((form.match(/<CategoryIcon/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(form).toContain('leading: <CategoryIcon');
+    expect(read('src/components/ui/EntryPickers.tsx')).toContain('<CategoryIcon');
   });
 });
 

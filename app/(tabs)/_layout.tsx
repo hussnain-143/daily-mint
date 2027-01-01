@@ -4,6 +4,7 @@ import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@/theme/ThemeProvider';
+import { screenBoundary } from '@/components/ErrorBoundary';
 import { TabIcon, type TabIconName } from '@/components/ui/TabIcon';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { AddRecordSheet } from '@/components/ui/AddRecordSheet';
@@ -51,6 +52,7 @@ export default function TabsLayout() {
   return (
     <View style={{ flex: 1 }}>
       <Tabs
+        screenLayout={screenBoundary}
         screenOptions={{
           header: ({ options, route }) => (
             <AppHeader title={options.title ?? route.name} />

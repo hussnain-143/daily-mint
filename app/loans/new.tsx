@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View, TextInput } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
@@ -21,7 +21,7 @@ import { useDateFormat } from '@/hooks/useDateFormat';
 import { useFormGuard } from '@/hooks/useUnsavedChanges';
 import { FormError } from '@/components/ui/FormError';
 import { addMonths, todayIso } from '@/services/finance/dates';
-import { accountBalanceOf } from '@/services/finance/ledger';
+import { accountSummaries } from '@/services/finance/ledger';
 import { parseAmount } from '@/services/finance/money';
 import { checkOverdraft } from '@/services/finance/overdraft';
 import { usePreferencesStore } from '@/store/preferences';
@@ -70,6 +70,12 @@ export default function LoanFormScreen() {
   const [saving, setSaving] = useState(false);
   const { release } = useFormGuard([direction, person, raw, accountId, occurredOn, dueOn, note]);
 
+  // Once per change to the ledger, not once per key on the keypad.
+  const balances = useMemo(
+    () => new Map(accountSummaries(accounts, transactions, contributions).map((s) => [s.account.id, s.balance])),
+    [accounts, transactions, contributions]
+  );
+
   if (id && !existing) {
     return (
       <Screen>
@@ -101,7 +107,7 @@ export default function LoanFormScreen() {
 
   const lent = direction === 'lent';
   const account = accounts.find((a) => a.id === accountId);
-  const balance = account ? accountBalanceOf(account, transactions, contributions) : 0;
+  const balance = balances.get(accountId) ?? 0;
 
   async function save() {
     if (saving) return;

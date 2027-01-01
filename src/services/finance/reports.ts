@@ -9,7 +9,7 @@ import {
   type Figure, type LedgerEntry, type AccountSeed, type Earmark,
 } from './balances';
 import {
-  financialPeriod, shiftPeriod, isWithin, formatPeriod, formatDateShort, addDays, daysBetween, type Period,
+  shiftPeriod, isWithin, formatPeriod, formatDateShort, addDays, daysBetween, type Period,
 } from './dates';
 
 export interface PeriodPoint {
@@ -136,11 +136,6 @@ export function monthlySummary(
       .filter((e) => e.type === 'expense')
       .reduce((max, e) => Math.max(max, e.amount), 0),
   };
-}
-
-/** The period containing today, for report defaults. */
-export function currentPeriod(today: string, startDay = 1): Period {
-  return financialPeriod(today, startDay);
 }
 
 /** One day of a period, for the daily-spend chart. */

@@ -13,6 +13,7 @@ import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { exportBackup, serializeBackup, backupFileName } from '@/services/backup/exporter';
 import { restoreBackup, undoLastRestore, type RestoreResult } from '@/services/backup/restore';
+import { APP_VERSION } from '@/services/appVersion';
 import { restoreSnapshotRepo } from '@/database/repositories/restoreSnapshot';
 import { formatDate, toIso } from '@/services/finance/dates';
 import { transactionsToCsv, csvFileName } from '@/services/backup/csv';
@@ -20,8 +21,6 @@ import { writeExport, shareFile, pickBackupFile, removeOldExports, type PickedFi
 import { usePreferencesStore } from '@/store/preferences';
 import { categoriesRepo } from '@/database/repositories/categories';
 import { preferencesRepo } from '@/database/repositories/preferences';
-
-const APP_VERSION = '0.1.0';
 
 /** The local calendar day of a stored moment. */
 function restoredOn(at: number): string {
