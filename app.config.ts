@@ -63,7 +63,7 @@ const config: ExpoConfig = {
      * each one you hand out: Android will not install a lower number over a
      * higher one.
      */
-    versionCode: 2,
+    versionCode: 3,
     // The app is entirely local. It requests no network permission at all, which
     // is what makes the "works in airplane mode" claim structural rather than
     // aspirational. Opt-in cloud backup (Phase 7.5) will add INTERNET explicitly.

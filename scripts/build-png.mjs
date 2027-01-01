@@ -20,15 +20,6 @@ const jobs = [
   ['icon/icon-android-foreground.svg',  'adaptive-icon.png',   1024, null],
   ['icon/favicon.svg',                  'favicon.png',          196, null],
   ['icon/social-avatar.svg',            'social-avatar.png',   1024, null],
-  // Splash is the MARK only on a flat ground; Expo centres and scales it itself,
-  // so rendering the full 1242x2688 artboard here would double the padding.
-  //
-  // This pointed at logo-stacked.svg — the full lockup — which contradicted
-  // the line above and produced TWO brand reveals per launch: the native
-  // splash showed mark + wordmark, then the animated splash faded the same
-  // mark and wordmark in again from nothing.
-  ['logo/splash-mark-light.svg',        'splash-icon.png',      720, null],
-  ['logo/splash-mark-dark.svg',         'splash-icon-dark.png', 720, null],
   // Android renders the notification icon as a SILHOUETTE: only the alpha
   // channel is used, so the monochrome mark is the right source. A coloured
   // icon would come out as a solid white blob.

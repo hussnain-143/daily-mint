@@ -53,6 +53,8 @@ export interface ColorTokens {
   onHeroNegative: string;
   /** The ring drawn on the block, and the track under it. */
   heroMark: string;
+  /** The mark's leaf, on the block. */
+  heroLeaf: string;
   heroTrack: string;
   /** Controls sitting on the block. */
   heroControl: string;
@@ -127,6 +129,7 @@ export const lightColors: ColorTokens = {
   onHeroMuted:    palette.moss800,
   onHeroNegative: palette.expenseOnMint,
   heroMark:       palette.ink950,
+  heroLeaf:       palette.green700,
   heroTrack:      'rgba(255, 255, 255, 0.5)',
   heroControl:    'rgba(255, 255, 255, 0.5)',
 
@@ -188,6 +191,7 @@ export const darkColors: ColorTokens = {
   onHeroMuted:    palette.ash200,
   onHeroNegative: palette.expenseDark,
   heroMark:       palette.neon400,
+  heroLeaf:       palette.white,
   heroTrack:      'rgba(255, 255, 255, 0.12)',
   heroControl:    'rgba(255, 255, 255, 0.12)',
 

@@ -9,6 +9,7 @@ import { restoreSnapshotRepo } from './repositories/restoreSnapshot';
 import { DatabaseFailure } from '@/components/DatabaseFailure';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { usePreferencesStore } from '@/store/preferences';
+import { useLaunchStore } from '@/store/launch';
 
 type Status =
   | { kind: 'opening' }
@@ -25,6 +26,9 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
    * cut off halfway either.
    */
   const [splashDone, setSplashDone] = useState(false);
+  /** The splash stays over the app until it has faded, so there is no cut. */
+  const [splashGone, setSplashGone] = useState(false);
+  const drawn = useLaunchStore((s) => s.drawn);
   /** Bumped after a recovery or a "Try again", to run the same start-up again. */
   const [attempt, setAttempt] = useState(0);
 
@@ -81,6 +85,9 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     void SplashScreen.hideAsync();
   }, []);
 
+  const finishSplash = useCallback(() => setSplashDone(true), []);
+  const clearSplash = useCallback(() => setSplashGone(true), []);
+
   useEffect(() => {
     if (status.kind === 'failed') handOver();
   }, [status.kind, handOver]);
@@ -99,19 +106,23 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  if (!splashDone) {
-    return (
-      <AnimatedSplash
-        ready={status.kind === 'ready'}
-        onShown={handOver}
-        onComplete={() => setSplashDone(true)}
-      />
-    );
-  }
-
-  if (status.kind !== 'ready') return null;
-
-  return <DatabaseContext.Provider value={status}>{children}</DatabaseContext.Provider>;
+  return (
+    <>
+      {splashDone && status.kind === 'ready' ? (
+        <DatabaseContext.Provider value={status}>{children}</DatabaseContext.Provider>
+      ) : null}
+      {splashGone ? null : (
+        <AnimatedSplash
+          ready={status.kind === 'ready'}
+          toHome={status.kind === 'ready' && status.onboarded}
+          leaving={splashDone && drawn}
+          onShown={handOver}
+          onComplete={finishSplash}
+          onGone={clearSplash}
+        />
+      )}
+    </>
+  );
 }
 
 /** The shared connection. Repositories only — screens must not query directly. */

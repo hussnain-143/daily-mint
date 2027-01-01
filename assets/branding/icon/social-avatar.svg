@@ -1,5 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400" role="img" aria-label="Daily Mint">
-  <!-- Social avatar, padded to survive a circular crop. -->
+  <!-- Padded to survive a circular crop. -->
   <rect width="400" height="400" fill="#8FE8C0"/>
-  <g transform="translate(35 35) scale(6.875)"><path d="M8 40C8 18 18 8 40 8c0 22-10 32-32 32Z" fill="#0B2A20"/><path d="M12 35h7v-7h7v-7h7v-7" fill="none" stroke="#8FE8C0" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+  <g transform="translate(94.763 82.438) scale(4.7404)"><mask id="gap" maskUnits="userSpaceOnUse" x="-4" y="-4" width="56" height="56"><rect x="-4" y="-4" width="56" height="56" fill="#fff"/><path d="M27 17.5C27 6.79 32.61 0.67 43.83 0.67C43.83 11.89 37.71 17.5 27 17.5Z" fill="#000" stroke="#000" stroke-width="4.5"/></mask>
+  <path d="M28.72 18.5C32.22 22.67 32.99 28.49 30.69 33.42C28.39 38.35 23.44 41.5 18 41.5C15.43 41.5 12.87 41.5 10.3 41.5C9.31 41.5 8.5 40.69 8.5 39.7C8.5 35.63 8.5 31.57 8.5 27.5C8.5 23.43 8.5 19.37 8.5 15.3C8.5 14.31 9.31 13.5 10.3 13.5C12.87 13.5 15.43 13.5 18 13.5C22.14 13.5 26.06 15.33 28.72 18.5" fill="none" stroke="#0B2A20" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" mask="url(#gap)"/>
+  <path d="M27 17.5C27 6.79 32.61 0.67 43.83 0.67C43.83 11.89 37.71 17.5 27 17.5Z" fill="#0B6B4B"/></g>
 </svg>

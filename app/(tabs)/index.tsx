@@ -14,6 +14,7 @@ import { LoanCard } from '@/components/ui/LoanCard';
 import { Money, useMoneyDescriber } from '@/components/ui/Money';
 import { PeriodHeader } from '@/components/ui/PeriodHeader';
 import { Ring, RingFigure } from '@/components/ui/Ring';
+import { HOME_RING_THICKNESS, homeRingSize } from '@/components/ui/homeRing';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { TransactionRow } from '@/components/ui/TransactionRow';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -164,7 +165,7 @@ export default function HomeScreen() {
           }
         : { title: 'Left in the budget', figure: budget.remaining, of: budget.amount, percent: budget.percent, over: false };
 
-  const size = Math.min(252, Math.round(width * 0.66));
+  const size = homeRingSize(width);
   const muted = { color: theme.colors.onHeroMuted } as const;
   const ink = { color: theme.colors.onHero } as const;
 
@@ -200,7 +201,7 @@ export default function HomeScreen() {
             >
               <Ring
                 size={size}
-                thickness={20}
+                thickness={HOME_RING_THICKNESS}
                 track={theme.colors.heroTrack}
                 arcs={[{ percent: ring.percent, color: ring.over ? theme.colors.onHeroNegative : theme.colors.heroMark }]}
               >

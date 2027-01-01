@@ -15,6 +15,7 @@ import { useLedger } from '@/hooks/useLedger';
 import { groupByDay, applyFilter, netOf, newestFirst } from '@/services/finance/ledger';
 import { formatPeriod, isValidIso } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
+import { markDrawn } from '@/store/launch';
 import type { TransactionType } from '@/domain/transaction';
 
 const FILTERS = [
@@ -102,7 +103,7 @@ export default function ActivityScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View onLayout={markDrawn} style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <View style={{ paddingHorizontal: theme.spacing.base, gap: theme.spacing.md }}>
         <View
           style={{

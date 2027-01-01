@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View, ScrollView, type ViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeProvider';
+import { markDrawn } from '@/store/launch';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 
 export interface ScreenProps extends ViewProps {
@@ -56,7 +57,7 @@ export function Screen({ scroll = false, topInset = false, lead, ground: groundC
 
   if (scroll) {
     return (
-      <View ref={frame} style={[ground, { paddingBottom: keyboardInset }]}>
+      <View ref={frame} onLayout={markDrawn} style={[ground, { paddingBottom: keyboardInset }]}>
         <ScrollView
           ref={scroller}
           onScroll={onScroll}
@@ -79,7 +80,7 @@ export function Screen({ scroll = false, topInset = false, lead, ground: groundC
   }
   // Bottom inset too: without it content sits under the Android gesture bar.
   return (
-    <View style={[ground, { paddingTop: topInset ? insets.top : 0, paddingBottom: insets.bottom }]}>
+    <View onLayout={markDrawn} style={[ground, { paddingTop: topInset ? insets.top : 0, paddingBottom: insets.bottom }]}>
       {content}
     </View>
   );

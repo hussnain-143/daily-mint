@@ -3,7 +3,7 @@ import { View, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { AppText } from './AppText';
-import { LeafMark } from './LeafMark';
+import { BrandMark } from './BrandMark';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export interface HeaderAction {
@@ -100,11 +100,11 @@ export function AppHeader({
               <MaterialCommunityIcons name="arrow-left" size={25} color={ink} />
             </Pressable>
           ) : brand ? (
-            <LeafMark
-              size={32}
-              tight
-              color={onHero ? theme.colors.heroMark : theme.colors.brand}
-              veinColor={onHero ? theme.colors.hero : theme.colors.background}
+            <BrandMark
+              size={36}
+              color={onHero ? theme.colors.heroMark : theme.colors.textPrimary}
+              leafColor={onHero ? theme.colors.heroLeaf : theme.colors.brand}
+              ground={onHero ? theme.colors.hero : theme.colors.background}
               accessibilityHidden
             />
           ) : null}

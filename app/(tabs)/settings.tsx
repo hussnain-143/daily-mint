@@ -17,7 +17,7 @@ import type { ThemePreference } from '@/store/preferences';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { preferencesRepo } from '@/database/repositories/preferences';
 import { HeroSurface } from '@/components/ui/HeroSurface';
-import { LeafMark } from '@/components/ui/LeafMark';
+import { BrandMark } from '@/components/ui/BrandMark';
 import { resolveTile, type CategoryColorKey } from '@/domain/categoryIcons';
 
 const OPTIONS: { value: ThemePreference; label: string; icon: 'white-balance-sunny' | 'weather-night' | 'cellphone-cog' }[] = [
@@ -171,7 +171,7 @@ export default function SettingsScreen() {
       */}
       <HeroSurface testID="settings-hero">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.base }}>
-          <LeafMark size={54} tight color={theme.colors.heroMark} veinColor={theme.colors.hero} accessibilityHidden />
+          <BrandMark size={58} color={theme.colors.heroMark} leafColor={theme.colors.heroLeaf} ground={theme.colors.hero} accessibilityHidden />
           <View style={{ flex: 1 }}>
             <AppText variant="title2" style={{ color: theme.colors.onHero }}>Daily Mint</AppText>
             <AppText variant="caption" style={{ color: theme.colors.onHeroMuted }}>

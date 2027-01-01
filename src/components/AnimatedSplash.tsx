@@ -1,65 +1,63 @@
 import { useEffect, useState } from 'react';
-import { View, Animated, Easing, AccessibilityInfo, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/ui/AppText';
-
-/** Canonical mark geometry — identical to scripts/build-brand.mjs. */
-const LEAF = 'M8 40C8 18 18 8 40 8c0 22-10 32-32 32Z';
-const VEIN = 'M12 35h7v-7h7v-7h7v-7';
-/** Length of the vein path, for the draw-on animation. */
-const VEIN_LENGTH = 42;
+import { HOME_RING_THICKNESS, homeRingSize } from '@/components/ui/homeRing';
+import MARK from '../../assets/branding/mark.json';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-/** Side of the frosted tile the mark sits in. */
-const TILE = 148;
-/** Diameter of the hairline ring drawn around the tile. */
-const RING = 236;
-/** How far above true centre the lockup sits, so it reads as centred once the
- *  footer is counted. */
-const LOCKUP_LIFT = 24;
+/** Side of the mark's 48-unit box while it is the logo. */
+const LOGO = 192;
+/** Longer than either shape, so one dash can draw the letter and the ring. */
+const DASH = 200;
+/** How full the ring is when Home takes over and shows the real figure. */
+const RING_SHARE = 0.36;
 
 /**
- * Stage durations, in milliseconds.
- *
- * Named rather than inlined so the budget below can be DERIVED from them. A
- * comment claiming a total drifts the moment someone retunes a stage; this
- * cannot.
+ * Stage durations, in milliseconds. Named, so the total below is DERIVED from
+ * them and cannot drift from a comment.
  */
 const STAGE = {
-  /** The mark fading and scaling in on an empty ground. */
-  markIn: 420,
-  /** A beat after the mark lands, before the vein starts. */
-  settle: 180,
-  /** The vein drawing itself. */
-  vein: 900,
-  /** The mark's gentle overshoot and return. */
-  liftUp: 320,
-  liftDown: 260,
-  /** Wordmark and tagline rising — opacity and shift run in PARALLEL. */
-  text: 480,
-  /** The finished lockup holds before the app appears. */
-  hold: 400,
+  /** The mint ground opening from the centre. */
+  ground: 320,
+  /** A head start for the ground before the letter begins. */
+  lead: 120,
+  /** The D drawing itself in one line. */
+  draw: 680,
+  /** The leaf sprouting from its curve. */
+  leaf: 300,
+  /** The name follows the leaf by this much. */
+  follow: 120,
+  text: 300,
+  /** The finished logo rests before anything moves on. */
+  hold: 260,
 } as const;
 
+/** The D rounding off into Home's ring, and the splash clearing. */
+const TURN_MS = 460;
+const CLEAR_MS = 200;
+
 /**
- * How long the brand animation runs at normal motion.
- *
- * The two text tweens are parallel, so `text` is counted ONCE. It is zero
- * under reduced motion, and it never pads startup either way: the app appears
- * at max(animation, initialisation).
+ * How long the logo takes at normal motion. It is zero under reduced motion,
+ * and it never pads start-up: the app appears at max(animation, start-up).
  */
 export const BRAND_ANIMATION_MS =
-  STAGE.markIn + STAGE.settle + STAGE.vein + STAGE.liftUp + STAGE.liftDown + STAGE.text + STAGE.hold;
+  STAGE.lead + STAGE.draw + Math.max(STAGE.leaf, STAGE.follow + STAGE.text) + STAGE.hold;
 
 export interface AnimatedSplashProps {
   /** True once the database is open and preferences are loaded. */
   ready: boolean;
-  /** Called when BOTH the animation has finished and the app is ready. */
+  /** Home comes next, so the logo may end as Home's ring. */
+  toHome: boolean;
+  /** A screen has been drawn underneath: clear away. */
+  leaving: boolean;
+  /** The animation has finished AND the app is ready to be mounted. */
   onComplete: () => void;
+  /** Nothing of the splash is left on screen. */
+  onGone: () => void;
   /**
    * Called once this screen has actually been laid out. The native splash is
    * hidden here, not earlier: dismissing it before its replacement is drawn
@@ -69,54 +67,31 @@ export interface AnimatedSplashProps {
 }
 
 /**
- * The branded opening animation.
+ * The opening animation.
  *
- * It runs CONCURRENTLY with initialisation and never pads it. The app is shown
- * when `max(animation, initialisation)` completes:
+ * Mint opens from the centre, the D draws itself, its leaf sprouts, the name
+ * rises. Then the D rounds off and moves up to become the ring Home is built
+ * around, and Home appears beneath it: there is no cut between the two.
  *
- *  - initialisation slower than the animation → the animation simply rests on
- *    its final frame until the data is ready
- *  - animation slower than initialisation → it finishes, because cutting a
- *    brand animation off mid-way looks like a crash
- *
- * There is no `setTimeout` deciding when the app appears. Under reduced
- * motion the whole sequence is skipped and the app appears the instant it is
- * ready.
- *
- * The mark, wordmark and ground match the native splash exactly, so the
- * handover from the OS is invisible.
+ * It runs CONCURRENTLY with start-up and never pads it. A slow start simply
+ * rests on the finished logo. No timer decides when the app appears.
  */
-export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashProps) {
+export function AnimatedSplash({ ready, toHome, leaving, onComplete, onGone, onShown }: AnimatedSplashProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
 
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   const [animationDone, setAnimationDone] = useState(false);
 
-  /*
-   * The mark now animates IN from nothing.
-   *
-   * It used to start at full opacity and scale, because the native splash drew
-   * the same static leaf and this had to continue it seamlessly. That handover
-   * read on device as the logo appearing twice, so the native splash is now a
-   * plain colour and the leaf belongs entirely to this animation.
-   */
-  const [markOpacity] = useState(() => new Animated.Value(0));
-  const [markScale] = useState(() => new Animated.Value(0.82));
-  /*
-   * Stage 0 also brings the brand ground in. The native splash is a flat
-   * colour (see app.config.ts); this fades the hero gradient over it in the
-   * same beat the mark arrives, so the screen becomes "Daily Mint" rather
-   * than "a green leaf on the default background". Driven by the same value
-   * as the mark, so the two can never drift apart.
-   */
-  // Stage 1: the vein draws itself — growth, which is what the mark is about,
-  // and the first thing that moves after the OS hands over.
-  const [veinOffset] = useState(() => new Animated.Value(VEIN_LENGTH));
-  // Stage 2: the name and tagline rise into place.
-  const [textOpacity] = useState(() => new Animated.Value(0));
-  const [textShift] = useState(() => new Animated.Value(10));
+  const [ground] = useState(() => new Animated.Value(0));
+  const [draw] = useState(() => new Animated.Value(0));
+  const [leaf] = useState(() => new Animated.Value(0));
+  const [text] = useState(() => new Animated.Value(0));
+  /** 0 = the logo in the middle, 1 = Home's ring in its place. */
+  const [turn] = useState(() => new Animated.Value(0));
+  const [art] = useState(() => new Animated.Value(1));
+  const [cover] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     let active = true;
@@ -130,212 +105,218 @@ export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashPro
 
   useEffect(() => {
     // Wait until the motion preference is known: starting an animation and
-    // then discovering the user asked for none is worse than a few frames of
-    // nothing.
+    // then discovering the user asked for none is worse than a few frames.
     if (reduceMotion === null) return;
 
-    /*
-     * Reduced motion runs the SAME sequence at zero duration rather than a
-     * separate branch that sets state synchronously. One code path, the
-     * values still land on their final frame, and completion is reported
-     * from the same callback either way.
-     */
+    // Reduced motion runs the SAME sequence at zero duration: one code path,
+    // and completion is reported from the same callback either way.
     const d = (ms: number) => (reduceMotion ? 0 : ms);
+    const out = Easing.out(Easing.cubic);
 
     const animation = Animated.sequence([
-      // Stage 0 — the mark arrives on an empty ground.
       Animated.parallel([
-        Animated.timing(markOpacity, {
-          toValue: 1,
-          duration: d(STAGE.markIn),
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
-        Animated.timing(markScale, {
-          toValue: 1,
-          duration: d(STAGE.markIn),
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
+        Animated.timing(ground, { toValue: 1, duration: d(STAGE.ground), easing: out, useNativeDriver: true }),
+        Animated.sequence([
+          Animated.delay(d(STAGE.lead)),
+          // A dash offset is not a transform, so it cannot use the native driver.
+          Animated.timing(draw, {
+            toValue: 1, duration: d(STAGE.draw), easing: Easing.inOut(Easing.cubic), useNativeDriver: false,
+          }),
+        ]),
       ]),
-      /*
-       * A beat before the vein moves. Starting it in the same instant the mark
-       * lands reads as a stutter rather than as growth.
-       */
-      Animated.delay(d(STAGE.settle)),
-      // Stage 1 — the vein draws itself, which is the growth the mark is about.
-      Animated.timing(veinOffset, {
-        toValue: 0,
-        duration: d(STAGE.vein),
-        easing: Easing.inOut(Easing.cubic),
-        // strokeDashoffset is not a transform, so it cannot use the native driver.
-        useNativeDriver: false,
-      }),
-      // Stage 2 — a gentle settle on the mark, after it has finished drawing.
-      Animated.timing(markScale, {
-        toValue: 1.04,
-        duration: d(STAGE.liftUp),
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-      Animated.timing(markScale, {
-        toValue: 1,
-        duration: d(STAGE.liftDown),
-        easing: Easing.inOut(Easing.quad),
-        useNativeDriver: true,
-      }),
-      // Stage 3 — the name and tagline rise into place. This is the ONLY
-      // moment the wordmark appears anywhere in the launch sequence.
       Animated.parallel([
-        Animated.timing(textOpacity, {
-          toValue: 1,
-          duration: d(STAGE.text),
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
+        Animated.timing(leaf, {
+          toValue: 1, duration: d(STAGE.leaf), easing: Easing.out(Easing.back(1.7)), useNativeDriver: true,
         }),
-        Animated.timing(textShift, {
-          toValue: 0,
-          duration: d(STAGE.text),
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }),
+        Animated.sequence([
+          Animated.delay(d(STAGE.follow)),
+          Animated.timing(text, { toValue: 1, duration: d(STAGE.text), easing: out, useNativeDriver: true }),
+        ]),
       ]),
-      // Let the completed lockup hold for a moment rather than cutting away
-      // the instant the last tween lands.
       Animated.delay(d(STAGE.hold)),
     ]);
-
     animation.start(({ finished }) => {
       // `finished` is false when the component unmounted part-way through.
       if (finished) setAnimationDone(true);
     });
-
     return () => animation.stop();
-  }, [reduceMotion, markOpacity, markScale, veinOffset, textOpacity, textShift]);
+  }, [reduceMotion, ground, draw, leaf, text]);
+
+  // The app appears only when BOTH are true: animation finished, data ready.
+  useEffect(() => {
+    if (!animationDone || !ready) return undefined;
+    if (!toHome || reduceMotion) {
+      onComplete();
+      return undefined;
+    }
+    // Before the app is mounted, not during: building Home keeps JavaScript
+    // busy, and this is the one movement that depends on it.
+    const turning = Animated.timing(turn, {
+      toValue: 1, duration: TURN_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: false,
+    });
+    turning.start(({ finished }) => {
+      if (finished) onComplete();
+    });
+    return () => turning.stop();
+  }, [animationDone, ready, toHome, reduceMotion, turn, onComplete]);
 
   useEffect(() => {
-    // The app appears only when BOTH are true: animation finished, data ready.
-    if (animationDone && ready) onComplete();
-  }, [animationDone, ready, onComplete]);
+    if (!leaving) return undefined;
+    const fade = (value: Animated.Value, ms: number) =>
+      Animated.timing(value, {
+        toValue: 0, duration: reduceMotion ? 0 : ms, easing: Easing.linear, useNativeDriver: true,
+      });
+    // As Home's ring, the logo dissolves into the real one. Anywhere else it
+    // goes first: the welcome screen has its own, and two would overlap.
+    const clearing = toHome
+      ? fade(cover, CLEAR_MS)
+      : Animated.sequence([fade(art, CLEAR_MS * 0.7), fade(cover, CLEAR_MS)]);
+    // One frame for the app to be drawn underneath first.
+    const frame = requestAnimationFrame(() =>
+      clearing.start(({ finished }) => {
+        if (finished) onGone();
+      })
+    );
+    return () => {
+      cancelAnimationFrame(frame);
+      clearing.stop();
+    };
+  }, [leaving, reduceMotion, toHome, art, cover, onGone]);
+
+  /*
+   * Geometry. The artwork is drawn at the size it ENDS at and shown smaller
+   * until then, because enlarging a drawn vector on Android blurs it.
+   */
+  const ringSize = homeRingSize(width);
+  const unit = (ringSize - HOME_RING_THICKNESS) / 2 / MARK.ringRadius;
+  const box = unit * 48;
+  const logoCentre = height * 0.42;
+  const ringCentre = insets.top + theme.control.headerHeight + ringSize / 2;
+
+  const during = <T extends number | string>(from: T, to: T, start = 0, end = 1) =>
+    turn.interpolate<T>({ inputRange: [start, end], outputRange: [from, to] as never, extrapolate: 'clamp' });
+  const visible = Animated.add(
+    draw.interpolate({ inputRange: [0, 1], outputRange: [DASH, DASH - MARK.letterLength] }),
+    during<number>(0, MARK.letterLength - MARK.ringLength * RING_SHARE)
+  );
+  const leave = during<number>(1, 0, 0, 0.35);
+  const ink = theme.colors.heroMark;
+  const reach = Math.hypot(width, height);
+  const leafBase = [MARK.leafBase[0]! * unit, (MARK.leafBase[1]! - 1) * unit, 0];
 
   return (
-    <View
-      accessible
-      /*
-       * Not a progressbar: there is no measurable progress to report, and a
-       * role that promises a value it cannot supply is worse than no role.
-       * `busy` is the accurate state, and the label says what is happening.
-       */
+    <Animated.View
+      accessible={!leaving}
+      // Not a progressbar: there is no measurable progress to report.
       accessibilityState={{ busy: true }}
       accessibilityLabel="Daily Mint is starting"
+      importantForAccessibility={leaving ? 'no-hide-descendants' : 'yes'}
+      pointerEvents={leaving ? 'none' : 'auto'}
       onLayout={onShown}
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      testID="splash"
+      style={[StyleSheet.absoluteFill, { opacity: cover, backgroundColor: theme.colors.background, overflow: 'hidden' }]}
     >
-      {/* The app's mint block, fading over the flat native colour, with the
-          ring that Home is built around waiting for the mark to land in it. */}
-      <Animated.View
-        pointerEvents="none"
-        style={{
-          position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
-          opacity: markOpacity,
-          backgroundColor: theme.colors.hero,
-        }}
-      >
-        <View
-          style={{
-            position: 'absolute',
-            alignSelf: 'center',
-            top: height * 0.5 - RING / 2 - LOCKUP_LIFT - theme.spacing.xl,
-            width: RING,
-            height: RING,
-            borderRadius: RING / 2,
-            borderWidth: 18,
-            borderColor: theme.colors.heroTrack,
-          }}
-        />
-      </Animated.View>
-
-      {/* Centre lockup: tile + mark, then the wordmark beneath. */}
-      <View
-        style={{
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: theme.spacing.xl,
-          paddingBottom: LOCKUP_LIFT * 2,
-        }}
-      >
-        <Animated.View
-          style={{
-            opacity: markOpacity,
-            transform: [{ scale: markScale }],
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <View style={{ width: TILE, height: TILE, alignItems: 'center', justifyContent: 'center' }}>
-            <Svg width={TILE * 0.82} height={TILE * 0.82} viewBox="5 5 38 38">
-              <Path d={LEAF} fill={theme.colors.heroMark} />
-              <AnimatedPath
-                d={VEIN}
-                fill="none"
-                stroke={theme.colors.hero}
-                strokeWidth={3.5}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeDasharray={VEIN_LENGTH}
-                strokeDashoffset={veinOffset}
-              />
-            </Svg>
-          </View>
-        </Animated.View>
-
-        <Animated.View
-          style={{
-            opacity: textOpacity,
-            transform: [{ translateY: textShift }],
-            alignItems: 'center',
-            gap: theme.spacing.sm,
-          }}
-        >
-          <AppText variant="title1" style={{ color: theme.colors.onHero, fontSize: 38, lineHeight: 44 }}>
-            Daily Mint
-          </AppText>
-          <AppText variant="label" style={{ color: theme.colors.onHeroMuted }}>
-            Know your money. Grow your future.
-          </AppText>
-        </Animated.View>
-      </View>
-
-      {/* Footer: the one promise worth making on the first screen. Rides the
-          same opacity as the wordmark so nothing appears in a separate beat. */}
       <Animated.View
         style={{
           position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: insets.bottom + theme.spacing.xl,
-          alignItems: 'center',
-          opacity: textOpacity,
+          left: width / 2 - reach,
+          top: logoCentre - reach,
+          width: reach * 2,
+          height: reach * 2,
+          borderRadius: reach,
+          backgroundColor: theme.colors.hero,
+          transform: [{ scale: ground }],
         }}
-      >
-        <View
+      />
+
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: art }]}>
+        <Animated.View
           style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: theme.spacing.sm,
-            paddingHorizontal: theme.spacing.base,
-            paddingVertical: theme.spacing.sm,
-            borderRadius: theme.radius.pill,
-            backgroundColor: theme.colors.heroControl,
+            position: 'absolute',
+            left: (width - box) / 2,
+            top: logoCentre - box / 2,
+            width: box,
+            height: box,
+            transform: [
+              // Centred by eye as a logo, and exactly as a ring.
+              { translateX: during<number>((24 - MARK.centre[0]!) * (LOGO / 48), 0) },
+              { translateY: during<number>(0, ringCentre - logoCentre) },
+              { scale: during<number>(LOGO / box, 1) },
+            ],
           }}
         >
-          <MaterialCommunityIcons name="shield-lock-outline" size={16} color={theme.colors.onHero} />
-          <AppText variant="caption" style={{ color: theme.colors.onHero }}>
-            Private by design · stays on this device
-          </AppText>
-        </View>
+          <Animated.View
+            style={{
+              position: 'absolute',
+              left: (box - ringSize) / 2,
+              top: (box - ringSize) / 2,
+              width: ringSize,
+              height: ringSize,
+              borderRadius: ringSize / 2,
+              borderWidth: HOME_RING_THICKNESS,
+              borderColor: theme.colors.heroTrack,
+              opacity: during<number>(0, 1, 0.4, 1),
+            }}
+          />
+          {/* A ring starts at twelve o'clock; the letter starts under its leaf. */}
+          <Animated.View style={{ transform: [{ rotate: during<string>('0deg', `${-90 - MARK.ringStartDegrees}deg`, 0.25, 1) }] }}>
+            <Svg width={box} height={box} viewBox="0 1 48 48">
+              <AnimatedPath
+                d={during(MARK.letter, MARK.ring, 0, 0.6) as unknown as string}
+                fill="none"
+                stroke={ink}
+                strokeWidth={during<number>(MARK.stroke, HOME_RING_THICKNESS / unit)}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray={[DASH, DASH * 2]}
+                strokeDashoffset={visible}
+                // A zero-length dash still draws its round end as a dot.
+                strokeOpacity={draw.interpolate({ inputRange: [0, 0.01], outputRange: [0, 1], extrapolate: 'clamp' })}
+              />
+            </Svg>
+          </Animated.View>
+
+          {/* Back into the curve it came from. Fading it showed the letter
+              through the gap around it. */}
+          <Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: leafBase, transform: [{ scale: leave }] }]}>
+            <Animated.View
+              style={{
+                opacity: leaf.interpolate({ inputRange: [0, 0.2], outputRange: [0, 1], extrapolate: 'clamp' }),
+                transformOrigin: leafBase,
+                transform: [
+                  { scale: leaf },
+                  { rotate: leaf.interpolate({ inputRange: [0, 1], outputRange: ['-25deg', '0deg'] }) },
+                ],
+              }}
+            >
+              <Svg width={box} height={box} viewBox="0 1 48 48">
+                <Path d={MARK.leaf} fill={theme.colors.hero} stroke={theme.colors.hero} strokeWidth={MARK.gap} />
+                <Path d={MARK.leaf} fill={theme.colors.heroLeaf} />
+              </Svg>
+            </Animated.View>
+          </Animated.View>
+        </Animated.View>
+
+        <Animated.View
+          style={{ position: 'absolute', left: 0, right: 0, top: logoCentre + LOGO / 2 + theme.spacing.base, opacity: leave }}
+        >
+          <Animated.View
+            style={{
+              alignItems: 'center',
+              gap: theme.spacing.xs,
+              opacity: text,
+              transform: [{ translateY: text.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
+            }}
+          >
+            <AppText variant="title1" style={{ color: theme.colors.onHero, fontSize: 38, lineHeight: 44 }}>
+              Daily Mint
+            </AppText>
+            <AppText variant="label" style={{ color: theme.colors.onHeroMuted }}>
+              Know your money. Grow your future.
+            </AppText>
+          </Animated.View>
+        </Animated.View>
       </Animated.View>
-    </View>
+    </Animated.View>
   );
 }

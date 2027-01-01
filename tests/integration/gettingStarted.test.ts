@@ -25,7 +25,7 @@ describe('the composition is centred', () => {
   });
 
   it('gives the mark room to read as a logo', () => {
-    const size = SCREEN.match(/<LeafMark\s+size=\{(\d+)\}/)?.[1];
+    const size = SCREEN.match(/<BrandMark\s+size=\{(\d+)\}/)?.[1];
     expect(Number(size)).toBeGreaterThanOrEqual(88);
   });
 

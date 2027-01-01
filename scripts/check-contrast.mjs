@@ -62,6 +62,7 @@ const cases = () => [
   ['onHeroMuted', 'hero', AA_TEXT],
   ['onHeroNegative', 'hero', AA_TEXT],
   ['heroMark', 'hero', AA_GRAPHIC],
+  ['heroLeaf', 'hero', AA_GRAPHIC],
   ['onTileStrong', 'tileStrong', AA_TEXT],
   // Text as well as glyphs: each tab is named.
   ['dockIcon', 'dock', AA_TEXT],

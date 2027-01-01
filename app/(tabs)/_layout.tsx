@@ -64,8 +64,15 @@ export default function TabsLayout() {
           tabBarIconStyle: { width: 60, height: 44 },
           tabBarStyle: {
             position: 'absolute',
-            left: side,
-            right: side,
+            /*
+             * `start` and `end`, never `left` and `right`. The navigator sets
+             * both of its own to 0, and on a phone those WIN over left and
+             * right: the bar ran edge to edge and slid under the Add button,
+             * which covered Settings. A browser resolves it the other way, so
+             * the web preview looked right.
+             */
+            start: side,
+            end: side,
             ...dock,
             // The Add button fills this end.
             paddingLeft: theme.spacing.sm,
@@ -119,7 +126,7 @@ export default function TabsLayout() {
         testID="add-record-fab"
         style={({ pressed }) => ({
           position: 'absolute',
-          right: side,
+          end: side,
           ...dock,
           width: height,
           borderRadius: theme.radius.pill,

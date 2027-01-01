@@ -1,6 +1,7 @@
 import { Component, type ReactNode, type ErrorInfo } from 'react';
 import { ScrollView } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
+import { markDrawn } from '@/store/launch';
 import { AppText } from './ui/AppText';
 import { Button } from './ui/Button';
 
@@ -46,6 +47,7 @@ function Crashed({ error, onRetry }: { error: Error; onRetry: () => void }) {
   return (
     <ScrollView
       testID="crashed"
+      onLayout={markDrawn}
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       contentContainerStyle={{
         flexGrow: 1,

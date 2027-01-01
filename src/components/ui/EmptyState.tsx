@@ -3,7 +3,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
 import { Button } from './Button';
-import { LeafMark } from './LeafMark';
+import { BrandMark } from './BrandMark';
 
 export interface EmptyStateProps {
   title: string;
@@ -106,7 +106,14 @@ export function EmptyState({
         {icon ? (
           <MaterialCommunityIcons name={icon} size={34} color={accent} />
         ) : (
-          <LeafMark size={36} color={accent} accessibilityHidden />
+          <BrandMark
+            size={42}
+            centred
+            color={theme.colors.textPrimary}
+            leafColor={theme.colors.brand}
+            ground={theme.colors.brandSubtle}
+            accessibilityHidden
+          />
         )}
       </View>
 
