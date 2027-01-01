@@ -1,7 +1,6 @@
 import { View, type ViewStyle, type StyleProp } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
-import { Money } from './Money';
 
 /**
  * A card that groups rows with hairline dividers.
@@ -28,8 +27,6 @@ export function ListCard({
       style={[
         {
           borderRadius: theme.radius.lg,
-          borderWidth: theme.borderWidth.hairline,
-          borderColor: theme.colors.border,
           backgroundColor: theme.colors.surface,
           overflow: 'hidden',
         },
@@ -48,51 +45,8 @@ export function ListCard({
   );
 }
 
-/** Standard divider inset for a row that leads with a 40pt icon. */
-export const ICON_ROW_INSET = 16 + 40 + 12;
-
-/**
- * A screen's headline figure.
- *
- * Flat, not gradient: the gradient hero belongs to the dashboard alone, and
- * using it everywhere would make none of them feel primary.
- */
-export function StatHero({
-  label,
-  minor,
-  caption,
-  tone = 'neutral',
-  children,
-}: {
-  label: string;
-  minor: number;
-  caption?: string;
-  tone?: 'neutral' | 'income' | 'expense';
-  children?: React.ReactNode;
-}) {
-  const theme = useTheme();
-  return (
-    <View
-      style={{
-        padding: theme.spacing.lg,
-        gap: theme.spacing.sm,
-        borderRadius: theme.radius.xl,
-        borderWidth: theme.borderWidth.hairline,
-        borderColor: theme.colors.border,
-        backgroundColor: theme.colors.surface,
-      }}
-    >
-      <View style={{ gap: 2 }}>
-        <AppText variant="micro" tone="secondary">{label.toUpperCase()}</AppText>
-        <Money minor={minor} variant="amountHero" tone={tone} />
-        {caption ? (
-          <AppText variant="caption" tone="secondary">{caption}</AppText>
-        ) : null}
-      </View>
-      {children}
-    </View>
-  );
-}
+/** Standard divider inset for a row that leads with a 44pt icon. */
+export const ICON_ROW_INSET = 16 + 44 + 12;
 
 /** A label/value pair, for detail screens. */
 export function DetailRow({

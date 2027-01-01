@@ -155,8 +155,8 @@ const config: ExpoConfig = {
          * animation without that seam, so the native layer now shows only the
          * background colour and the leaf appears exactly once, animated.
          */
-        backgroundColor: '#F8F9F7',
-        dark: { backgroundColor: '#111713' },
+        backgroundColor: '#F5F3EC',
+        dark: { backgroundColor: '#0A1511' },
       },
     ],
     [

@@ -32,8 +32,8 @@ describe('the native splash carries no image', () => {
   });
 
   it('still sets a ground for each theme, so the screen is never white on dark', () => {
-    expect(CONFIG).toContain("backgroundColor: '#F8F9F7'");
-    expect(CONFIG).toContain("backgroundColor: '#111713'");
+    expect(CONFIG).toContain("backgroundColor: '#F5F3EC'");
+    expect(CONFIG).toContain("backgroundColor: '#0A1511'");
   });
 });
 
@@ -54,10 +54,10 @@ describe('the handover is invisible', () => {
 
   it('uses the same grounds as the theme, so the background never shifts', () => {
     const palette = read('src/theme/palette.ts');
-    expect(palette).toContain("'#F8F9F7'");
-    expect(palette).toContain("'#111713'");
-    expect(CONFIG).toContain("backgroundColor: '#F8F9F7'");
-    expect(CONFIG).toContain("backgroundColor: '#111713'");
+    expect(palette).toContain("'#F5F3EC'");
+    expect(palette).toContain("'#0A1511'");
+    expect(CONFIG).toContain("backgroundColor: '#F5F3EC'");
+    expect(CONFIG).toContain("backgroundColor: '#0A1511'");
   });
 });
 

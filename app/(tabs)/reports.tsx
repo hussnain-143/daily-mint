@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useToday } from '@/hooks/useToday';
 import { View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -6,16 +6,15 @@ import { useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
-import { Money } from '@/components/ui/Money';
+import { Money, useMoneyFormatter } from '@/components/ui/Money';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { PeriodStepper } from '@/components/ui/PeriodStepper';
+import { FillRow, fillAt, useFills } from '@/components/ui/FillRow';
+import { PeriodHeader } from '@/components/ui/PeriodHeader';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { HeroSurface, Frost, heroInk } from '@/components/ui/HeroSurface';
 import { TrendChart } from '@/components/charts/TrendChart';
 import { DailySpendChart } from '@/components/charts/DailySpendChart';
 import { WeekdayChart } from '@/components/charts/WeekdayChart';
-import { CategoryBars } from '@/components/charts/CategoryBars';
-import { DonutChart } from '@/components/charts/DonutChart';
+import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { toLedgerEntry } from '@/services/finance/ledger';
@@ -30,6 +29,7 @@ import { usePreferencesStore } from '@/store/preferences';
 export default function ReportsScreen() {
   const theme = useTheme();
   const router = useRouter();
+  const moneyText = useMoneyFormatter();
   // Archived categories too: history keeps the name it was recorded under.
   const { transactions, allCategories: categories } = useLedger();
   const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
@@ -71,15 +71,22 @@ export default function ReportsScreen() {
    */
   const periodHasData = summary.income > 0 || summary.netExpense > 0 || categoryLines.length > 0;
 
-  // One map, stable accessors: three inline `find`s per slice, rebuilt every
-  // render, defeated every memo in the charts below.
   const categoryById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
-  const nameOf = useCallback((id: string) => categoryById.get(id)?.name ?? 'Uncategorised', [categoryById]);
-  const colorOf = useCallback((id: string) => categoryById.get(id)?.color ?? null, [categoryById]);
-  const iconOf = useCallback((id: string) => categoryById.get(id)?.icon ?? null, [categoryById]);
+
+  const header = (
+    <PeriodHeader
+      screen="Reports"
+      label={formatPeriod(period, startDay)}
+      onPrev={() => setPeriod((p) => shiftPeriod(p, -1, startDay))}
+      onNext={() => setPeriod((p) => shiftPeriod(p, 1, startDay))}
+      nextDisabled={period.end >= today}
+    />
+  );
 
   if (transactions.length === 0) {
     return (
+      <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      {header}
       <Screen scroll>
         <EmptyState
           icon="chart-bar"
@@ -94,22 +101,16 @@ export default function ReportsScreen() {
           onAction={() => router.push('/transaction/new')}
         />
       </Screen>
+      </View>
     );
   }
 
   return (
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    {header}
     <Screen scroll>
-      <HeroSurface>
-        <PeriodStepper
-          onHero
-          label={formatPeriod(period, startDay)}
-          onPrev={() => setPeriod((p) => shiftPeriod(p, -1, startDay))}
-          onNext={() => setPeriod((p) => shiftPeriod(p, 1, startDay))}
-          nextDisabled={period.end >= today}
-        />
-        {/* The headline answer first: better or worse than last period. */}
-        <ComparisonStrip comparison={comparison} />
-      </HeroSurface>
+      {/* The headline answer first: better or worse than last period. */}
+      <ComparisonStrip comparison={comparison} />
 
       {!periodHasData ? (
         <Card>
@@ -123,7 +124,7 @@ export default function ReportsScreen() {
         </Card>
       ) : (
         <>
-      <SectionHeader title="Day by day" />
+      <SectionHeader title="Spending by day" />
       <Card>
         <DailySpendChart days={days} {...(todayInPeriod ? { today: todayInPeriod } : {})} />
       </Card>
@@ -158,25 +159,37 @@ export default function ReportsScreen() {
         <WeekdayChart days={weekdays} />
       </Card>
 
-      <SectionHeader title="Where it went" />
-      <Card style={{ gap: theme.spacing.md }}>
-        <DonutChart
-          total={summary.netExpense}
-          slices={categoryLines.map((l) => ({
-            id: l.categoryId,
-            label: nameOf(l.categoryId),
-            amount: l.amount,
-            sharePct: l.sharePct,
-            colorKey: colorOf(l.categoryId),
-            iconKey: iconOf(l.categoryId),
-          }))}
-        />
-      </Card>
-
-      <SectionHeader title="By category" />
-      <Card style={{ gap: theme.spacing.md }}>
-        <CategoryBars lines={categoryLines} nameOf={nameOf} colorOf={colorOf} iconOf={iconOf} />
-      </Card>
+      <SectionHeader title="Where it went" count={categoryLines.length} />
+      {categoryLines.length === 0 ? (
+        <AppText variant="caption" tone="secondary">No spending to break down in this period.</AppText>
+      ) : (
+        <View style={{ gap: theme.spacing.sm }}>
+          {categoryLines.map((line, i) => {
+            const category = categoryById.get(line.categoryId);
+            const name = category?.name ?? 'Uncategorised';
+            const share = `${Math.round(line.sharePct)}%`;
+            // Null, not Infinity: "up from nothing" is not a percentage.
+            const change =
+              line.changePct === null
+                ? 'new this period'
+                : Math.round(line.changePct) === 0
+                  ? 'same as last'
+                  : `${Math.abs(Math.round(line.changePct))}% ${line.changePct > 0 ? 'more' : 'less'} than last`;
+            return (
+              <FillRow
+                key={line.categoryId}
+                title={name}
+                detail={`${share} · ${change}`}
+                value={<Money minor={line.amount} bare variant="amountRow" />}
+                percent={line.sharePct}
+                fill={fillAt(i)}
+                leading={<CategoryIcon icon={category?.icon ?? null} color={category?.color ?? null} />}
+                label={`${name}, ${moneyText(line.amount)}, ${share} of spending, ${change}`}
+              />
+            );
+          })}
+        </View>
+      )}
         </>
       )}
 
@@ -185,6 +198,7 @@ export default function ReportsScreen() {
         excluded from every figure on this screen.
       </AppText>
     </Screen>
+    </View>
   );
 }
 
@@ -205,89 +219,60 @@ function Row({
 }
 
 /**
- * Better or worse than last period, in one line.
- *
- * The question most people open a report to answer. It sits above the charts
- * because a chart shows a shape, and this states a conclusion.
+ * Better or worse than last period: the question most people open a report to
+ * answer. It sits above the charts because a chart shows a shape, and this
+ * states a conclusion.
  */
 function ComparisonStrip({ comparison }: { comparison: PeriodComparison }) {
   const theme = useTheme();
-  const { expenseChangePct, incomeChangePct } = comparison;
-
-  // Null when the previous period had nothing to compare against — stated
-  // plainly rather than rendered as a 0% change, which would be a claim.
-  if (expenseChangePct === null && incomeChangePct === null) {
-    return (
-      <AppText variant="caption" style={{ color: heroInk.secondary }}>
-        Nothing recorded in the previous period, so there is nothing to
-        compare this one against yet.
-      </AppText>
-    );
-  }
-
+  const fills = useFills();
   return (
-    <View style={{ gap: theme.spacing.sm }}>
-      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-        <ChangeFigure
-          label="Spending"
-          now={comparison.expense}
-          changePct={expenseChangePct}
-          /* Spending less is good; earning less is not. */
-          goodWhenDown
-        />
-        <ChangeFigure
-          label="Income"
-          now={comparison.income}
-          changePct={incomeChangePct}
-        />
-      </View>
-      <AppText variant="caption" style={{ color: heroInk.secondary }}>
-        Compared with the previous period.
-      </AppText>
+    <View style={{ flexDirection: 'row', gap: theme.spacing.md }}>
+      <ChangeFigure label="Spent" now={comparison.expense} changePct={comparison.expenseChangePct} ground={fills.coral} />
+      <ChangeFigure label="Received" now={comparison.income} changePct={comparison.incomeChangePct} ground={fills.mint} />
     </View>
   );
 }
 
 function ChangeFigure({
-  label, now, changePct, goodWhenDown = false,
+  label, now, changePct, ground,
 }: {
   label: string;
   now: number;
+  /** Null when the previous period had nothing to compare against. */
   changePct: number | null;
-  goodWhenDown?: boolean;
+  ground: string;
 }) {
   const theme = useTheme();
-  const down = changePct !== null && changePct < 0;
-  const flat = changePct !== null && Math.round(changePct) === 0;
-  const good = changePct === null ? null : flat ? true : goodWhenDown ? down : !down;
-
+  const rounded = changePct === null ? null : Math.round(changePct);
+  const muted = { color: theme.colors.onFillMuted } as const;
   return (
-    <Frost style={{ flex: 1, gap: 2, padding: theme.spacing.md }}>
-      <AppText variant="micro" style={{ color: heroInk.secondary }}>{label.toUpperCase()}</AppText>
-      <Money
-        minor={now}
-        variant="amountRow"
-        tone="inherit"
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.7}
-        style={{ color: heroInk.primary }}
-      />
-      {changePct === null ? (
-        <AppText variant="caption" style={{ color: heroInk.secondary }}>No comparison</AppText>
-      ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+    <View
+      style={{
+        flex: 1,
+        gap: 2,
+        padding: theme.spacing.base,
+        borderRadius: theme.radius.lg,
+        backgroundColor: ground,
+      }}
+    >
+      <AppText variant="label" style={muted}>{label}</AppText>
+      <Money minor={now} bare variant="amountLarge" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} />
+      {/* Direction in the arrow AND the word, never colour alone. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+        {rounded === null || rounded === 0 ? null : (
           <MaterialCommunityIcons
-            name={flat ? 'minus' : down ? 'arrow-down' : 'arrow-up'}
-            size={13}
-            color={good ? heroInk.accent : heroInk.negative}
+            name={rounded < 0 ? 'arrow-down' : 'arrow-up'}
+            size={14}
+            color={theme.colors.onFillMuted}
           />
-          {/* The direction is in the arrow AND the word, never colour alone. */}
-          <AppText variant="caption" style={{ color: good ? heroInk.accent : heroInk.negative }}>
-            {flat ? 'Unchanged' : `${Math.abs(Math.round(changePct))}% ${down ? 'lower' : 'higher'}`}
-          </AppText>
-        </View>
-      )}
-    </Frost>
+        )}
+        <AppText variant="caption" numberOfLines={1} style={muted}>
+          {rounded === null
+            ? 'Nothing to compare'
+            : rounded === 0 ? 'Same as last' : `${Math.abs(rounded)}% ${rounded < 0 ? 'less' : 'more'}`}
+        </AppText>
+      </View>
+    </View>
   );
 }

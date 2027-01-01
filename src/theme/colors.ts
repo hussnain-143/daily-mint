@@ -9,27 +9,24 @@ import { palette } from './palette';
 export interface ColorTokens {
   /** Page ground, behind all surfaces. */
   background: string;
-  /** Where the page ground starts, under the header, before fading to
-   *  `background`. Headings sit directly on it, so text must clear AA. */
-  groundTop: string;
   /** Default card / sheet / row surface. */
   surface: string;
   /** Raised surface: modals, popovers, the surface above a surface. */
   surfaceElevated: string;
   /** Pressed feedback for tappable surfaces. */
   surfacePressed: string;
-  /** Subtle fill for inert chips, skeletons, disabled fields. */
+  /** Quiet fill for keys on a card, inert chips and disabled controls. */
   surfaceMuted: string;
 
   textPrimary: string;
   textSecondary: string;
-  /** For placeholders and genuinely de-emphasised text. Fails AA by design —
-   *  never use for information the user needs to read. */
+  /** Placeholders only. Fails AA by design — never for information the user
+   *  needs to read. */
   textDisabled: string;
   /** Text drawn on top of `brand`. */
   textOnBrand: string;
 
-  /** Hairline dividers and card edges. */
+  /** Hairlines between rows. Cards themselves have no outline. */
   border: string;
   /** Input outlines and anything needing a visible, not-just-implied edge. */
   borderStrong: string;
@@ -38,14 +35,52 @@ export interface ColorTokens {
   /** Scrim behind sheets and dialogs. */
   overlay: string;
 
+  /** Green TEXT, and the outline of a selected thing. */
   brand: string;
   brandPressed: string;
-  /** Two stops for the dashboard hero card. */
-  heroFrom: string;
-  heroTo: string;
-  /** Tinted brand wash for selected states. */
+  /** Tinted wash for selected states and secondary buttons. */
   brandSubtle: string;
+  /** Green MARKS: rings, bars, underlines. */
   accent: string;
+
+  /** The main button, and the label on it. */
+  action: string;
+  actionPressed: string;
+  onAction: string;
+
+  // --- The block -----------------------------------------------------------
+  /** The one coloured block a screen leads with. */
+  hero: string;
+  onHero: string;
+  onHeroMuted: string;
+  onHeroNegative: string;
+  /** The ring drawn on the block, and the track under it. */
+  heroMark: string;
+  heroTrack: string;
+  /** Controls sitting on the block. */
+  heroControl: string;
+
+  // --- The dock ------------------------------------------------------------
+  dock: string;
+  dockIcon: string;
+  dockIconActive: string;
+  add: string;
+  onAdd: string;
+
+  // --- Blocks and fills ----------------------------------------------------
+  /** Dark glyphs and text on any `tile*` colour, in both themes. */
+  onTile: string;
+  /** The first account: the strongest block on Home after the hero. */
+  tileStrong: string;
+  onTileStrong: string;
+  /** Text crosses the edge of these, so each pairs with textPrimary. */
+  fillMint: string;
+  fillCoral: string;
+  fillButter: string;
+  fillSky: string;
+  fillLilac: string;
+  /** Secondary text on a fill. */
+  onFillMuted: string;
 
   // --- Financial semantics -------------------------------------------------
   /** Money in. Text-safe. */
@@ -63,100 +98,136 @@ export interface ColorTokens {
   incomeGraphic: string;
   expenseGraphic: string;
   warningGraphic: string;
-  errorGraphic: string;
 
-  /** Track behind any progress rail (budget, goal). */
+  /** Track behind any ring or rail. */
   progressTrack: string;
-  skeleton: string;
 }
 
 export const lightColors: ColorTokens = {
-  background:      palette.sand50,
-  // Pale, not the header's green: dark headings on that green were unreadable.
-  groundTop:       palette.mint50,
+  background:      palette.cream50,
   surface:         palette.white,
-  surfaceElevated: palette.white,
-  surfacePressed:  palette.sand100,
-  surfaceMuted:    palette.sand100,
+  surfaceElevated: palette.cream50,
+  surfacePressed:  palette.cream100,
+  surfaceMuted:    palette.cream100,
 
-  textPrimary:   palette.ink900,
-  textSecondary: palette.slate500,
-  textDisabled:  palette.stone300,
+  textPrimary:   palette.ink950,
+  textSecondary: palette.moss600,
+  textDisabled:  palette.cream300,
   textOnBrand:   palette.white,
 
-  border:       palette.stone200,
-  borderStrong: palette.stone300,
-  focusRing:    palette.forest500,
-  overlay:      'rgba(24, 33, 29, 0.45)',
+  border:       palette.cream100,
+  borderStrong: palette.cream300,
+  focusRing:    palette.green500,
+  overlay:      'rgba(11, 42, 32, 0.45)',
 
-  brand:        palette.forest700,
-  brandPressed: palette.forest900,
-  heroFrom:     palette.heroFrom,
-  heroTo:       palette.heroTo,
+  brand:        palette.green700,
+  brandPressed: palette.ink800,
   brandSubtle:  palette.mint100,
-  accent:       palette.mint200,
+  accent:       palette.green500,
 
-  income:   palette.incomeText,
+  action:        palette.ink950,
+  actionPressed: palette.ink800,
+  onAction:      palette.white,
+
+  hero:           palette.mint300,
+  onHero:         palette.ink950,
+  onHeroMuted:    palette.moss800,
+  onHeroNegative: palette.expenseOnMint,
+  heroMark:       palette.ink950,
+  heroTrack:      'rgba(255, 255, 255, 0.5)',
+  heroControl:    'rgba(255, 255, 255, 0.5)',
+
+  dock:           palette.ink950,
+  dockIcon:       palette.sage400,
+  dockIconActive: palette.white,
+  add:            palette.mint300,
+  onAdd:          palette.ink950,
+
+  onTile:       palette.ink950,
+  tileStrong:   palette.ink950,
+  onTileStrong: palette.white,
+  fillMint:     palette.fillMint,
+  fillCoral:    palette.fillCoral,
+  fillButter:   palette.fillButter,
+  fillSky:      palette.fillSky,
+  fillLilac:    palette.fillLilac,
+  onFillMuted:  palette.moss800,
+
+  income:   palette.green700,
   expense:  palette.expenseText,
-  transfer: palette.slate500,
+  transfer: palette.moss600,
   warning:  palette.warningText,
   error:    palette.errorText,
-  success:  palette.incomeText,
+  success:  palette.green700,
 
-  incomeGraphic:  palette.incomeVivid,
+  incomeGraphic:  palette.green500,
   expenseGraphic: palette.expenseVivid,
   warningGraphic: palette.warningVivid,
-  errorGraphic:   palette.errorVivid,
 
-  progressTrack: palette.stone200,
-  skeleton:      palette.sand100,
+  progressTrack: palette.cream200,
 };
 
 export const darkColors: ColorTokens = {
-  background:      palette.night900,
-  // The header's own last stop, so band and page are one surface.
-  groundTop:       palette.splashVia,
+  background:      palette.night950,
   surface:         palette.night800,
-  surfaceElevated: palette.night700,
-  surfacePressed:  palette.night600,
+  surfaceElevated: palette.night800,
+  surfacePressed:  palette.night700,
   surfaceMuted:    palette.night700,
 
   textPrimary:   palette.snow50,
   textSecondary: palette.ash400,
-  textDisabled:  palette.night600,
-  textOnBrand:   palette.night900,
+  textDisabled:  palette.night500,
+  textOnBrand:   palette.night950,
 
-  border:       palette.night600,
-  borderStrong: 'rgba(166, 180, 171, 0.32)',
-  focusRing:    palette.mint400,
+  border:       palette.night700,
+  borderStrong: palette.night500,
+  focusRing:    palette.neon400,
   overlay:      'rgba(0, 0, 0, 0.6)',
 
-  brand:        palette.mint400,
+  brand:        palette.neon400,
   brandPressed: palette.mint200,
-  // The hero keeps its deep green in dark mode: inverting it to mint would
-  // make the brightest element on a dark screen a huge block of pale colour.
-  heroFrom:     palette.heroFrom,
-  heroTo:       palette.heroTo,
-  /*
-   * A mint WASH, not a neutral surface. It used to be night700 — the same
-   * value as `surfaceMuted` — so a selected chip and an inert one were the
-   * identical colour and only the hairline border told them apart.
-   */
-  brandSubtle:  'rgba(121, 203, 163, 0.16)',
-  accent:       palette.mint200,
+  brandSubtle:  palette.night600,
+  accent:       palette.neon400,
 
-  income:   palette.incomeDark,
+  action:        palette.neon400,
+  actionPressed: palette.mint300,
+  onAction:      palette.night950,
+
+  // Deep green, not mint: a block of pale colour this large glares at night.
+  hero:           palette.heroNight,
+  onHero:         palette.snow50,
+  onHeroMuted:    palette.ash200,
+  onHeroNegative: palette.expenseDark,
+  heroMark:       palette.neon400,
+  heroTrack:      'rgba(255, 255, 255, 0.12)',
+  heroControl:    'rgba(255, 255, 255, 0.12)',
+
+  dock:           palette.night700,
+  dockIcon:       palette.sage400,
+  dockIconActive: palette.neon400,
+  add:            palette.mint300,
+  onAdd:          palette.ink950,
+
+  onTile:       palette.ink950,
+  tileStrong:   palette.mint300,
+  onTileStrong: palette.ink950,
+  fillMint:     palette.fillMintNight,
+  fillCoral:    palette.fillCoralNight,
+  fillButter:   palette.fillButterNight,
+  fillSky:      palette.fillSkyNight,
+  fillLilac:    palette.fillLilacNight,
+  onFillMuted:  palette.ash200,
+
+  income:   palette.neon400,
   expense:  palette.expenseDark,
   transfer: palette.ash400,
   warning:  palette.warningDark,
   error:    palette.errorDark,
-  success:  palette.incomeDark,
+  success:  palette.neon400,
 
-  incomeGraphic:  palette.incomeDark,
+  incomeGraphic:  palette.neon400,
   expenseGraphic: palette.expenseDark,
   warningGraphic: palette.warningDark,
-  errorGraphic:   palette.errorDark,
 
-  progressTrack: palette.night700,
-  skeleton:      palette.night700,
+  progressTrack: palette.night600,
 };

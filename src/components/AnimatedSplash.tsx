@@ -1,12 +1,10 @@
 import { useEffect, useState } from 'react';
 import { View, Animated, Easing, AccessibilityInfo, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { LinearGradient } from 'expo-linear-gradient';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from '@/components/ui/AppText';
-import { palette } from '@/theme';
 
 /** Canonical mark geometry — identical to scripts/build-brand.mjs. */
 const LEAF = 'M8 40C8 18 18 8 40 8c0 22-10 32-32 32Z';
@@ -91,7 +89,7 @@ export interface AnimatedSplashProps {
 export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
 
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   const [animationDone, setAnimationDone] = useState(false);
@@ -233,60 +231,26 @@ export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashPro
       onLayout={onShown}
       style={{ flex: 1, backgroundColor: theme.colors.background }}
     >
-      {/*
-        The brand ground, fading over the flat native colour.
-
-        Three stops rather than two, and the two decorative discs, are what
-        give the screen depth: the earlier two-stop gradient with a single
-        faint circle behind the leaf read as a flat green rectangle.
-      */}
+      {/* The app's mint block, fading over the flat native colour, with the
+          ring that Home is built around waiting for the mark to land in it. */}
       <Animated.View
         pointerEvents="none"
-        style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, opacity: markOpacity }}
+        style={{
+          position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
+          opacity: markOpacity,
+          backgroundColor: theme.colors.hero,
+        }}
       >
-        <LinearGradient
-          colors={[palette.splashFrom, palette.splashVia, palette.splashTo]}
-          locations={[0, 0.55, 1]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ flex: 1 }}
-        />
-        {/* A large soft disc rising from the bottom-left… */}
-        <View
-          style={{
-            position: 'absolute',
-            left: -width * 0.35,
-            bottom: -width * 0.25,
-            width: width * 0.9,
-            height: width * 0.9,
-            borderRadius: width * 0.45,
-            backgroundColor: 'rgba(255,255,255,0.05)',
-          }}
-        />
-        {/* …and a smaller one in the top-right, so the composition is not
-            perfectly symmetrical. */}
-        <View
-          style={{
-            position: 'absolute',
-            right: -width * 0.2,
-            top: -width * 0.1,
-            width: width * 0.6,
-            height: width * 0.6,
-            borderRadius: width * 0.3,
-            backgroundColor: 'rgba(255,255,255,0.05)',
-          }}
-        />
-        {/* Thin ring around where the mark lands. */}
         <View
           style={{
             position: 'absolute',
             alignSelf: 'center',
-            top: height * 0.5 - RING / 2 - LOCKUP_LIFT,
+            top: height * 0.5 - RING / 2 - LOCKUP_LIFT - theme.spacing.xl,
             width: RING,
             height: RING,
             borderRadius: RING / 2,
-            borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.10)',
+            borderWidth: 18,
+            borderColor: theme.colors.heroTrack,
           }}
         />
       </Animated.View>
@@ -309,27 +273,13 @@ export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashPro
             justifyContent: 'center',
           }}
         >
-          {/* The mark sits in a frosted tile — the same shape as the app icon
-              on the launcher, so the user sees the icon they tapped grow into
-              the app. */}
-          <View
-            style={{
-              width: TILE,
-              height: TILE,
-              borderRadius: TILE * 0.28,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: 'rgba(255,255,255,0.12)',
-              borderWidth: 1,
-              borderColor: 'rgba(255,255,255,0.22)',
-            }}
-          >
-            <Svg width={TILE * 0.66} height={TILE * 0.66} viewBox="5 5 38 38">
-              <Path d={LEAF} fill={palette.white} />
+          <View style={{ width: TILE, height: TILE, alignItems: 'center', justifyContent: 'center' }}>
+            <Svg width={TILE * 0.82} height={TILE * 0.82} viewBox="5 5 38 38">
+              <Path d={LEAF} fill={theme.colors.heroMark} />
               <AnimatedPath
                 d={VEIN}
                 fill="none"
-                stroke={palette.splashVia}
+                stroke={theme.colors.hero}
                 strokeWidth={3.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -348,10 +298,10 @@ export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashPro
             gap: theme.spacing.sm,
           }}
         >
-          <AppText variant="title1" style={{ color: palette.white, fontSize: 36, lineHeight: 42, letterSpacing: -0.5 }}>
+          <AppText variant="title1" style={{ color: theme.colors.onHero, fontSize: 38, lineHeight: 44 }}>
             Daily Mint
           </AppText>
-          <AppText variant="label" style={{ color: palette.mint200, letterSpacing: 0.2 }}>
+          <AppText variant="label" style={{ color: theme.colors.onHeroMuted }}>
             Know your money. Grow your future.
           </AppText>
         </Animated.View>
@@ -377,11 +327,11 @@ export function AnimatedSplash({ ready, onComplete, onShown }: AnimatedSplashPro
             paddingHorizontal: theme.spacing.base,
             paddingVertical: theme.spacing.sm,
             borderRadius: theme.radius.pill,
-            backgroundColor: 'rgba(0,0,0,0.18)',
+            backgroundColor: theme.colors.heroControl,
           }}
         >
-          <MaterialCommunityIcons name="shield-lock-outline" size={16} color={palette.mint200} />
-          <AppText variant="caption" style={{ color: palette.mint100 }}>
+          <MaterialCommunityIcons name="shield-lock-outline" size={16} color={theme.colors.onHero} />
+          <AppText variant="caption" style={{ color: theme.colors.onHero }}>
             Private by design · stays on this device
           </AppText>
         </View>

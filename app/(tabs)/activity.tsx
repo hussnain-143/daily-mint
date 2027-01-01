@@ -6,12 +6,9 @@ import { AppText } from '@/components/ui/AppText';
 import { Money } from '@/components/ui/Money';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { TransactionRow } from '@/components/ui/TransactionRow';
-import { ICON_ROW_INSET } from '@/components/ui/ListCard';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { AddRecordSheet } from '@/components/ui/AddRecordSheet';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { HeroSurface, heroInk } from '@/components/ui/HeroSurface';
-import { ScreenGround } from '@/components/ui/Screen';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLedger } from '@/hooks/useLedger';
@@ -78,101 +75,66 @@ export default function ActivityScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <ScreenGround />
-      {/*
-        Search and filter on the splash gradient, so the controls that shape
-        the list read as the head of the page rather than as two loose inputs
-        floating above it.
-      */}
-      <View style={{ padding: theme.spacing.base, paddingBottom: 0 }}>
-        <HeroSurface style={{ borderRadius: theme.radius.xl }} padded={false}>
-          <View style={{ padding: theme.spacing.base, gap: theme.spacing.md }}>
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: theme.spacing.sm,
-                height: theme.control.inputHeight,
-                paddingHorizontal: theme.spacing.md,
-                borderRadius: theme.radius.pill,
-                backgroundColor: heroInk.frost,
-                borderWidth: theme.borderWidth.hairline,
-                borderColor: heroInk.frostBorder,
-              }}
+      <View style={{ paddingHorizontal: theme.spacing.base, gap: theme.spacing.md }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: theme.spacing.sm,
+            height: theme.control.inputHeight,
+            paddingLeft: theme.spacing.base,
+            borderRadius: theme.radius.pill,
+            backgroundColor: theme.colors.surface,
+          }}
+        >
+          <MaterialCommunityIcons name="magnify" size={22} color={theme.colors.textSecondary} />
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search description or note"
+            placeholderTextColor={theme.colors.textSecondary}
+            selectionColor={theme.colors.accent}
+            accessibilityLabel="Search transactions"
+            testID="search"
+            style={{ flex: 1, height: '100%', color: theme.colors.textPrimary, ...theme.text.body }}
+          />
+          {search ? (
+            <Pressable
+              onPress={() => setSearch('')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              style={{ width: theme.hitTarget.min, height: theme.hitTarget.min, alignItems: 'center', justifyContent: 'center' }}
             >
-              <MaterialCommunityIcons name="magnify" size={20} color={heroInk.secondary} />
-              <TextInput
-                value={search}
-                onChangeText={setSearch}
-                placeholder="Search description or note"
-                placeholderTextColor={heroInk.secondary}
-                selectionColor={heroInk.accent}
-                accessibilityLabel="Search transactions"
-                testID="search"
-                style={{ flex: 1, color: heroInk.primary, ...theme.text.body }}
-              />
-              {search ? (
-                <Pressable
-                  onPress={() => setSearch('')}
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear search"
-                  hitSlop={10}
-                >
-                  <MaterialCommunityIcons name="close-circle" size={18} color={heroInk.secondary} />
-                </Pressable>
-              ) : null}
-            </View>
-            <SegmentedControl onHero segments={FILTERS} value={type} onChange={setType} testIDPrefix="filter" />
+              <MaterialCommunityIcons name="close-circle" size={20} color={theme.colors.textSecondary} />
+            </Pressable>
+          ) : null}
+        </View>
+        <SegmentedControl segments={FILTERS} value={type} onChange={setType} testIDPrefix="filter" />
 
-            {/*
-              A result bar, so a filtered view states its own scope. Without it
-              the screen looked identical whether 4 of 400 rows were showing or
-              all 400.
-            */}
-            {hasAny && filtered.length > 0 ? (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: theme.spacing.sm,
-                }}
+        {/* What the list below adds up to, and how much of it is showing. */}
+        {hasAny && filtered.length > 0 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, minHeight: theme.hitTarget.min }}>
+            <AppText variant="label" tone="secondary" style={{ flex: 1 }} testID="result-count">
+              {filtered.length} record{filtered.length === 1 ? '' : 's'}
+              {isFiltering ? ' shown' : ''}
+            </AppText>
+            {isFiltering ? (
+              <Pressable
+                onPress={clearFilters}
+                accessibilityRole="button"
+                accessibilityLabel="Clear filters"
+                testID="clear-filters"
+                hitSlop={8}
+                style={{ minHeight: theme.hitTarget.min, paddingHorizontal: theme.spacing.sm, justifyContent: 'center' }}
               >
-                <AppText variant="caption" style={{ color: heroInk.secondary }} testID="result-count">
-                  {filtered.length} record{filtered.length === 1 ? '' : 's'}
-                  {isFiltering ? ' shown' : ''}
-                </AppText>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-                  {shownNet !== 0 ? (
-                    <Money
-                      minor={shownNet}
-                      variant="amountCaption"
-                      tone="inherit"
-                      signed
-                      style={{ color: shownNet < 0 ? heroInk.negative : heroInk.accent }}
-                    />
-                  ) : null}
-                  {isFiltering ? (
-                    <Pressable
-                      onPress={clearFilters}
-                      accessibilityRole="button"
-                      accessibilityLabel="Clear filters"
-                      testID="clear-filters"
-                      style={{
-                        minHeight: theme.hitTarget.min,
-                        minWidth: theme.hitTarget.min,
-                        alignItems: 'flex-end',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <AppText variant="caption" style={{ color: heroInk.primary }}>Clear</AppText>
-                    </Pressable>
-                  ) : null}
-                </View>
-              </View>
+                <AppText variant="label" tone="brand">Clear</AppText>
+              </Pressable>
+            ) : null}
+            {shownNet !== 0 ? (
+              <Money minor={shownNet} variant="amountRow" tone={shownNet < 0 ? 'neutral' : 'income'} signed />
             ) : null}
           </View>
-        </HeroSurface>
+        ) : null}
       </View>
 
       <SectionList
@@ -226,63 +188,25 @@ export default function ActivityScreen() {
                 <Money
                   minor={section.net}
                   variant="amountCaption"
-                  tone={section.net < 0 ? 'expense' : 'income'}
+                  tone={section.net < 0 ? 'transfer' : 'income'}
                   signed
                 />
               ) : null
             }
           />
         )}
-        /*
-          Each day's rows read as ONE card: the first and last row carry the
-          radius and the rows between are divided by a hairline. A SectionList
-          cannot wrap its items in a container, so the card is assembled from
-          the rows themselves.
-        */
-        renderItem={({ item, index, section }) => {
-          const first = index === 0;
-          const last = index === section.data.length - 1;
-          return (
-            <View
-              style={{
-                backgroundColor: theme.colors.surface,
-                borderLeftWidth: theme.borderWidth.hairline,
-                borderRightWidth: theme.borderWidth.hairline,
-                borderTopWidth: first ? theme.borderWidth.hairline : 0,
-                borderBottomWidth: last ? theme.borderWidth.hairline : 0,
-                borderColor: theme.colors.border,
-                borderTopLeftRadius: first ? theme.radius.lg : 0,
-                borderTopRightRadius: first ? theme.radius.lg : 0,
-                borderBottomLeftRadius: last ? theme.radius.lg : 0,
-                borderBottomRightRadius: last ? theme.radius.lg : 0,
-                overflow: 'hidden',
-              }}
-            >
-              {first ? null : (
-                <View
-                  style={{
-                    height: 1,
-                    marginLeft: ICON_ROW_INSET,
-                    backgroundColor: theme.colors.border,
-                  }}
-                />
-              )}
-              <TransactionRow
-                row={item}
-                categoryName={item.category_id ? names.cat.get(item.category_id)?.name : undefined}
-                categoryIcon={item.category_id ? names.cat.get(item.category_id)?.icon : undefined}
-                categoryColor={item.category_id ? names.cat.get(item.category_id)?.color : undefined}
-                accountName={names.acc.get(item.account_id)}
-                counterAccountName={
-                  item.counter_account_id ? names.acc.get(item.counter_account_id) : undefined
-                }
-                onPress={() =>
-                  router.push({ pathname: '/transaction/[id]', params: { id: item.id } })
-                }
-              />
-            </View>
-          );
-        }}
+        renderItem={({ item }) => (
+          <TransactionRow
+            flush
+            row={item}
+            categoryName={item.category_id ? names.cat.get(item.category_id)?.name : undefined}
+            categoryIcon={item.category_id ? names.cat.get(item.category_id)?.icon : undefined}
+            categoryColor={item.category_id ? names.cat.get(item.category_id)?.color : undefined}
+            accountName={names.acc.get(item.account_id)}
+            counterAccountName={item.counter_account_id ? names.acc.get(item.counter_account_id) : undefined}
+            onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: item.id } })}
+          />
+        )}
       />
 
       {/*

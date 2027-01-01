@@ -8,7 +8,7 @@ import { Money } from '@/components/ui/Money';
 import { AccountCard } from '@/components/ui/AccountCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { HeroSurface, heroInk } from '@/components/ui/HeroSurface';
+import { HeroSurface } from '@/components/ui/HeroSurface';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { accountSummaries } from '@/services/finance/ledger';
@@ -62,17 +62,22 @@ export default function AccountsScreen() {
         sentence sat directly under the figure and competed with it.
       */}
       <HeroSurface>
-        <AppText variant="micro" style={{ color: heroInk.secondary }}>TOTAL BALANCE</AppText>
-        <Money
-          minor={total}
-          variant="amountHero"
-          tone="inherit"
-          style={{ color: total < 0 ? heroInk.negative : heroInk.primary }}
-        />
-        <AppText variant="caption" style={{ color: heroInk.secondary }}>
-          Across {active.length} active account{active.length === 1 ? '' : 's'}
-          {archived.length > 0 ? ` · ${archived.length} archived, not counted` : ''}
-        </AppText>
+        <View>
+          <AppText variant="label" style={{ color: theme.colors.onHeroMuted }}>All your money</AppText>
+          <Money
+            minor={total}
+            variant="amountHero"
+            tone="inherit"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+            style={{ color: total < 0 ? theme.colors.onHeroNegative : theme.colors.onHero }}
+          />
+          <AppText variant="caption" style={{ color: theme.colors.onHeroMuted }}>
+            In {active.length} account{active.length === 1 ? '' : 's'}
+            {archived.length > 0 ? `. ${archived.length} archived, not counted.` : ''}
+          </AppText>
+        </View>
       </HeroSurface>
 
       {/*

@@ -73,9 +73,9 @@ describe('composite rows announce as one item, not several', () => {
   const COMPOSITES = [
     'src/components/ui/TransactionRow.tsx',
     'src/components/ui/AccountCard.tsx',
-    'src/components/ui/GoalCard.tsx',
-    'src/components/ui/BudgetCard.tsx',
   ];
+  /** Rows that compose a shared one: the row is the node, they supply the label. */
+  const COMPOSED = ['src/components/ui/GoalCard.tsx', 'src/components/ui/LoanCard.tsx'];
 
   it.each(COMPOSITES)('%s is a single accessibility node', (file) => {
     const text = read(file);
@@ -83,7 +83,19 @@ describe('composite rows announce as one item, not several', () => {
     expect(text).toContain('accessibilityLabel={label}');
   });
 
-  it.each(COMPOSITES)('%s folds the amount into that label', (file) => {
+  it.each(['src/components/ui/RingRow.tsx', 'src/components/ui/FillRow.tsx'])('%s is a single accessibility node', (file) => {
+    const text = read(file);
+    expect(text).toContain('accessible\n');
+    expect(text).toContain('accessibilityLabel={label}');
+  });
+
+  it.each(COMPOSED)('%s hands its label to that row', (file) => {
+    const text = read(file);
+    expect(text).toContain('<RingRow');
+    expect(text).toContain('label={label}');
+  });
+
+  it.each([...COMPOSITES, ...COMPOSED])('%s folds the amount into that label', (file) => {
     // A bare <Money> inside a row is its own focus stop, and nothing ties the
     // amount it announces to the row it belongs to.
     expect(read(file)).toContain('useMoneyDescription');
@@ -95,13 +107,9 @@ describe('composite rows announce as one item, not several', () => {
     }
   });
 
-  it('marks a progress rail inside a composed card as decorative', () => {
-    // Otherwise the rail repeats the percentage the card just announced.
-    for (const file of ['src/components/ui/GoalCard.tsx', 'src/components/ui/BudgetCard.tsx']) {
-      expect(read(file)).toContain('<ProgressRail\n        decorative');
-    }
-    // And the standalone rails keep their own label.
-    expect(read('src/components/ui/ProgressRail.tsx')).toContain('accessibilityRole: \'progressbar\'');
+  it('says the percentage in words, since a ring is only a picture', () => {
+    expect(read('src/components/ui/GoalCard.tsx')).toContain('percent)} percent`');
+    expect(read('app/(tabs)/budget.tsx')).toContain('${percent} used.');
   });
 });
 

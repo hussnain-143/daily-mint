@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View, Pressable } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Screen } from '@/components/ui/Screen';
 import { AccountChips } from '@/components/ui/AccountChips';
@@ -12,7 +12,7 @@ import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ListCard } from '@/components/ui/ListCard';
 import { Money, useMoneyFormatter } from '@/components/ui/Money';
-import { ProgressRail } from '@/components/ui/ProgressRail';
+import { Ring, RingFigure } from '@/components/ui/Ring';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useToast } from '@/components/ui/Toast';
@@ -172,28 +172,29 @@ export default function LoanDetailScreen() {
 
   return (
     <Screen scroll>
-      <Card style={{ gap: theme.spacing.sm }}>
-        <AppText variant="micro" tone="secondary">
-          {settled ? 'SETTLED' : lent ? `${loan.person.toUpperCase()} OWES YOU` : `YOU OWE ${loan.person.toUpperCase()}`}
-        </AppText>
-        <Money minor={outstanding} variant="amountHero" />
-        <ProgressRail
-          percent={percent}
-          status={overdue ? 'over' : 'ok'}
-          height={10}
-          label={`${Math.round(percent)} percent repaid`}
-        />
-        <AppText variant="caption" tone="secondary">
-          <Money minor={repaid} variant="amountCaption" tone="inherit" /> of{' '}
-          <Money minor={principal} variant="amountCaption" tone="inherit" /> repaid
+      <Stack.Screen options={{ title: loan.person }} />
+      <View style={{ alignItems: 'center', gap: theme.spacing.sm }}>
+        <Ring
+          size={208}
+          thickness={20}
+          arcs={[{ percent, color: overdue ? theme.colors.expenseGraphic : theme.colors.accent }]}
+        >
+          <AppText variant="caption" tone="secondary">{settled ? 'Settled' : lent ? 'Owes you' : 'You owe'}</AppText>
+          <RingFigure minor={outstanding} width={138} max={52} />
+          <AppText variant="caption" tone="secondary">
+            of <Money minor={principal} variant="amountCaption" tone="inherit" />
+          </AppText>
+        </Ring>
+        <AppText variant="label" tone="secondary" style={{ textAlign: 'center' }}>
+          <Money minor={repaid} variant="amountRow" /> repaid, {Math.round(percent)}%
         </AppText>
         {loan.due_on && !settled ? (
-          <AppText variant="caption" tone={overdue ? 'error' : 'secondary'}>
+          <AppText variant="label" tone={overdue ? 'error' : 'secondary'}>
             {overdue ? 'Overdue: it was due' : 'Due'} {formatDate(loan.due_on)}
           </AppText>
         ) : null}
-        {loan.note ? <AppText variant="body">{loan.note}</AppText> : null}
-      </Card>
+        {loan.note ? <AppText variant="body" style={{ textAlign: 'center' }}>{loan.note}</AppText> : null}
+      </View>
 
       {active.length === 0 ? null : (
         <Card style={{ gap: theme.spacing.md }}>
@@ -210,7 +211,7 @@ export default function LoanDetailScreen() {
             />
           )}
           <AccountChips
-            label={moneyLeaves ? 'PAID FROM' : 'RECEIVED INTO'}
+            label={moneyLeaves ? 'Paid from' : 'Received into'}
             accounts={active}
             value={accountId}
             onChange={setAccountId}

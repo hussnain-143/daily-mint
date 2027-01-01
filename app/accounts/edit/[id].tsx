@@ -193,7 +193,7 @@ export default function EditAccountScreen() {
     height: theme.control.inputHeight,
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.md,
-    borderWidth: theme.borderWidth.hairline,
+    borderWidth: theme.borderWidth.thick,
     borderColor: theme.colors.borderStrong,
     color: theme.colors.textPrimary,
     ...theme.text.body,
@@ -203,13 +203,13 @@ export default function EditAccountScreen() {
     <Screen scroll>
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          NAME
+          Name
         </AppText>
         <TextInput
           value={name}
           onChangeText={setName}
           placeholder="Account name"
-          placeholderTextColor={theme.colors.textDisabled}
+          placeholderTextColor={theme.colors.textSecondary}
           accessibilityLabel="Account name"
           testID="account-name"
           style={inputStyle}
@@ -233,7 +233,7 @@ export default function EditAccountScreen() {
 
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          TYPE
+          Type
         </AppText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
           {TYPES.map((t) => {
@@ -266,7 +266,7 @@ export default function EditAccountScreen() {
 
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          OPENING BALANCE ({prefs.currency_code})
+          Opening balance ({prefs.currency_code})
         </AppText>
         <AppText variant="caption" tone="secondary">
           What this account started with — not what is in it today. Changing it moves every

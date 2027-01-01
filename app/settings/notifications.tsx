@@ -104,7 +104,7 @@ export default function NotificationSettingsScreen() {
       */}
       {!granted ? (
         <Card style={{ gap: theme.spacing.sm }}>
-          <AppText variant="micro" tone="secondary">PERMISSION NEEDED</AppText>
+          <AppText variant="micro" tone="secondary">Permission needed</AppText>
           <AppText variant="body">
             Daily Mint can remind you to record your spending, tell you when a
             budget is running out, and nudge you about savings.

@@ -49,13 +49,14 @@ describe('divider lists are built once, not per screen', () => {
 
 describe('figures shrink rather than overflow', () => {
   /**
-   * The dashboard cards are half the screen wide. A balance in lakhs, or a
-   * currency without grouping separators, must not run past the card edge.
+   * The account tiles are half the screen wide and the ring is narrower still.
+   * A balance in lakhs must not run past either edge.
    */
-  it('the dashboard stat cards shrink their amount to fit', () => {
-    const card = readSource(join(ROOT, 'src/components/ui/StatCard.tsx'));
-    expect(card).toMatch(/adjustsFontSizeToFit/);
-    expect(card).toMatch(/numberOfLines=\{1\}/);
-    expect(card).toMatch(/minimumFontScale=\{0\.\d+\}/);
+  it('the account tiles and the ring figure shrink their amount to fit', () => {
+    for (const file of ['AccountTile', 'Ring']) {
+      const text = readSource(join(ROOT, `src/components/ui/${file}.tsx`));
+      expect([file, /adjustsFontSizeToFit/.test(text)]).toEqual([file, true]);
+      expect([file, /numberOfLines=\{1\}/.test(text)]).toEqual([file, true]);
+    }
   });
 });

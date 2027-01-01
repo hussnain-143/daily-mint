@@ -11,9 +11,9 @@ import { usePreferencesStore } from '@/store/preferences';
 import type { ThemePreference } from '@/store/preferences';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { preferencesRepo } from '@/database/repositories/preferences';
-import { HeroSurface, Frost, heroInk } from '@/components/ui/HeroSurface';
+import { HeroSurface } from '@/components/ui/HeroSurface';
 import { LeafMark } from '@/components/ui/LeafMark';
-import { palette } from '@/theme/palette';
+import { resolveTile, type CategoryColorKey } from '@/domain/categoryIcons';
 
 const OPTIONS: { value: ThemePreference; label: string; icon: 'white-balance-sunny' | 'weather-night' | 'cellphone-cog' }[] = [
   { value: 'light', label: 'Light', icon: 'white-balance-sunny' },
@@ -29,12 +29,14 @@ const OPTIONS: { value: ThemePreference; label: string; icon: 'white-balance-sun
  */
 function NavRow({
   icon,
+  color,
   label,
   detail,
   onPress,
   testID,
 }: {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+  color: CategoryColorKey;
   label: string;
   detail: string;
   onPress: () => void;
@@ -59,15 +61,15 @@ function NavRow({
     >
       <View
         style={{
-          width: 40,
-          height: 40,
-          borderRadius: theme.radius.md,
+          width: 44,
+          height: 44,
+          borderRadius: 15,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: theme.colors.brandSubtle,
+          backgroundColor: resolveTile(color),
         }}
       >
-        <MaterialCommunityIcons name={icon} size={theme.iconSize.md} color={theme.colors.brand} />
+        <MaterialCommunityIcons name={icon} size={theme.iconSize.lg} color={theme.colors.onTile} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <AppText variant="bodyStrong" numberOfLines={1}>{label}</AppText>
@@ -156,28 +158,24 @@ export default function SettingsScreen() {
       */}
       <HeroSurface testID="settings-hero">
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.base }}>
-          <Frost strong style={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center', borderRadius: 20 }}>
-            <LeafMark size={40} tight color={palette.white} veinColor={palette.splashVia} accessibilityHidden />
-          </Frost>
-          <View style={{ flex: 1, gap: 2 }}>
-            <AppText variant="title2" style={{ color: heroInk.primary }}>Daily Mint</AppText>
-            <AppText variant="caption" style={{ color: heroInk.secondary }}>
+          <LeafMark size={54} tight color={theme.colors.heroMark} veinColor={theme.colors.hero} accessibilityHidden />
+          <View style={{ flex: 1 }}>
+            <AppText variant="title2" style={{ color: theme.colors.onHero }}>Daily Mint</AppText>
+            <AppText variant="caption" style={{ color: theme.colors.onHeroMuted }}>
               Version 0.1.0 · {currencyCode}
             </AppText>
           </View>
         </View>
-        <Frost style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, padding: theme.spacing.md }}>
-          <MaterialCommunityIcons name="shield-lock-outline" size={18} color={heroInk.accent} />
-          <AppText variant="caption" style={{ flex: 1, color: heroInk.primary }}>
-            Everything is stored on this device only. No account, nothing uploaded.
-          </AppText>
-        </Frost>
+        <AppText variant="label" style={{ color: theme.colors.onHero }}>
+          Everything stays on this phone. No account, nothing uploaded.
+        </AppText>
       </HeroSurface>
 
       <SectionHeader title="Your data" />
       <ListCard inset={ICON_ROW_INSET}>
         <NavRow
           icon="wallet-outline"
+          color="mint"
           label="Accounts"
           detail="Add, archive or restore where you keep money"
           onPress={() => router.push('/accounts')}
@@ -185,6 +183,7 @@ export default function SettingsScreen() {
         />
         <NavRow
           icon="hand-coin-outline"
+          color="yellow"
           label="Loans"
           detail="Money you lent or borrowed, and what is still owed"
           onPress={() => router.push('/loans')}
@@ -192,6 +191,7 @@ export default function SettingsScreen() {
         />
         <NavRow
           icon="shape-outline"
+          color="purple"
           label="Categories"
           detail="Rename, recolour or retire your categories"
           onPress={() => router.push('/categories')}
@@ -199,6 +199,7 @@ export default function SettingsScreen() {
         />
         <NavRow
           icon="bell-outline"
+          color="coral"
           label="Notifications"
           detail="Budget alerts, reminders and quiet hours"
           onPress={() => router.push('/settings/notifications')}
@@ -206,6 +207,7 @@ export default function SettingsScreen() {
         />
         <NavRow
           icon="database-arrow-down-outline"
+          color="blue"
           label="Backup and restore"
           detail="Save a copy of everything, or bring it back"
           onPress={() => router.push('/settings/data')}

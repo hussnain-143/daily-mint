@@ -171,7 +171,7 @@ export default function DataSettingsScreen() {
       </ListCard>
 
       <Card style={{ gap: theme.spacing.sm }}>
-        <AppText variant="micro" tone="secondary">BACKUP</AppText>
+        <AppText variant="micro" tone="secondary">Backup</AppText>
         <AppText variant="caption" tone="secondary">
           A backup is a single file containing your accounts, transactions,
           budgets, goals and loans. It does NOT contain your encryption key, so keep the
@@ -195,7 +195,7 @@ export default function DataSettingsScreen() {
       </Card>
 
       <Card style={{ gap: theme.spacing.sm }}>
-        <AppText variant="micro" tone="secondary">EXPORT</AppText>
+        <AppText variant="micro" tone="secondary">Export</AppText>
         <AppText variant="caption" tone="secondary">
           CSV opens in any spreadsheet. Amounts are plain numbers so the column
           adds up. A CSV cannot be restored — use a backup for that.
@@ -211,7 +211,7 @@ export default function DataSettingsScreen() {
       </Card>
 
       <Card style={{ gap: theme.spacing.xs }}>
-        <AppText variant="micro" tone="secondary">WHAT THIS DOES NOT DO</AppText>
+        <AppText variant="micro" tone="secondary">What this does not do</AppText>
         <AppText variant="caption" tone="secondary">
           Daily Mint never uploads your records. A backup goes wherever you send
           it with the share sheet, and nowhere else. There is no automatic cloud

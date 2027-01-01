@@ -50,32 +50,34 @@ export function AmountField({
   return (
     <View style={{ gap: theme.spacing.sm }}>
       <AppText variant="micro" tone="secondary">
-        {label.toUpperCase()} ({currencyCode})
+        {label} ({currencyCode})
       </AppText>
 
       <View
         style={{
-          minHeight: 56,
+          minHeight: 64,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
           paddingHorizontal: theme.spacing.md,
           borderRadius: theme.radius.md,
-          borderWidth: theme.borderWidth.hairline,
+          borderWidth: theme.borderWidth.thick,
           borderColor: error ? theme.colors.error : theme.colors.borderStrong,
-          backgroundColor: theme.colors.surfaceMuted,
         }}
         accessibilityLabel={`${label}: ${value === '' ? 'nothing entered' : value}`}
         testID={testID}
       >
         {digits === '' || parsed === null ? (
-          <AppText variant="title3" tone="secondary">{negative ? '-0' : '0'}</AppText>
+          <AppText variant="title1" tone="secondary">{negative ? '-0' : '0'}</AppText>
         ) : (
           /* Decimals once typed, whatever the display setting: hiding them
              stored 99.99 while the field read 99. */
           <Money
             minor={parsed}
-            variant="amountRow"
+            variant="amountLarge"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
             tone={negative ? 'expense' : 'neutral'}
             {...(digits.includes('.') ? { decimals: 'always' as const } : {})}
           />
@@ -105,6 +107,7 @@ export function AmountField({
         value={digits}
         onChange={(next) => onChange(negative ? `-${next}` : next)}
         minorUnits={currencyMinorUnits}
+        onCard
       />
 
       {helper ? (

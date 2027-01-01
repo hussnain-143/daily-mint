@@ -168,7 +168,7 @@ export default function LoanFormScreen() {
     height: theme.control.inputHeight,
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.md,
-    borderWidth: theme.borderWidth.hairline,
+    borderWidth: theme.borderWidth.thick,
     borderColor: theme.colors.borderStrong,
     color: theme.colors.textPrimary,
     ...theme.text.body,
@@ -184,13 +184,13 @@ export default function LoanFormScreen() {
         )}
         <View style={{ gap: theme.spacing.xs }}>
           <AppText variant="micro" tone="secondary">
-            {(existing?.direction ?? direction) === 'lent' ? 'WHO OWES YOU' : 'WHO YOU OWE'}
+            {(existing?.direction ?? direction) === 'lent' ? 'Who owes you' : 'Who you owe'}
           </AppText>
           <TextInput
             value={person}
             onChangeText={(v) => { setPerson(v); setError(null); }}
             placeholder="Name"
-            placeholderTextColor={theme.colors.textDisabled}
+            placeholderTextColor={theme.colors.textSecondary}
             accessibilityLabel="Person"
             testID="loan-person"
             maxLength={60}
@@ -208,7 +208,7 @@ export default function LoanFormScreen() {
             testID="loan-amount"
           />
           <AccountChips
-            label={lent ? 'PAID FROM' : 'RECEIVED INTO'}
+            label={lent ? 'Paid from' : 'Received into'}
             accounts={accounts}
             value={accountId}
             onChange={setAccountId}
@@ -216,7 +216,7 @@ export default function LoanFormScreen() {
             balance={balance}
           />
           <DateRow
-            label="DATE"
+            label="Date"
             value={occurredOn === todayIso() ? 'Today' : formatDate(occurredOn)}
             onPress={() => setPicking('date')}
             testID="loan-date"
@@ -226,19 +226,19 @@ export default function LoanFormScreen() {
 
       <Card style={{ gap: theme.spacing.md }}>
         <DateRow
-          label="DUE BACK (OPTIONAL)"
+          label="Due back (optional)"
           value={dueOn ? formatDate(dueOn) : 'No due date'}
           onPress={() => setPicking('due')}
           testID="loan-due"
           {...(dueOn ? { onClear: () => setDueOn(null) } : {})}
         />
         <View style={{ gap: theme.spacing.xs }}>
-          <AppText variant="micro" tone="secondary">NOTE (OPTIONAL)</AppText>
+          <AppText variant="micro" tone="secondary">Note (optional)</AppText>
           <TextInput
             value={note}
             onChangeText={setNote}
             placeholder="What was it for?"
-            placeholderTextColor={theme.colors.textDisabled}
+            placeholderTextColor={theme.colors.textSecondary}
             accessibilityLabel="Note"
             testID="loan-note"
             maxLength={200}

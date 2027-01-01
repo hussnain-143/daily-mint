@@ -125,7 +125,7 @@ export default function AdjustBalanceScreen() {
     height: theme.control.inputHeight,
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.md,
-    borderWidth: theme.borderWidth.hairline,
+    borderWidth: theme.borderWidth.thick,
     borderColor: error ? theme.colors.error : theme.colors.borderStrong,
     color: theme.colors.textPrimary,
     ...theme.text.body,
@@ -135,7 +135,7 @@ export default function AdjustBalanceScreen() {
     <Screen scroll>
       <Card style={{ gap: theme.spacing.xs }}>
         <AppText variant="micro" tone="secondary">
-          {account.name.toUpperCase()} — BALANCE NOW
+          {account.name} now
         </AppText>
         <Money minor={current} variant="amountHero" tone={current < 0 ? 'expense' : 'neutral'} />
         <AppText variant="caption" tone="secondary">
@@ -156,7 +156,7 @@ export default function AdjustBalanceScreen() {
           value={reason}
           onChangeText={setReason}
           placeholder="Why? (optional)"
-          placeholderTextColor={theme.colors.textDisabled}
+          placeholderTextColor={theme.colors.textSecondary}
           accessibilityLabel="Reason for the correction"
           testID="adjustment-reason"
           style={inputStyle}
@@ -170,7 +170,7 @@ export default function AdjustBalanceScreen() {
       {outcome?.kind === 'plan' ? (
         <Card style={{ gap: theme.spacing.xs }} testID="adjustment-preview">
           <AppText variant="micro" tone="secondary">
-            THIS RECORDS
+            This records
           </AppText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
             <Money

@@ -125,13 +125,13 @@ export default function NewGoalScreen() {
       {existing ? <Stack.Screen options={{ title: 'Edit goal' }} /> : null}
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          GOAL
+          Goal
         </AppText>
         <TextInput
           value={name}
           onChangeText={(v) => { setName(v); setError(null); }}
           placeholder="New laptop"
-          placeholderTextColor={theme.colors.textDisabled}
+          placeholderTextColor={theme.colors.textSecondary}
           accessibilityLabel="Goal name"
           testID="goal-name"
           style={inputStyle(theme)}
@@ -148,7 +148,7 @@ export default function NewGoalScreen() {
       {existing ? null : (
       <Card style={{ gap: theme.spacing.md }}>
         <AppText variant="micro" tone="secondary">
-          HOW TO TRACK IT
+          How to track it
         </AppText>
         {/*
           The two models are mutually exclusive and explained in plain words,
@@ -206,7 +206,7 @@ export default function NewGoalScreen() {
 
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          TARGET DATE
+          Target date
         </AppText>
         <View style={{ flexDirection: 'row', gap: theme.spacing.sm, alignItems: 'center' }}>
           <Button label="−1 mo" intent="secondary" onPress={() => setTargetDate((d) => addMonths(d ?? todayIso(), -1))} />
@@ -239,7 +239,7 @@ function inputStyle(theme: ReturnType<typeof useTheme>) {
     height: theme.control.inputHeight,
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.md,
-    borderWidth: theme.borderWidth.hairline,
+    borderWidth: theme.borderWidth.thick,
     borderColor: theme.colors.borderStrong,
     color: theme.colors.textPrimary,
     ...theme.text.body,

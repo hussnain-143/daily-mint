@@ -13,7 +13,6 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { projectPath, readSource } from '../source';
-import { greetingFor } from '@/components/ui/AppHeader';
 
 const ROOT = join(__dirname, '../..');
 const read = (rel: string) => readSource(join(ROOT, rel));
@@ -116,12 +115,10 @@ describe('layout rules are fixed in one place', () => {
 
 describe('the brand mark is used selectively', () => {
   it('appears on the dashboard only', () => {
-    expect(TABS).toContain("route.name === 'index'");
-    expect(TABS).toContain('<AppHeader\n              brand');
-    // Exactly one brand header in the whole app. Matched as a JSX PROP on
-    // AppHeader, not as the bare word — `theme.colors.brand` is everywhere.
-    const branded = (STACK + TABS).match(/<AppHeader\s+brand\b/g) ?? [];
-    expect(branded).toHaveLength(1);
+    // Exactly one brand header in the whole app, matched as a JSX prop on its
+    // own line, not as the bare word — `theme.colors.brand` is everywhere.
+    const branded = screenFiles().filter((f) => /<(Period|App)Header[^>]*\n\s+brand\n/.test(readSource(f)));
+    expect(branded.map((f) => projectPath(f))).toEqual(['/app/(tabs)/index.tsx']);
   });
 
   it('does not repeat the wordmark beside the mark', () => {
@@ -192,24 +189,5 @@ describe('the status bar is padded exactly once', () => {
 
   it('keeps the bottom inset, which nothing else pads for', () => {
     expect(read('src/components/ui/Screen.tsx')).toContain('paddingBottom: insets.bottom');
-  });
-});
-
-describe('greeting', () => {
-  it('reads correctly around the clock', () => {
-    expect(greetingFor(0)).toBe('Good evening');
-    expect(greetingFor(4)).toBe('Good evening');
-    expect(greetingFor(5)).toBe('Good morning');
-    expect(greetingFor(11)).toBe('Good morning');
-    expect(greetingFor(12)).toBe('Good afternoon');
-    expect(greetingFor(16)).toBe('Good afternoon');
-    expect(greetingFor(17)).toBe('Good evening');
-    expect(greetingFor(23)).toBe('Good evening');
-  });
-
-  it('covers every hour without a gap', () => {
-    for (let h = 0; h < 24; h++) {
-      expect(greetingFor(h)).toMatch(/^Good (morning|afternoon|evening)$/);
-    }
   });
 });

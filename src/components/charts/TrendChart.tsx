@@ -62,7 +62,7 @@ export function TrendChart({ points, height = 160 }: { points: PeriodPoint[]; he
                 y={plot - incomeH}
                 width={barW}
                 height={Math.max(0, incomeH)}
-                rx={2}
+                rx={Math.min(5, barW / 2)}
                 fill={theme.colors.incomeGraphic}
               />
               <Rect
@@ -70,7 +70,7 @@ export function TrendChart({ points, height = 160 }: { points: PeriodPoint[]; he
                 y={plot - expenseH}
                 width={barW}
                 height={Math.max(0, expenseH)}
-                rx={2}
+                rx={Math.min(5, barW / 2)}
                 fill={theme.colors.expenseGraphic}
               />
             </G>

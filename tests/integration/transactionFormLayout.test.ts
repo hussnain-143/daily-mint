@@ -16,6 +16,7 @@ import { readSource } from '../source';
 
 const ROOT = join(__dirname, '../..');
 const SOURCE = readSource(join(ROOT, 'app/transaction/new.tsx'));
+const PICKER = readSource(join(ROOT, 'src/components/ui/DatePicker.tsx'));
 
 /** Everything rendered inside the `showMore` disclosure. */
 function disclosureBlock(): string {
@@ -55,12 +56,11 @@ describe('the date is always visible and defaults to today', () => {
   });
 
   it('offers a way back to today', () => {
-    expect(SOURCE).toContain('testID="date-today"');
+    expect(PICKER).toContain('testID="pick-today"');
   });
 
-  it('refuses to step past today', () => {
-    expect(SOURCE).toContain('if (next <= todayIso()) setOccurredOn(next)');
-    expect(SOURCE).toContain('disabled={occurredOn >= todayIso()}');
+  it('refuses a date past today', () => {
+    expect(SOURCE).toContain('maxDate={todayIso()}');
   });
 });
 

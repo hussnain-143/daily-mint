@@ -163,7 +163,7 @@ export default function NewBudgetScreen() {
 
       {existing ? null : (
       <Card style={{ gap: theme.spacing.md }}>
-        <AppText variant="micro" tone="secondary">PERIOD</AppText>
+        <AppText variant="micro" tone="secondary">Period</AppText>
         <AppText variant="body">{formatPeriod(period, financialMonthStartDay)}</AppText>
         <Pressable
           onPress={() => setRepeat((v) => !v)}
@@ -197,12 +197,12 @@ export default function NewBudgetScreen() {
       )}
 
       <Card style={{ gap: theme.spacing.sm }}>
-        <AppText variant="micro" tone="secondary">NAME (OPTIONAL)</AppText>
+        <AppText variant="micro" tone="secondary">Name (optional)</AppText>
         <TextInput
           value={name}
           onChangeText={setName}
           placeholder="Monthly budget"
-          placeholderTextColor={theme.colors.textDisabled}
+          placeholderTextColor={theme.colors.textSecondary}
           accessibilityLabel="Budget name"
           testID="budget-name"
           maxLength={40}

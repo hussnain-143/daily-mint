@@ -21,7 +21,7 @@ import type { DayPoint } from '@/services/finance/reports';
 export function DailySpendChart({
   days,
   height = 150,
-  /** Dim days after this one — a period in progress has an unfinished tail. */
+  /** Days after this one are left out of the average. */
   today,
 }: {
   days: DayPoint[];
@@ -77,19 +77,14 @@ export function DailySpendChart({
         }
       >
         {/* The top of the scale, stated. Without it a tall bar means nothing. */}
-        <SvgText x={0} y={9} fontSize={9} fill={theme.colors.textSecondary}>
+        <SvgText x={0} y={10} fontSize={11} fontFamily={theme.fontFamily.medium} fill={theme.colors.textSecondary}>
           {money(max, { bare: true })}
         </SvgText>
-        <Line
-          x1={0} y1={padTop + plot} x2={width} y2={padTop + plot}
-          stroke={theme.colors.border} strokeWidth={1}
-        />
-
         {days.map((d, i) => {
           const full = (d.expense / max) * plot;
-          // Floored so a small day reads as "some", not "none".
-          const h = d.expense > 0 ? Math.max(3, full) : 0;
-          const future = today !== undefined && d.date > today;
+          // Floored so a small day reads as "some". A day with nothing keeps a
+          // dot on the baseline, so the days can still be counted.
+          const h = Math.max(d.expense > 0 ? 4 : 3, full);
           const peak = d.date === busiest.date;
           return (
             <Rect
@@ -98,10 +93,12 @@ export function DailySpendChart({
               y={padTop + plot - h}
               width={barW}
               height={h}
-              rx={1.5}
-              fill={theme.colors.expenseGraphic}
-              // The peak is solid; ordinary days are the same hue, quieter.
-              opacity={future ? 0.18 : peak ? 1 : 0.5}
+              rx={Math.min(barW, h) / 2}
+              fill={
+                d.expense <= 0
+                  ? theme.colors.progressTrack
+                  : peak ? theme.colors.expenseGraphic : theme.colors.accent
+              }
             />
           );
         })}
@@ -109,9 +106,10 @@ export function DailySpendChart({
         {average > 0 ? (
           <Line
             x1={0} y1={averageY} x2={width} y2={averageY}
-            stroke={theme.colors.brand}
-            strokeWidth={2}
-            strokeDasharray="5 3"
+            stroke={theme.colors.textSecondary}
+            strokeWidth={1.5}
+            strokeDasharray="2 5"
+            strokeLinecap="round"
           />
         ) : null}
 
@@ -120,7 +118,8 @@ export function DailySpendChart({
             key={d.date}
             x={days.indexOf(d) * slot + slot / 2}
             y={height - 5}
-            fontSize={9}
+            fontSize={11}
+            fontFamily={theme.fontFamily.medium}
             textAnchor="middle"
             fill={theme.colors.textSecondary}
           >
@@ -131,7 +130,7 @@ export function DailySpendChart({
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: theme.spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, flex: 1 }}>
-          <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: theme.colors.brand }} />
+          <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: theme.colors.textSecondary }} />
           <AppText variant="caption" tone="secondary">Average</AppText>
           <Money minor={average} variant="amountCaption" />
         </View>

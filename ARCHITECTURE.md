@@ -163,6 +163,6 @@ The UI offers restore instead.
   "explicitly undefined", which is real, but in React every optional prop passed
   down from another optional prop trips it and the fix is noise rather than a
   caught bug. The rest of `strict` is on, plus `noUncheckedIndexedAccess`.
-- Inter is imported by **per-weight subpath**. The package-root barrel import
+- Outfit is imported by **per-weight subpath**. The package-root barrel import
   pulls all 18 weights because the bundler cannot tree-shake `require()`d font
   assets — that shipped 5.9 MB of fonts instead of 1.31 MB.

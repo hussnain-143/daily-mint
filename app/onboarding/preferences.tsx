@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
-import { PageStatusBar, Screen } from '@/components/ui/Screen';
+import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -52,7 +52,6 @@ export default function PreferencesScreen() {
 
   return (
     <Screen scroll topInset>
-      <PageStatusBar />
       <StepDots step={2} total={3} />
       <AppText variant="title1">Set up your money</AppText>
       <AppText variant="body" tone="secondary">
@@ -61,7 +60,7 @@ export default function PreferencesScreen() {
 
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          CURRENCY
+          Currency
         </AppText>
         {CURRENCIES.map((c) => {
           const active = c.code === code;
@@ -99,7 +98,7 @@ export default function PreferencesScreen() {
 
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          FINANCIAL MONTH STARTS
+          Financial month starts
         </AppText>
         <AppText variant="caption" tone="secondary">
           If you are paid mid-month, set this to your pay day so budgets line up

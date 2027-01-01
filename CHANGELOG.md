@@ -19,6 +19,9 @@ released or tested on a physical device.**
 - Savings goals: earmark and linked-account models, never mixed
 - Expenses choose which budgets they count towards, one or several
 - Loans: money lent or borrowed, with part repayments and due dates
+- "Day Ring" design across every screen, by day and by night: a ring for what is
+  safe to spend today, rows that fill as a budget is used, a dock with Add at its
+  end, and a calendar with Yesterday and Today in one tap
 - Reports: trends, category analysis, savings rate, monthly summary
 - Backup and restore with full validation and atomic rollback
 - CSV export with formula-injection protection

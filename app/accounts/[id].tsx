@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
@@ -10,7 +10,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { TransactionRow } from '@/components/ui/TransactionRow';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { ListCard } from '@/components/ui/ListCard';
+import { ListCard, ICON_ROW_INSET } from '@/components/ui/ListCard';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
@@ -91,11 +91,12 @@ export default function AccountDetailScreen() {
 
   return (
     <Screen scroll>
+      <Stack.Screen options={{ title: account.name }} />
       <Card style={{ gap: theme.spacing.xs }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-          <CategoryIcon icon={account.icon} color={account.color} size={32} />
+          <CategoryIcon icon={account.icon} color={account.color} />
           <AppText variant="micro" tone="secondary" style={{ flex: 1 }}>
-            BALANCE
+            Balance
           </AppText>
           {/* Archived is a state the user needs to see here, not only in a caption. */}
           {archived ? (
@@ -107,24 +108,24 @@ export default function AccountDetailScreen() {
                 backgroundColor: theme.colors.surfaceMuted,
               }}
             >
-              <AppText variant="micro" tone="secondary">ARCHIVED</AppText>
+              <AppText variant="micro" tone="secondary">Archived</AppText>
             </View>
           ) : null}
         </View>
         <Money minor={balance} variant="amountHero" tone={balance < 0 ? 'expense' : 'neutral'} />
         <AppText variant="caption" tone="secondary">
-          {account.name} · opened with{' '}
+          Opened with{' '}
           <Money minor={account.opening_balance} variant="amountCaption" tone="inherit" bare />
         </AppText>
       </Card>
 
       <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
         <Card style={{ flex: 1, gap: 2 }}>
-          <AppText variant="micro" tone="secondary">MONEY IN</AppText>
+          <AppText variant="micro" tone="secondary">Money in</AppText>
           <Money minor={flow.income} tone="income" variant="amountMedium" signed />
         </Card>
         <Card style={{ flex: 1, gap: 2 }}>
-          <AppText variant="micro" tone="secondary">MONEY OUT</AppText>
+          <AppText variant="micro" tone="secondary">Money out</AppText>
           <Money minor={flow.netExpense} tone="expense" variant="amountMedium" />
         </Card>
       </View>
@@ -155,7 +156,7 @@ export default function AccountDetailScreen() {
           />
         </Card>
       ) : (
-        <ListCard inset={theme.spacing.base + 40 + theme.spacing.md}>
+        <ListCard inset={ICON_ROW_INSET}>
           {rows.slice(0, HISTORY_LIMIT).map((r) => (
             <TransactionRow
               key={r.id}

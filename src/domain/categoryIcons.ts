@@ -42,7 +42,7 @@ export const CATEGORY_ICONS = {
   // --- Home & bills --------------------------------------------------------
   home:          'home-outline',
   rent:          'home-city-outline',
-  bills:         'receipt',
+  bills:         'receipt-text-outline',
   electricity:   'lightning-bolt-outline',
   gas:           'fire',
   waterBill:     'water-outline',
@@ -204,6 +204,26 @@ export const CATEGORY_COLORS = {
 } as const;
 
 export type CategoryColorKey = keyof typeof CATEGORY_COLORS;
+
+/** The soft version of each, behind a dark glyph. The same in both themes. */
+export const TILE_COLORS: Record<CategoryColorKey, string> = {
+  green:  palette.tileGreen,
+  mint:   palette.tileMint,
+  teal:   palette.tileTeal,
+  blue:   palette.tileBlue,
+  indigo: palette.tileIndigo,
+  purple: palette.tilePurple,
+  pink:   palette.tilePink,
+  coral:  palette.tileCoral,
+  orange: palette.tileOrange,
+  yellow: palette.tileYellow,
+  brown:  palette.tileBrown,
+  slate:  palette.tileSlate,
+};
+
+export function resolveTile(key: string | null | undefined): string {
+  return TILE_COLORS[(key ?? '') as CategoryColorKey] ?? TILE_COLORS[DEFAULT_COLOR];
+}
 
 export const DEFAULT_COLOR: CategoryColorKey = 'slate';
 

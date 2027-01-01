@@ -122,24 +122,14 @@ export default function NewAccountScreen() {
 
   return (
     <Screen scroll>
-      <Card>
-        <IconColorPicker
-          icon={icon}
-          color={color}
-          onChangeIcon={setIcon}
-          onChangeColor={setColor}
-          testIDPrefix="account"
-        />
-      </Card>
-
       <Card style={{ gap: theme.spacing.md }}>
         <View style={{ gap: theme.spacing.xs }}>
-          <AppText variant="micro" tone="secondary">NAME</AppText>
+          <AppText variant="micro" tone="secondary">Name</AppText>
           <TextInput
             value={name}
             onChangeText={(v) => { setName(v); setErrors({}); }}
             placeholder="Meezan Bank"
-            placeholderTextColor={theme.colors.textDisabled}
+            placeholderTextColor={theme.colors.textSecondary}
             accessibilityLabel="Account name"
             testID="account-name"
             autoFocus
@@ -155,7 +145,7 @@ export default function NewAccountScreen() {
         </View>
 
         <View style={{ gap: theme.spacing.xs }}>
-          <AppText variant="micro" tone="secondary">TYPE</AppText>
+          <AppText variant="micro" tone="secondary">Type</AppText>
           <View style={{ flexDirection: 'row', gap: theme.spacing.sm, flexWrap: 'wrap' }}>
             {TYPES.map((t) => {
               const active = t.value === type;
@@ -202,6 +192,16 @@ export default function NewAccountScreen() {
             <AppText variant="caption" tone="error">{errors.openingBalance}</AppText>
           ) : null}
         </View>
+      </Card>
+
+      <Card>
+        <IconColorPicker
+          icon={icon}
+          color={color}
+          onChangeIcon={setIcon}
+          onChangeColor={setColor}
+          testIDPrefix="account"
+        />
       </Card>
 
       {errors.form ? (

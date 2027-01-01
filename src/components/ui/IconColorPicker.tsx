@@ -5,7 +5,7 @@ import { IconGrid } from './IconGrid';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
   COLOR_KEYS,
-  CATEGORY_COLORS,
+  TILE_COLORS,
   type CategoryIconKey,
   type CategoryColorKey,
 } from '@/domain/categoryIcons';
@@ -49,7 +49,7 @@ export function IconColorPicker({
 
       <View style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          ICON
+          Icon
         </AppText>
         {/* ICON_KEYS used to be laid out here as one horizontal strip; the
             grouped grid replaced it once the catalogue passed a hundred. */}
@@ -58,7 +58,7 @@ export function IconColorPicker({
 
       <View style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          COLOUR
+          Colour
         </AppText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
           {COLOR_KEYS.map((key) => {
@@ -86,7 +86,7 @@ export function IconColorPicker({
                     width: 28,
                     height: 28,
                     borderRadius: theme.radius.pill,
-                    backgroundColor: CATEGORY_COLORS[key],
+                    backgroundColor: TILE_COLORS[key],
                   }}
                 />
               </Pressable>

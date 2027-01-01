@@ -8,7 +8,7 @@ import { IconGrid } from './IconGrid';
 import { SegmentedControl } from './SegmentedControl';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
-  COLOR_KEYS, CATEGORY_COLORS,
+  COLOR_KEYS, TILE_COLORS,
   type CategoryIconKey, type CategoryColorKey,
 } from '@/domain/categoryIcons';
 import type { CategoryKind } from '@/domain/transaction';
@@ -56,19 +56,19 @@ export function CategoryEditor({
   return (
     <>
       <Card style={{ alignItems: 'center', gap: theme.spacing.sm }}>
-        <AppText variant="micro" tone="secondary">PREVIEW</AppText>
+        <AppText variant="micro" tone="secondary">Preview</AppText>
         <CategoryIcon icon={icon} color={color} size={64} />
         <AppText variant="title3">{name.trim() || 'New category'}</AppText>
       </Card>
 
       <Card style={{ gap: theme.spacing.md }}>
         <View style={{ gap: theme.spacing.xs }}>
-          <AppText variant="micro" tone="secondary">NAME</AppText>
+          <AppText variant="micro" tone="secondary">Name</AppText>
           <TextInput
             value={name}
             onChangeText={setName}
             placeholder="Coffee"
-            placeholderTextColor={theme.colors.textDisabled}
+            placeholderTextColor={theme.colors.textSecondary}
             accessibilityLabel="Category name"
             testID="category-name"
             maxLength={40}
@@ -76,7 +76,7 @@ export function CategoryEditor({
               height: theme.control.inputHeight,
               paddingHorizontal: theme.spacing.md,
               borderRadius: theme.radius.md,
-              borderWidth: theme.borderWidth.hairline,
+              borderWidth: theme.borderWidth.thick,
               borderColor: error ? theme.colors.error : theme.colors.borderStrong,
               color: theme.colors.textPrimary,
               ...theme.text.body,
@@ -91,19 +91,19 @@ export function CategoryEditor({
           </AppText>
         ) : (
           <View style={{ gap: theme.spacing.xs }}>
-            <AppText variant="micro" tone="secondary">TYPE</AppText>
+            <AppText variant="micro" tone="secondary">Type</AppText>
             <SegmentedControl segments={KINDS} value={kind} onChange={setKind} testIDPrefix="kind" />
           </View>
         )}
       </Card>
 
       <Card style={{ gap: theme.spacing.md }}>
-        <AppText variant="micro" tone="secondary">ICON</AppText>
+        <AppText variant="micro" tone="secondary">Icon</AppText>
         <IconGrid value={icon} color={color} onChange={setIcon} testIDPrefix="icon" />
       </Card>
 
       <Card style={{ gap: theme.spacing.md }}>
-        <AppText variant="micro" tone="secondary">COLOUR</AppText>
+        <AppText variant="micro" tone="secondary">Colour</AppText>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
             {COLOR_KEYS.map((key) => {
@@ -131,7 +131,7 @@ export function CategoryEditor({
                       width: 28,
                       height: 28,
                       borderRadius: theme.radius.pill,
-                      backgroundColor: CATEGORY_COLORS[key],
+                      backgroundColor: TILE_COLORS[key],
                     }}
                   />
                 </Pressable>

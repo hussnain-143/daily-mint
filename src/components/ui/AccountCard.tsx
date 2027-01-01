@@ -49,13 +49,11 @@ export function AccountCard({
         gap: theme.spacing.md,
         padding: theme.spacing.base,
         borderRadius: theme.radius.lg,
-        borderWidth: theme.borderWidth.hairline,
-        borderColor: theme.colors.border,
         backgroundColor: pressed ? theme.colors.surfacePressed : theme.colors.surface,
       })}
     >
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <CategoryIcon icon={account.icon} color={account.color} size={40} muted={archived} />
+        <CategoryIcon icon={account.icon} color={account.color} size={44} muted={archived} />
       </View>
 
       <View

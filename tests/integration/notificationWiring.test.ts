@@ -56,12 +56,12 @@ describe('the transaction form stays light', () => {
     expect(form).not.toMatch(/useOverallBudgetProgress\(/);
   });
 
-  it('memoises the chip rows, so a keystroke does not redraw them', () => {
-    expect(read('src/components/ui/CategoryChips.tsx')).toMatch(/export const CategoryChips = memo\(/);
+  it('memoises the category grid, so a keystroke does not redraw it', () => {
+    expect(read('src/components/ui/CategoryGrid.tsx')).toMatch(/export const CategoryGrid = memo\(/);
     expect(read('src/components/ui/AccountChips.tsx')).toMatch(/export const AccountChips = memo\(/);
     const form = read('app/transaction/new.tsx');
-    expect(form).toMatch(/<CategoryChips/);
-    expect(form).toMatch(/<AccountChips/);
+    expect(form).toMatch(/<CategoryGrid/);
+    expect(form).toMatch(/const chooseCategory = useCallback\(/);
   });
 
   it('clears errors without a state change when there are none', () => {

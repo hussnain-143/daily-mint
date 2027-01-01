@@ -107,47 +107,38 @@ Source of truth: `src/theme/palette.ts` (raw values) → `src/theme/colors.ts`
 (semantic tokens). **No hex value may appear anywhere else in the codebase.**
 Components consume semantic tokens only.
 
-### Light
+### "Day Ring"
 
-| Token | Value | | Token | Value |
-|---|---|---|---|---|
-| `background` | `#F8F9F7` | | `brand` | `#176B4D` |
-| `surface` | `#FFFFFF` | | `accent` | `#B8E6CE` |
-| `textPrimary` | `#18211D` | | `income` | `#208157` |
-| `textSecondary` | `#69756F` | | `expense` | `#AD5A4F` |
-| `border` | `#E7ECE8` | | `transfer` | `#69756F` |
+A cream page, one mint block that carries the answer, and small blocks of
+butter, coral, sky and lilac that tell things apart. Night is the same layout,
+not an inversion: the block becomes deep green, because pale colour that large
+glares in the dark.
 
-### Dark
+| Token | Day | Night | Used for |
+|---|---|---|---|
+| `background` | `#F5F3EC` | `#0A1511` | The page |
+| `surface` | `#FFFFFF` | `#13231C` | Cards, rows, keys |
+| `textPrimary` | `#0B2A20` | `#EEF8F3` | Text |
+| `textSecondary` | `#4E675C` | `#9DB4A9` | Supporting text |
+| `action` | `#0B2A20` | `#5FF0B0` | The main button |
+| `brand` | `#0B6B4B` | `#5FF0B0` | Links, secondary buttons |
+| `accent` | `#1FA876` | `#5FF0B0` | Rings and marks |
+| `hero` | `#8FE8C0` | `#12382A` | The block that carries the answer |
+| `dock` | `#0B2A20` | `#1A2E25` | The tab bar |
+| `add` | `#8FE8C0` | `#8FE8C0` | The + at the end of the dock |
+| `income` | `#0B6B4B` | `#5FF0B0` | Money in |
+| `expense` | `#B23A22` | `#FF9C84` | Money out |
+| `transfer` | `#4E675C` | `#9DB4A9` | Money moved |
+| `warning` | `#8A5A00` | `#FFD36E` | Close to a limit |
+| `error` | `#B3261E` | `#FF8F8F` | Something failed |
+| `fillMint` | `#8FE8C0` | `#1E5B45` | Filling rows and coloured cards |
+| `fillCoral` | `#FFC3B3` | `#6B3527` | Filling rows and coloured cards |
+| `fillButter` | `#FFE2A0` | `#5E4A17` | Filling rows and coloured cards |
+| `fillSky` | `#C5E0FF` | `#24476B` | Filling rows and coloured cards |
+| `fillLilac` | `#DCD0FF` | `#43367A` | Filling rows and coloured cards |
 
-| Token | Value | | Token | Value |
-|---|---|---|---|---|
-| `background` | `#111713` | | `brand` | `#79CBA3` |
-| `surface` | `#19221C` | | `accent` | `#B8E6CE` |
-| `surfaceElevated` | `#202B24` | | `income` | `#64C995` |
-| `textPrimary` | `#F2F6F3` | | `expense` | `#F18B7D` |
-| `textSecondary` | `#A2B0A7` | | `transfer` | `#A2B0A7` |
-
-### Accessibility corrections applied
-
-Four light-theme semantic colours from the original brief failed WCAG AA for
-normal text — and they are exactly the colours used on transaction amounts, the
-most important text in the app. They were darkened until each cleared 4.5:1
-against `#F8F9F7` (the worse of the two light grounds). Hue preserved;
-only lightness moved.
-
-| Token | Brief | Corrected | Was | Now |
-|---|---|---|---|---|
-| `income` | `#279C69` | **`#208157`** | 3.47 ✕ | 4.58 ✓ |
-| `expense` | `#E47768` | **`#AD5A4F`** | 2.94 ✕ | 4.57 ✓ |
-| `warning` | `#D6A348` | **`#8F6D30`** | 2.28 ✕ | 4.52 ✓ |
-| `error` | `#D9534F` | **`#C34B47`** | 3.96 ✕ | 4.50 ✓ |
-
-The brief's brighter values are retained as `*Graphic` tokens for **non-text use
-only** — chart fills, progress rails, icon glyphs ≥24px. Two of those also
-needed a nudge to clear the 3:1 non-text bar: `expenseGraphic` `#E47768 → #D97163`
-and `warningGraphic` `#D6A348 → #B2873C`.
-
-The dark theme needed no changes — all pairings measured 6.3–16.7:1.
+Category and account icons sit on a soft `tile*` colour with a dark glyph, the
+same in both themes. Chart marks use the stronger `category*` colours.
 
 ### Transfers are neutral, always
 
@@ -161,7 +152,7 @@ This is a correctness rule, not a style preference.
 npm run check:contrast
 ```
 
-Parses the real token files and asserts 40 pairings. Exits non-zero on failure,
+Parses the real token files and asserts every text and mark pairing in both themes. Exits non-zero on failure,
 so CI blocks regressions. Decorative tokens (`border`, `progressTrack`) are
 reported as informational and do not gate — WCAG 1.4.11 governs content needed
 to *understand* the interface, and a hairline divider is not that.
@@ -170,9 +161,9 @@ to *understand* the interface, and a hairline divider is not that.
 
 ## 5. Typography
 
-**Inter**, one family, self-hosted via `expo-font`. Never a web font URL — the
-app must render identically in airplane mode. SF Pro is not bundled: it cannot
-be licensed cross-platform.
+**Outfit**, one family, self-hosted via `expo-font`. Never a web font URL — the
+app must render identically in airplane mode. Labels are sentence case; nothing
+in the app is set in capitals.
 
 ### Tabular numerals are mandatory
 
@@ -182,11 +173,11 @@ scan; with tabular digits the decimal points align. This is enforced
 structurally — `<Money>` is the only sanctioned way to render an amount, so it
 cannot be forgotten.
 
-**Text ramp:** `display 34/40` · `title1 28/34` · `title2 22/28` · `title3 20/24` ·
-`body 16/24` · `bodyStrong 16/24` · `label 14/20` · `caption 12/16` · `micro 11/14`
+**Text ramp:** `display 38/44` · `title1 30/36` · `title2 23/29` · `title3 19/24` ·
+`body 16/23` · `bodyStrong 17/24` · `label 15/20` · `caption 13/18` · `micro 13/18`
 
-**Numeric ramp** (separate on purpose): `amountHero 34` · `amountLarge 28` ·
-`amountMedium 20` · `amountRow 17` · `amountCaption 13` — all tabular.
+**Numeric ramp** (separate on purpose): `amountHero 44` · `amountLarge 31` ·
+`amountMedium 22` · `amountRow 17` · `amountCaption 13` — all tabular.
 
 **Dynamic Type ceiling:** text 1.8× · amounts 1.4×. Amounts are capped lower
 because a row shares a line with its label; long labels wrap instead.
@@ -197,11 +188,11 @@ because a row shares a line with its label; long labels wrap instead.
 
 **8-point grid.** `xs 4` is the only half-step. `sm 8 · md 12 · base 16 · lg 24 · xl 32 · xxl 40 · xxxl 56`
 
-**Radius:** `sm 6` chips · `md 10` inputs/buttons · `lg 14` cards · `xl 20` sheets · `pill 999`
+**Radius:** `sm 10` badges · `md 16` inputs · `lg 22` cards and tiles · `xl 28` sheets · `xxl 38` the Home block · `pill 999` buttons and the dock
 
-**Elevation is restrained by design.** Surfaces separate by **border and tone,
-not shadow**. Shadows are reserved for genuinely floating things — bottom sheets
-and the FAB. Stacked card shadows are the fastest way to make a finance app look
+**Elevation is restrained by design.** Surfaces separate by **tone, not
+shadow**. Shadows are reserved for genuinely floating things — bottom sheets and
+the dock. Stacked card shadows are the fastest way to make a finance app look
 cheap.
 
 **Touch targets: 48dp minimum everywhere.** Material asks 48dp, iOS HIG asks

@@ -6,9 +6,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { LeafMark } from '@/components/ui/LeafMark';
 import { StepDots } from '@/components/ui/StepDots';
-import { LinearGradient } from 'expo-linear-gradient';
-import { HERO_STOPS, heroInk, Frost } from '@/components/ui/HeroSurface';
-import { palette } from '@/theme/palette';
+import { resolveTile, type CategoryColorKey } from '@/domain/categoryIcons';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
@@ -22,19 +20,20 @@ import { useTheme } from '@/theme/ThemeProvider';
 const CLAIMS: {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   label: string;
+  color: CategoryColorKey;
 }[] = [
-  { icon: 'swap-vertical', label: 'Money in and out' },
-  { icon: 'chart-donut', label: 'Budgets and goals' },
-  { icon: 'cellphone-lock', label: 'Private to this device' },
+  { icon: 'swap-vertical', label: 'Money in and out', color: 'yellow' },
+  { icon: 'chart-donut', label: 'Budgets and goals', color: 'coral' },
+  { icon: 'cellphone-lock', label: 'Private to this device', color: 'blue' },
 ];
 
-/** A claim's glyph in a frosted tile. Module scope, so it is not recreated per render. */
-function ClaimIcon({ icon }: { icon: (typeof CLAIMS)[number]['icon'] }) {
+/** A claim's glyph on its tile. Module scope, so it is not recreated per render. */
+function ClaimIcon({ icon, color }: { icon: (typeof CLAIMS)[number]['icon']; color: CategoryColorKey }) {
   const theme = useTheme();
   return (
-    <Frost style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: theme.radius.md }}>
-      <MaterialCommunityIcons name={icon} size={20} color={heroInk.accent} />
-    </Frost>
+    <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 15, backgroundColor: resolveTile(color) }}>
+      <MaterialCommunityIcons name={icon} size={24} color={theme.colors.onTile} />
+    </View>
   );
 }
 
@@ -55,20 +54,7 @@ export default function WelcomeScreen() {
   const router = useRouter();
 
   return (
-    <Screen topInset style={{ backgroundColor: palette.splashFrom }}>
-      {/*
-        The splash's gradient continues straight into this screen, so the
-        hand-off from the opening animation to the first real screen is a
-        change of content, not a change of world.
-      */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={[...HERO_STOPS]}
-        locations={[0, 0.55, 1]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ position: 'absolute', top: -200, right: 0, bottom: 0, left: 0 }}
-      />
+    <Screen topInset ground={theme.colors.hero}>
       {/*
         At the TOP, matching steps 2 and 3. It previously sat just above the
         button here and at the top of the other two, so the indicator jumped
@@ -90,25 +76,17 @@ export default function WelcomeScreen() {
         }}
       >
         <View style={{ alignItems: 'center', gap: theme.spacing.base }}>
-          <Frost strong style={{ width: 124, height: 124, alignItems: 'center', justifyContent: 'center', borderRadius: 36 }}>
-            <LeafMark
-              size={96}
-              tight
-              color={palette.white}
-              veinColor={palette.splashVia}
-              accessibilityHidden
-            />
-          </Frost>
-          <AppText variant="display" style={{ textAlign: 'center', color: heroInk.primary }}>
+          <LeafMark size={132} tight color={theme.colors.heroMark} veinColor={theme.colors.hero} accessibilityHidden />
+          <AppText variant="display" style={{ textAlign: 'center', color: theme.colors.onHero }}>
             Daily Mint
           </AppText>
         </View>
 
         <View style={{ alignItems: 'center', gap: theme.spacing.sm }}>
-          <AppText variant="title2" style={{ textAlign: 'center', color: heroInk.primary }}>
+          <AppText variant="title2" style={{ textAlign: 'center', color: theme.colors.onHero }}>
             Take control of your money.
           </AppText>
-          <AppText variant="body" style={{ textAlign: 'center', color: heroInk.secondary }}>
+          <AppText variant="body" style={{ textAlign: 'center', color: theme.colors.onHeroMuted }}>
             Track your income, manage spending and build better financial habits — all
             privately on your device.
           </AppText>
@@ -126,7 +104,7 @@ export default function WelcomeScreen() {
           unrelated lines.
         */}
         <View style={{ alignSelf: 'center', gap: theme.spacing.md }}>
-          {CLAIMS.map(({ icon, label }) => (
+          {CLAIMS.map(({ icon, label, color }) => (
             <View
               key={label}
               style={{
@@ -135,24 +113,20 @@ export default function WelcomeScreen() {
                 gap: theme.spacing.md,
               }}
             >
-              <ClaimIcon icon={icon} />
-              <AppText variant="body" style={{ color: heroInk.primary }}>{label}</AppText>
+              <ClaimIcon icon={icon} color={color} />
+              <AppText variant="body" style={{ color: theme.colors.onHero }}>{label}</AppText>
             </View>
           ))}
         </View>
       </View>
 
-      {/* White on the gradient: the one button on the screen should be the
-          brightest thing on it. */}
       <Button
         label="Get Started"
         block
         testID="get-started"
         onPress={() => router.push('/onboarding/preferences')}
-        style={{ backgroundColor: palette.white }}
-        labelColor={palette.splashFrom}
       />
-      <AppText variant="caption" style={{ textAlign: 'center', color: heroInk.secondary }}>
+      <AppText variant="caption" style={{ textAlign: 'center', color: theme.colors.onHeroMuted }}>
         No account needed. Nothing leaves this device.
       </AppText>
     </Screen>

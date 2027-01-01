@@ -7,10 +7,10 @@ import { useFonts } from 'expo-font';
 // pulls in all 18 weights (including italics) because the bundler cannot
 // tree-shake require()'d font assets — that shipped 5.9 MB of fonts instead of
 // the 1.3 MB we actually use. Verified by counting .ttf files in the export.
-import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
-import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
-import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
-import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { Outfit_400Regular } from '@expo-google-fonts/outfit/400Regular';
+import { Outfit_500Medium } from '@expo-google-fonts/outfit/500Medium';
+import { Outfit_600SemiBold } from '@expo-google-fonts/outfit/600SemiBold';
+import { Outfit_700Bold } from '@expo-google-fonts/outfit/700Bold';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 import { AppHeader } from '@/components/ui/AppHeader';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
@@ -21,7 +21,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { NotificationScheduler } from '@/components/NotificationScheduler';
 
 // Hold the splash until fonts are ready, so the first frame is never the
-// serif fallback. Text reflowing from serif to Inter is a visible flash.
+// serif fallback. Text reflowing from serif to Outfit is a visible flash.
 void SplashScreen.preventAutoHideAsync();
 
 function RootNavigator() {
@@ -29,9 +29,8 @@ function RootNavigator() {
 
   return (
     <>
-      {/* Light in both themes: the status bar sits over the header's green
-          gradient band, never over the page ground. */}
-      <StatusBar style="light" />
+      {/* The header takes the page's own colour, so the icons follow the theme. */}
+      <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           /*
@@ -94,10 +93,10 @@ function RootNavigator() {
 export default function RootLayout() {
   // Bundled, not fetched: the app must render identically in airplane mode.
   const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
+    Outfit_400Regular,
+    Outfit_500Medium,
+    Outfit_600SemiBold,
+    Outfit_700Bold,
   });
 
   /*

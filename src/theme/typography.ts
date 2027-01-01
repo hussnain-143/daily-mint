@@ -3,7 +3,7 @@ import { Platform, type TextStyle } from 'react-native';
 /**
  * Daily Mint typography.
  *
- * One family (Inter), self-hosted via expo-font — never a web font URL, because
+ * One family (Outfit), self-hosted via expo-font — never a web font URL, because
  * the app must render identically in airplane mode.
  *
  * The decisive rule here is TABULAR NUMERALS on every monetary value. With
@@ -13,10 +13,10 @@ import { Platform, type TextStyle } from 'react-native';
  * render an amount, and it always applies `numeric`.
  */
 export const fontFamily = {
-  regular:  'Inter_400Regular',
-  medium:   'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
-  bold:     'Inter_700Bold',
+  regular:  'Outfit_400Regular',
+  medium:   'Outfit_500Medium',
+  semibold: 'Outfit_600SemiBold',
+  bold:     'Outfit_700Bold',
 } as const;
 
 /**
@@ -41,15 +41,16 @@ type Variant = TextStyle & { fontFamily: string; fontSize: number; lineHeight: n
 
 /** Text ramp. Line heights are 8pt-grid friendly so vertical rhythm survives. */
 export const textVariants = {
-  display:    { fontFamily: fontFamily.bold,     fontSize: 34, lineHeight: 40, letterSpacing: -0.6 },
-  title1:     { fontFamily: fontFamily.semibold, fontSize: 28, lineHeight: 34, letterSpacing: -0.4 },
-  title2:     { fontFamily: fontFamily.semibold, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
-  title3:     { fontFamily: fontFamily.semibold, fontSize: 20, lineHeight: 24, letterSpacing: -0.2 },
-  body:       { fontFamily: fontFamily.regular,  fontSize: 16, lineHeight: 24 },
-  bodyStrong: { fontFamily: fontFamily.semibold, fontSize: 16, lineHeight: 24 },
-  label:      { fontFamily: fontFamily.medium,   fontSize: 14, lineHeight: 20 },
-  caption:    { fontFamily: fontFamily.regular,  fontSize: 12, lineHeight: 16 },
-  micro:      { fontFamily: fontFamily.medium,   fontSize: 11, lineHeight: 14, letterSpacing: 0.3 },
+  display:    { fontFamily: fontFamily.semibold, fontSize: 38, lineHeight: 44, letterSpacing: -0.8 },
+  title1:     { fontFamily: fontFamily.semibold, fontSize: 30, lineHeight: 36, letterSpacing: -0.6 },
+  title2:     { fontFamily: fontFamily.semibold, fontSize: 23, lineHeight: 29, letterSpacing: -0.3 },
+  title3:     { fontFamily: fontFamily.semibold, fontSize: 19, lineHeight: 24, letterSpacing: -0.1 },
+  body:       { fontFamily: fontFamily.regular,  fontSize: 16, lineHeight: 23 },
+  bodyStrong: { fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 24 },
+  label:      { fontFamily: fontFamily.medium,   fontSize: 15, lineHeight: 20 },
+  caption:    { fontFamily: fontFamily.regular,  fontSize: 13, lineHeight: 18 },
+  /** A field's or a figure's label. Sentence case, never capitals. */
+  micro:      { fontFamily: fontFamily.medium,   fontSize: 13, lineHeight: 18 },
 } satisfies Record<string, Variant>;
 
 /**
@@ -58,10 +59,10 @@ export const textVariants = {
  * figure is being rendered with the wrong style.
  */
 export const amountVariants = {
-  amountHero:    { fontFamily: fontFamily.bold,     fontSize: 34, lineHeight: 40, letterSpacing: -0.8, ...numeric },
-  amountLarge:   { fontFamily: fontFamily.semibold, fontSize: 28, lineHeight: 34, letterSpacing: -0.6, ...numeric },
-  amountMedium:  { fontFamily: fontFamily.semibold, fontSize: 20, lineHeight: 26, letterSpacing: -0.3, ...numeric },
-  amountRow:     { fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 22, letterSpacing: -0.2, ...numeric },
+  amountHero:    { fontFamily: fontFamily.semibold, fontSize: 44, lineHeight: 50, letterSpacing: -1.2, ...numeric },
+  amountLarge:   { fontFamily: fontFamily.semibold, fontSize: 31, lineHeight: 37, letterSpacing: -0.7, ...numeric },
+  amountMedium:  { fontFamily: fontFamily.semibold, fontSize: 22, lineHeight: 28, letterSpacing: -0.3, ...numeric },
+  amountRow:     { fontFamily: fontFamily.semibold, fontSize: 17, lineHeight: 22, ...numeric },
   amountCaption: { fontFamily: fontFamily.medium,   fontSize: 13, lineHeight: 18, ...numeric },
 } satisfies Record<string, Variant>;
 

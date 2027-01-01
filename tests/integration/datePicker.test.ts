@@ -39,16 +39,15 @@ describe('the calendar is reachable and bounded', () => {
     expect(FORM).toContain('<DatePicker');
   });
 
-  it('refuses a future date, exactly as the steppers do', () => {
+  it('refuses a future date', () => {
     expect(FORM).toContain('maxDate={todayIso()}');
     expect(PICKER).toContain('maxDate !== undefined && date > maxDate');
   });
 
-  it('keeps the one-tap steppers alongside it', () => {
-    // Nudging a day back is the commonest correction by far; making that a
-    // three-tap calendar trip would be a regression dressed as a feature.
-    expect(FORM).toContain('testID="date-back"');
-    expect(FORM).toContain('testID="date-forward"');
+  it('offers yesterday in one tap, without finding it in the grid', () => {
+    // A day back is the commonest correction by far.
+    expect(PICKER).toContain('testID="pick-yesterday"');
+    expect(PICKER).toContain('onSelect(addDays(todayIso(), -1))');
   });
 
   it('offers a way back to today from inside the calendar', () => {

@@ -56,7 +56,7 @@ export default function TransactionDetailScreen() {
   const category = categories.find((c) => c.id === row.category_id);
   const signed = row.type === 'expense' ? -row.amount : row.amount;
   const tone =
-    row.type === 'expense' ? 'expense' : row.type === 'transfer' ? 'transfer' : 'income';
+    row.type === 'expense' || row.type === 'transfer' || row.loan_id ? 'neutral' : 'income';
 
   /** Named, so a wrong choice is visible without opening the editor. */
   const budgetChoice = budgetIdsOf(row);
@@ -97,7 +97,7 @@ export default function TransactionDetailScreen() {
       */}
       <Card style={{ alignItems: 'center', gap: theme.spacing.sm, paddingVertical: theme.spacing.lg }}>
         {category ? (
-          <CategoryIcon icon={category.icon} color={category.color} size={52} />
+          <CategoryIcon icon={category.icon} color={category.color} size={64} />
         ) : null}
         <View
           style={{
@@ -108,7 +108,7 @@ export default function TransactionDetailScreen() {
           }}
         >
           <AppText variant="micro" tone="secondary">
-            {TYPE_LABEL[row.type].toUpperCase()}
+            {row.loan_id ? 'Loan' : TYPE_LABEL[row.type]}
           </AppText>
         </View>
         <Money minor={signed} variant="amountHero" tone={tone} decimals="exact" />

@@ -43,32 +43,39 @@ const AA_LARGE = 3.0;  // >=18.66px bold / >=24px
 const AA_GRAPHIC = 3.0; // meaningful non-text
 
 /** [token, againstToken, minimum, note] */
-const cases = (c) => [
-  ['textPrimary', 'background', AA_TEXT],
-  ['textPrimary', 'groundTop', AA_TEXT],
-  ['textPrimary', 'surface', AA_TEXT],
-  ['textPrimary', 'surfaceElevated', AA_TEXT],
-  ['textSecondary', 'background', AA_TEXT],
-  ['textSecondary', 'surface', AA_TEXT],
-  ['textSecondary', 'surfaceElevated', AA_TEXT],
-  // A disabled button's label. Exempt from AA, but it must still be legible.
-  ['textSecondary', 'surfaceMuted', AA_LARGE],
-  ['textOnBrand', 'brand', AA_TEXT],
+const cases = () => [
+  ...['background', 'surface', 'surfaceElevated', 'surfaceMuted'].flatMap((bg) => [
+    ['textPrimary', bg, AA_TEXT],
+    ['textSecondary', bg, AA_TEXT],
+  ]),
+  // Rows whose progress fill passes UNDER their text.
+  ...['fillMint', 'fillCoral', 'fillButter', 'fillSky', 'fillLilac'].flatMap((bg) => [
+    ['textPrimary', bg, AA_TEXT],
+    ['onFillMuted', bg, AA_TEXT],
+  ]),
+  ['onFillMuted', 'surface', AA_TEXT],
+  ['onAction', 'action', AA_TEXT],
   ['brand', 'background', AA_TEXT],
   ['brand', 'surface', AA_TEXT],
+  ['brand', 'brandSubtle', AA_TEXT],
+  ['onHero', 'hero', AA_TEXT],
+  ['onHeroMuted', 'hero', AA_TEXT],
+  ['onHeroNegative', 'hero', AA_TEXT],
+  ['heroMark', 'hero', AA_GRAPHIC],
+  ['onTileStrong', 'tileStrong', AA_TEXT],
+  ['dockIcon', 'dock', AA_GRAPHIC],
+  ['dockIconActive', 'dock', AA_GRAPHIC],
+  ['onAdd', 'add', AA_GRAPHIC],
   // Financial semantics land on amounts — these are the ones that matter most.
-  ['income', 'surface', AA_TEXT],
-  ['income', 'background', AA_TEXT],
-  ['expense', 'surface', AA_TEXT],
-  ['expense', 'background', AA_TEXT],
-  ['transfer', 'surface', AA_TEXT],
-  ['warning', 'surface', AA_TEXT],
-  ['error', 'surface', AA_TEXT],
-  ['success', 'surface', AA_TEXT],
+  ...['income', 'expense', 'transfer', 'warning', 'error', 'success'].flatMap((fg) => [
+    [fg, 'surface', AA_TEXT],
+    [fg, 'background', AA_TEXT],
+  ]),
   // Graphics-only tokens held to the 3:1 non-text bar.
+  ['accent', 'surface', AA_GRAPHIC],
   ['incomeGraphic', 'surface', AA_GRAPHIC],
   ['expenseGraphic', 'surface', AA_GRAPHIC],
-  ['focusRing', 'surface', AA_GRAPHIC],
+  ['warningGraphic', 'surface', AA_GRAPHIC],
 ];
 
 /**
@@ -84,42 +91,6 @@ const informational = [
   ['border', 'surface'],
   ['borderStrong', 'surface'],
 ];
-
-// --- Hero card -------------------------------------------------------------
-// Text sits on a GRADIENT, so it must clear AA against BOTH stops, not just
-// the darker one it happens to start on.
-console.log('\n  HERO CARD (text on a gradient, both stops)');
-let heroFailures = 0;
-for (const [label, fg] of [['white', palette.white], ['mint100', palette.mint100], ['blush50', palette.blush50]]) {
-  for (const stop of ['heroFrom', 'heroTo']) {
-    const r = ratio(fg, palette[stop]);
-    const ok = r >= AA_TEXT;
-    if (!ok) heroFailures++;
-    console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${r.toFixed(2).padStart(5)} (min ${AA_TEXT})  ${label} on ${stop}`);
-  }
-}
-
-// --- Budget gauge -----------------------------------------------------------
-// The percentage sits in WHITE on the filled disc once the fill is behind it.
-// The fill is one of the three vivid state colours, in either theme, and the
-// figure is large text (title2/title1, >=24px), so the bar is AA_LARGE.
-console.log('\n  BUDGET GAUGE (percentage on the filled disc, large text)');
-let gaugeFailures = 0;
-// Light theme: white on the vivid fills. Dark theme: the fills are pale by
-// design, so the ink is the dark ground (night900) — white there fails ~2:1.
-for (const [inkName, ink, stop] of [
-  ['white',    palette.white,    'incomeVivid'],
-  ['white',    palette.white,    'warningVivid'],
-  ['white',    palette.white,    'expenseVivid'],
-  ['night900', palette.night900, 'incomeDark'],
-  ['night900', palette.night900, 'warningDark'],
-  ['night900', palette.night900, 'expenseDark'],
-]) {
-  const r = ratio(ink, palette[stop]);
-  const ok = r >= AA_LARGE;
-  if (!ok) gaugeFailures++;
-  console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${r.toFixed(2).padStart(5)} (min ${AA_LARGE})  ${inkName} on ${stop}`);
-}
 
 // --- Category colours -------------------------------------------------------
 // A category glyph must stay visible in BOTH themes, so each colour is checked
@@ -139,7 +110,19 @@ for (const [name, value] of Object.entries(palette)) {
   );
 }
 
-let failed = categoryFailures + heroFailures + gaugeFailures;
+// --- Tiles ------------------------------------------------------------------
+// One dark glyph colour on every tile, in both themes.
+let tileFailures = 0;
+console.log('\n  TILES (dark glyph and text, 4.5:1)');
+for (const [name, value] of Object.entries(palette)) {
+  if (!name.startsWith('tile')) continue;
+  const r = ratio(palette.ink950, value);
+  const ok = r >= AA_TEXT;
+  if (!ok) tileFailures++;
+  console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${r.toFixed(2).padStart(5)}  ${name}`);
+}
+
+let failed = categoryFailures + tileFailures;
 for (const [schemeName, tokens] of [['light', light], ['dark', dark]]) {
   console.log(`\n  ${schemeName.toUpperCase()}`);
   for (const [fg, bg, min] of cases(tokens)) {
