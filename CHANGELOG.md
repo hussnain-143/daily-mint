@@ -5,17 +5,17 @@ This project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-Everything below is implemented in source. **Nothing has been built, signed,
-released or tested on a physical device.**
+Test APKs have been built locally. **Nothing has been signed for release or
+published.**
 
 ### Added
 
 - Local-first architecture: encrypted SQLite, no backend, no network permission
 - Brand identity, design tokens and component library, light and dark themes
 - Onboarding: currency, financial month start, first account
-- Transactions: income, expenses, transfers, refunds, with a quick-add keypad
+- Transactions: income, expenses and transfers, with a quick-add keypad
 - Accounts with derived balances, archiving that preserves history
-- Budgets: per-category limits, repeating periods, accumulating rollover
+- Budgets: one limit each, repeating every month
 - Savings goals: earmark and linked-account models, never mixed
 - Expenses choose which budgets they count towards, one or several
 - Loans: money lent or borrowed, with part repayments and due dates
@@ -25,19 +25,20 @@ released or tested on a physical device.**
 - Reports: trends, category analysis, savings rate, monthly summary
 - Backup and restore with full validation and atomic rollback
 - CSV export with formula-injection protection
-- Recurring transaction scheduling with duplicate prevention
-- App lock core: PIN rules, hashing, exponential lockout
-- 322 automated tests; security and accessibility audits that gate the build
+- Automated tests up to whole screens over a real database, and security and
+  accessibility audits, all run on every pull request
 
 ### Known gaps
 
-- App lock screen, PDF export and attachment handling are **not built**
-- Notifications, biometrics and file sharing are written but **never executed**
-- No screen has been rendered on a device or emulator
-- SQLCipher has not been verified at runtime
+- PDF export, attachments and recurring bills have no screen
+- Loading every record costs about 0.3 s at 50,000 of them on a desktop, and
+  more on a phone; see TESTING.md
 - E2E flows are written but have never run
-- Whole-ledger loading costs ~265 ms at 50,000 transactions on a desktop;
-  see TESTING.md for the measurement and the recommended fix
+
+### Changed
+
+- The app icon and notification colour match the design: a dark leaf on mint
+- The fingerprint permissions are gone; there is no app lock to use them
 
 ### Fixed
 

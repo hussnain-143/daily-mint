@@ -73,7 +73,7 @@ const gradle = readFileSync(GRADLE, 'utf8');
 const permissions = effectivePermissions(xml);
 
 /** Exactly what a local-only finance app may ask for. */
-const ALLOWED = ['USE_BIOMETRIC', 'USE_FINGERPRINT', 'VIBRATE', 'POST_NOTIFICATIONS'];
+const ALLOWED = ['VIBRATE', 'POST_NOTIFICATIONS'];
 
 // Android 13+ requires this to be DECLARED, or the runtime prompt never
 // appears and reminders silently never arrive. An earlier build shipped

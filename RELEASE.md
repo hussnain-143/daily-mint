@@ -1,7 +1,7 @@
 # Daily Mint — Release Runbook
 
-**Current state: nothing has been built, signed, uploaded or submitted.**
-Version 0.1.0 exists only as source. This document is the plan, not a record.
+**Current state: APKs are built locally for testing, signed with Android's
+public debug key. Nothing has been signed for release, uploaded or submitted.**
 
 ---
 
@@ -37,7 +37,55 @@ reject duplicates, and that failure arrives late and is tedious to unpick.
 
 ---
 
-## Step 1 — Development build (the gate that is still open)
+## Your signing key — do this before anyone else installs the app
+
+An app can only be updated by one signed with the SAME key. Test APKs use
+Android's public debug key, which is not yours. Moving to your own key later
+means every existing user has to export a backup, uninstall, install the new
+app and restore.
+
+Create it once. It asks you to choose a password:
+
+```powershell
+keytool -genkeypair -v -keystore $HOME\dailymint-release.jks -alias dailymint -keyalg RSA -keysize 4096 -validity 10000
+```
+
+**Keep two copies of that file and its password somewhere safe and apart.** If
+either is lost the app can never be updated again. It must never be committed;
+`.gitignore` refuses `*.jks` and `*.keystore`.
+
+## Building an APK on your own computer
+
+Needs Java 17 and the Android SDK, with `ANDROID_HOME` pointing at it. Raise
+`versionCode` in `app.config.ts` first.
+
+```powershell
+$env:EXPO_PUBLIC_APP_ENV = 'production'   # without this it ships INTERNET
+$env:DAILYMINT_CMAKE = '3.31.6'           # Windows only: long paths
+$env:DAILYMINT_KEYSTORE = "$HOME\dailymint-release.jks"
+$env:DAILYMINT_KEY_ALIAS = 'dailymint'
+$env:DAILYMINT_KEYSTORE_PASSWORD = Read-Host 'Keystore password'
+$env:DAILYMINT_KEY_PASSWORD = $env:DAILYMINT_KEYSTORE_PASSWORD
+npx expo prebuild --platform android --no-install --clean
+Set-Location android; .\gradlew.bat :app:assembleRelease
+```
+
+Leave the `DAILYMINT_KEY…` lines out for a test APK. Then check what was built:
+
+```powershell
+npm run audit:apk -- android/app/build/outputs/apk/release/app-release.apk
+```
+
+## Before an iPhone release
+
+The database is **not yet excluded from iCloud backup**, and its key does not
+travel with one. On a new iPhone the restored database could not be opened.
+Set the exclude-from-backup flag on `Documents/SQLite` in a config plugin and
+check it on a device first.
+
+---
+
+## Step 1 — Development build
 
 ```bash
 npm install -g eas-cli

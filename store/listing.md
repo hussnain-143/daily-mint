@@ -36,7 +36,8 @@ WHAT YOU CAN DO
 • Record income and expenses in seconds
 • Keep cash, bank accounts and wallets in one place
 • Move money between your own accounts with transfers
-• Set monthly budgets, per category, and see where you stand
+• Set monthly budgets, and choose which ones each expense counts towards
+• Keep track of money you lent or borrowed
 • Save towards goals and watch them fill up
 • See where your money actually goes each month
 • Switch between light and dark themes

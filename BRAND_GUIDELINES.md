@@ -55,22 +55,27 @@ All geometry lives on a 48×48 grid in `scripts/build-brand.mjs`:
 | `logo/logo-stacked.svg` | Secondary stacked lockup with tagline |
 | `icon/icon-app.svg` | Master app icon, 512×512, unrounded |
 | `icon/icon-android-foreground.svg` | Adaptive icon foreground, 108dp |
-| `icon/icon-android-background.svg` | Adaptive icon background, flat green |
+| `icon/icon-android-background.svg` | Adaptive icon background, flat mint |
 | `icon/splash.svg` | Splash screen |
 | `icon/favicon.svg` | 16–32px |
 | `icon/social-avatar.svg` | Social profile, circular-crop safe |
 
 ### The dark lockup is not an inversion
 
-`logo-primary-dark.svg` lifts the leaf to the dark-theme accent (`#79CBA3`) and
-drops the vein to the page ground (`#111713`). Simply inverting the light lockup
+`logo-primary-dark.svg` lifts the leaf to the dark-theme accent (`#5FF0B0`) and
+drops the vein to the page ground (`#0A1511`). Simply inverting the light lockup
 muddies both greens into near-identical values.
+
+### The icon is the first frame
+
+A dark leaf on the mint block: the same picture the opening screen and Home
+start with, so tapping the icon leads into the app rather than away from it.
 
 ### Android adaptive icon safe zone
 
 The launcher masks to a 72dp circle/squircle and may scale up to 1.25×. The
-66dp safe zone is r=33 from centre. Ink is sized to **62dp** and centred on the
-ink bbox — not the viewBox, which would leave the mark visibly small and
+66dp safe zone is r=33 from centre. Ink is sized to **46dp**, which keeps both
+tips of the leaf inside it, and centred on the ink bbox — not the viewBox, which would leave the mark visibly small and
 off-centre inside the mask.
 
 ### Favicon is a deliberate simplification
@@ -94,9 +99,9 @@ add shadows, gradients, glows or strokes · stretch the lockup · reposition the
 wordmark relative to the mark · place the primary lockup on a mid-tone where
 neither variant reaches 4.5:1 · re-draw the vein with more steps.
 
-> **Wordmark note:** lockup SVGs set live `<text>` with an Inter font stack. For
+> **Wordmark note:** lockup SVGs set live `<text>` with an Outfit font stack. For
 > any distribution outside the app (store listings, press, print) the text must
-> be **converted to outlines** so it renders identically without Inter installed.
+> be **converted to outlines** so it renders identically without Outfit installed.
 > This is outstanding work, not done.
 
 ---

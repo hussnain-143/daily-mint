@@ -56,14 +56,18 @@ const config: ExpoConfig = {
     package: 'com.dailymint.app',
     adaptiveIcon: {
       foregroundImage: './assets/images/adaptive-icon.png',
-      backgroundColor: '#176B4D',
+      backgroundColor: '#8FE8C0',
     },
+    /*
+     * For APKs built on your own computer; EAS numbers its own. Raise it for
+     * each one you hand out: Android will not install a lower number over a
+     * higher one.
+     */
+    versionCode: 2,
     // The app is entirely local. It requests no network permission at all, which
     // is what makes the "works in airplane mode" claim structural rather than
     // aspirational. Opt-in cloud backup (Phase 7.5) will add INTERNET explicitly.
     permissions: [
-      'USE_BIOMETRIC',
-      'USE_FINGERPRINT',
       // Android 13+ will not show the runtime prompt unless this is declared,
       // so reminders would silently never arrive. Declared explicitly rather
       // than relying on a config plugin to add it — verified by
@@ -79,6 +83,9 @@ const config: ExpoConfig = {
       'RECORD_AUDIO',
       'CAMERA',
       'READ_EXTERNAL_STORAGE',
+      // The app lock was removed. A library must not bring these back.
+      'USE_BIOMETRIC',
+      'USE_FINGERPRINT',
       'WRITE_EXTERNAL_STORAGE',
       ...PRODUCTION_BLOCKED,
 
@@ -124,15 +131,13 @@ const config: ExpoConfig = {
   ios: {
     bundleIdentifier: 'com.dailymint.app',
     supportsTablet: false,
-    infoPlist: {
-      NSFaceIDUsageDescription:
-        'Daily Mint uses Face ID to unlock the app so your financial records stay private.',
-    },
   },
 
   plugins: [
     'expo-router',
-    'expo-secure-store',
+    // The key store only. No Face ID text: nothing in the app asks for it.
+    ['expo-secure-store', { faceIDPermission: false }],
+    './plugins/withLocalBuild',
     'expo-sharing',
     [
       'expo-sqlite',
@@ -167,7 +172,7 @@ const config: ExpoConfig = {
       'expo-notifications',
       {
         icon: './assets/images/notification-icon.png',
-        color: '#176B4D',
+        color: '#0B6B4B',
         defaultChannel: 'reminders',
         enableBackgroundRemoteNotifications: false,
       },

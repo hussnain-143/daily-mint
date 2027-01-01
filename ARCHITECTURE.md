@@ -4,7 +4,7 @@
 
 ```
 app/                      Expo Router screens (presentation)
-  └─ src/features/        screen logic, hooks
+  └─ src/hooks/, src/components/   screen logic and shared UI
        └─ src/services/   ALL financial calculation
             └─ src/database/repositories/   ALL SQL
                  └─ src/database/connection  single owner
@@ -19,7 +19,7 @@ reviewers miss it. `eslint.config.js` encodes it:
 
 | Rule | Effect |
 |---|---|
-| `app/**`, `src/components/**`, `src/features/**` may not import `expo-sqlite` or `database/connection` | Screens cannot open or query the database |
+| `app/**`, `src/components/**` may not import `expo-sqlite` or `database/connection` | Screens cannot open or query the database |
 | `src/database/repositories/**` may not import `services/finance/*` | Repositories return rows; they never compute figures |
 | No hex literal outside `src/theme/palette.ts` | One source of truth for colour |
 
@@ -61,8 +61,8 @@ balances would be a second source that can disagree with it.
 `ColorTokens` is one shared interface, so a token added to one scheme fails to
 compile until it exists in the other. The two themes cannot drift apart.
 
-`npm run check:contrast` parses the real token files and asserts 40 WCAG
-pairings, exiting non-zero on failure.
+`npm run check:contrast` parses the real token files and asserts every WCAG
+pairing, exiting non-zero on failure.
 
 ## Error handling
 

@@ -57,7 +57,6 @@ The claim is now true rather than softened: production builds remove it.
 
 | Permission | Why |
 |---|---|
-| `USE_BIOMETRIC` / `USE_FINGERPRINT` | Optional app lock |
 | `POST_NOTIFICATIONS` (Android 13+) | Optional local reminders. Requested only when the user enables them |
 | `VIBRATE` | A short buzz when a reminder fires |
 | `RECEIVE_BOOT_COMPLETED` | Re-schedules local reminders after a restart |
@@ -84,6 +83,6 @@ apps that allow account creation.
 1. **Support email** — required. Currently `TODO@example.com`.
 2. **Privacy policy URL** — required, must be publicly reachable. `PRIVACY.md`
    needs hosting.
-3. **Screenshots** — must be from the real app. None exist, because the app has
-   never run on a device.
-4. **A signed production build** — none exists.
+3. **Screenshots** — must be from the real app, with made-up records.
+4. **A production build signed with your own key** — the APKs so far use
+   Android's public debug key. See RELEASE.md.

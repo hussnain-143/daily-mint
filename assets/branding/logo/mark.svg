@@ -3,5 +3,5 @@
        Leaf colour comes from currentColor; the vein honours the dm-vein CSS
        custom property. (Note: no double hyphen in this comment, it is illegal XML.) -->
   <path d="M8 40C8 18 18 8 40 8c0 22-10 32-32 32Z" fill="currentColor"/>
-  <path d="M12 35h7v-7h7v-7h7v-7" fill="none" stroke="var(--dm-vein, #B8E6CE)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12 35h7v-7h7v-7h7v-7" fill="none" stroke="var(--dm-vein, #8FE8C0)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

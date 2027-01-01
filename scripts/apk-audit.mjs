@@ -74,8 +74,6 @@ const permissions = [
 const ALLOWED = new Set([
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.VIBRATE',
-  'android.permission.USE_BIOMETRIC',
-  'android.permission.USE_FINGERPRINT',
   'android.permission.RECEIVE_BOOT_COMPLETED',
   'android.permission.WAKE_LOCK',
   'android.permission.ACCESS_NETWORK_STATE',
@@ -93,6 +91,8 @@ const FORBIDDEN = [
   ],
   ['android.permission.ACCESS_FINE_LOCATION', 'The app claims it collects no location.'],
   ['android.permission.READ_CONTACTS', 'The app claims it reads no contacts.'],
+  ['android.permission.USE_BIOMETRIC', 'There is no app lock.'],
+  ['android.permission.USE_FINGERPRINT', 'There is no app lock.'],
   ['android.permission.CAMERA', 'Not used.'],
   ['android.permission.RECORD_AUDIO', 'Not used.'],
 ];
