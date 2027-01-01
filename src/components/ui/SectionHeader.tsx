@@ -71,7 +71,8 @@ export function SectionHeader({
           {({ pressed }) => (
             <View
               style={{
-                height: 32,
+                // 32 at normal text size, and taller with larger text.
+                paddingVertical: 6,
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: theme.spacing.xs,

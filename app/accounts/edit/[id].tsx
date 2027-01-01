@@ -13,6 +13,9 @@ import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
+import { useFormGuard } from '@/hooks/useUnsavedChanges';
+import { FormError } from '@/components/ui/FormError';
+import { SwitchRow } from '@/components/ui/SwitchRow';
 import { accountsRepo, AccountInUseError, DEFAULT_ACCOUNT_FACE } from '@/database/repositories/accounts';
 import { IconColorPicker } from '@/components/ui/IconColorPicker';
 import type { CategoryIconKey, CategoryColorKey } from '@/domain/categoryIcons';
@@ -71,6 +74,7 @@ export default function EditAccountScreen() {
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const { release } = useFormGuard([name, type, opening, includeInTotal, allowOverdraft, icon, color]);
 
   // Both ran on every keystroke: a full-ledger balance pass and four COUNT
   // queries on the JS thread, for a figure that only moves when the ledger does.
@@ -134,6 +138,7 @@ export default function EditAccountScreen() {
       });
       refresh();
       toast('Account updated');
+      release();
       router.back();
     } catch (error) {
       // Nothing is reported as saved until the database confirms it.
@@ -162,6 +167,7 @@ export default function EditAccountScreen() {
       accountsRepo.archive(db, acc.id);
       refresh();
       toast(`${acc.name} archived`);
+      release();
       router.back();
       return;
     }
@@ -181,6 +187,7 @@ export default function EditAccountScreen() {
       toast(`${acc.name} deleted`);
       // Back to the tabs, then the list ON TOP of them. `replace` here swapped
       // the tabs themselves out: no dock, no back arrow, and back left the app.
+      release();
       router.dismissAll();
       router.push('/accounts');
     } catch (error) {
@@ -201,6 +208,13 @@ export default function EditAccountScreen() {
     ...theme.text.body,
   };
 
+  const switchBox = {
+    paddingHorizontal: theme.spacing.base,
+    paddingVertical: theme.spacing.md,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.surface,
+  } as const;
+
   return (
     <Screen scroll>
       <Card style={{ gap: theme.spacing.sm }}>
@@ -214,7 +228,7 @@ export default function EditAccountScreen() {
           placeholderTextColor={theme.colors.textSecondary}
           accessibilityLabel="Account name"
           testID="account-name"
-          style={inputStyle}
+          style={[inputStyle, errors.name ? { borderColor: theme.colors.error } : null]}
         />
         {errors.name ? (
           <AppText variant="caption" tone="error" testID="error-name">
@@ -304,103 +318,32 @@ export default function EditAccountScreen() {
         />
       </Card>
 
-      <Pressable
-        onPress={() => setIncludeInTotal((v) => !v)}
-        accessibilityRole="switch"
-        accessibilityState={{ checked: includeInTotal }}
+      <SwitchRow
+        label="Include in total balance"
+        description="Turn off to keep this account's history without it counting towards your headline figure."
         accessibilityLabel="Include this account in your total balance"
+        value={includeInTotal}
+        onChange={setIncludeInTotal}
         testID="include-in-total"
-        style={{
-          minHeight: theme.hitTarget.min,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: theme.spacing.base,
-          borderRadius: theme.radius.md,
-          borderWidth: theme.borderWidth.hairline,
-          borderColor: theme.colors.border,
-          backgroundColor: theme.colors.surface,
-        }}
-      >
-        <View style={{ flex: 1, paddingRight: theme.spacing.base, paddingVertical: theme.spacing.sm }}>
-          <AppText variant="body">Include in total balance</AppText>
-          <AppText variant="caption" tone="secondary">
-            Turn off to keep this account&apos;s history without it counting towards your headline figure.
-          </AppText>
-        </View>
-        <View
-          style={{
-            width: 48,
-            height: 28,
-            borderRadius: theme.radius.pill,
-            padding: 3,
-            backgroundColor: includeInTotal ? theme.colors.brand : theme.colors.surfaceMuted,
-            alignItems: includeInTotal ? 'flex-end' : 'flex-start',
-          }}
-        >
-          <View
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: theme.radius.pill,
-              backgroundColor: theme.colors.surface,
-            }}
-          />
-        </View>
-      </Pressable>
+        style={switchBox}
+      />
 
-      <Pressable
-        onPress={() => setAllowOverdraft((v) => !v)}
-        accessibilityRole="switch"
-        accessibilityState={{ checked: allowOverdraft }}
+      <SwitchRow
+        label="Allow going below zero"
+        description={
+          allowOverdraft
+            ? 'This account can be overdrawn without being questioned.'
+            : 'You will be asked before recording something that takes this account negative. You can still go ahead.'
+        }
         accessibilityLabel="Allow this account to go below zero"
+        value={allowOverdraft}
+        onChange={setAllowOverdraft}
         testID="allow-overdraft"
-        style={{
-          minHeight: theme.hitTarget.min,
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: theme.spacing.base,
-          borderRadius: theme.radius.md,
-          borderWidth: theme.borderWidth.hairline,
-          borderColor: theme.colors.border,
-          backgroundColor: theme.colors.surface,
-        }}
-      >
-        <View style={{ flex: 1, paddingRight: theme.spacing.base, paddingVertical: theme.spacing.sm }}>
-          <AppText variant="body">Allow going below zero</AppText>
-          <AppText variant="caption" tone="secondary">
-            {allowOverdraft
-              ? 'This account can be overdrawn without being questioned.'
-              : 'You will be asked before recording something that takes this account negative. You can still go ahead.'}
-          </AppText>
-        </View>
-        <View
-          style={{
-            width: 48,
-            height: 28,
-            borderRadius: theme.radius.pill,
-            padding: 3,
-            backgroundColor: allowOverdraft ? theme.colors.brand : theme.colors.surfaceMuted,
-            alignItems: allowOverdraft ? 'flex-end' : 'flex-start',
-          }}
-        >
-          <View
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: theme.radius.pill,
-              backgroundColor: theme.colors.surface,
-            }}
-          />
-        </View>
-      </Pressable>
+        style={switchBox}
+      />
 
-      {errors.form ? (
-        <AppText variant="label" tone="error" testID="edit-account-error">
-          {errors.form}
-        </AppText>
-      ) : null}
+      {/* Repeated here: the field it is about may be off the top of the screen. */}
+      <FormError message={Object.values(errors)[0]} testID="edit-account-error" />
 
       <Button label="Save changes" block onPress={save} disabled={saving} testID="save-account" />
       <Button

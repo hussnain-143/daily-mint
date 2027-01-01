@@ -5,70 +5,11 @@ import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { SwitchRow } from '@/components/ui/SwitchRow';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useNotifications } from '@/hooks/useNotifications';
 import { formatHour12 } from '@/services/finance/dates';
 import type { NotificationSettings } from '@/services/notifications/plan';
-
-function Toggle({
-  label,
-  description,
-  value,
-  onChange,
-  disabled,
-  testID,
-}: {
-  label: string;
-  description?: string;
-  value: boolean;
-  onChange: (next: boolean) => void;
-  disabled?: boolean;
-  testID: string;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={() => !disabled && onChange(!value)}
-      accessibilityRole="switch"
-      accessibilityState={{ checked: value, disabled: !!disabled }}
-      accessibilityLabel={label}
-      testID={testID}
-      style={{
-        minHeight: theme.hitTarget.min,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        opacity: disabled ? 0.45 : 1,
-      }}
-    >
-      <View style={{ flex: 1, paddingRight: theme.spacing.base }}>
-        <AppText variant="body">{label}</AppText>
-        {description ? (
-          <AppText variant="caption" tone="secondary">{description}</AppText>
-        ) : null}
-      </View>
-      <View
-        style={{
-          width: 48,
-          height: 28,
-          borderRadius: theme.radius.pill,
-          padding: 3,
-          backgroundColor: value ? theme.colors.brand : theme.colors.surfaceMuted,
-          alignItems: value ? 'flex-end' : 'flex-start',
-        }}
-      >
-        <View
-          style={{
-            width: 22,
-            height: 22,
-            borderRadius: theme.radius.pill,
-            backgroundColor: theme.colors.surface,
-          }}
-        />
-      </View>
-    </Pressable>
-  );
-}
 
 export default function NotificationSettingsScreen() {
   const theme = useTheme();
@@ -81,15 +22,22 @@ export default function NotificationSettingsScreen() {
 
   async function update(patch: Partial<NotificationSettings>) {
     setBusy(true);
-    await save({ ...settings, ...patch });
-    setBusy(false);
+    try {
+      await save({ ...settings, ...patch });
+    } finally {
+      // A scheduling failure must not leave every switch here disabled.
+      setBusy(false);
+    }
   }
 
   async function enable() {
     setBusy(true);
-    const state = await requestPermission();
-    if (state === 'granted') await save({ ...settings, enabled: true });
-    setBusy(false);
+    try {
+      const state = await requestPermission();
+      if (state === 'granted') await save({ ...settings, enabled: true });
+    } finally {
+      setBusy(false);
+    }
   }
 
   const granted = permission === 'granted';
@@ -145,7 +93,7 @@ export default function NotificationSettingsScreen() {
         <>
           <SectionHeader title="Notifications" />
           <Card style={{ gap: theme.spacing.md }}>
-          <Toggle
+          <SwitchRow
             label="Enable notifications"
             description={
               settings.enabled
@@ -163,7 +111,7 @@ export default function NotificationSettingsScreen() {
 
       <SectionHeader title="What to tell me about" />
       <Card style={{ gap: theme.spacing.md }}>
-        <Toggle
+        <SwitchRow
           label="Daily reminder"
           description={`Every day at ${formatHour12(settings.reminderHour)}, a nudge to record what you spent.`}
           value={settings.dailyReminder}
@@ -171,7 +119,7 @@ export default function NotificationSettingsScreen() {
           disabled={subToggleDisabled}
           testID="toggle-daily"
         />
-        <Toggle
+        <SwitchRow
           label="Budget alerts"
           description="When a budget passes one of your thresholds."
           value={settings.budgetAlerts}
@@ -181,7 +129,7 @@ export default function NotificationSettingsScreen() {
         />
         {/* No bill-reminder switch: there is no screen to create a recurring
             bill yet, so it controlled nothing. Bring it back with that screen. */}
-        <Toggle
+        <SwitchRow
           label="Savings nudges"
           description="A monthly reminder about goals you are still working on."
           value={settings.savings}
@@ -189,7 +137,7 @@ export default function NotificationSettingsScreen() {
           disabled={subToggleDisabled}
           testID="toggle-savings"
         />
-        <Toggle
+        <SwitchRow
           label="Monthly summary"
           description="A recap once each financial month ends."
           value={settings.monthlySummary}
@@ -279,7 +227,7 @@ export default function NotificationSettingsScreen() {
           </View>
         </ScrollView>
 
-        <Toggle
+        <SwitchRow
           label={`Quiet hours (${formatHour12(22)} – ${formatHour12(7)})`}
           description="A reminder due in this window arrives afterwards instead. It is never moved earlier."
           value={settings.quietStart !== null}

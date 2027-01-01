@@ -31,12 +31,22 @@ export const router = {
   push: jest.fn(),
   replace: jest.fn(),
   dismissAll: jest.fn(),
+  dismissTo: jest.fn(),
+  setParams: jest.fn(),
 };
+
+/** The unsaved-changes guard as the navigator would hold it. */
+export const guard: { on: boolean; leave: (() => void) | null } = { on: false, leave: null };
 const state: { db: SqlDriver | null; params: Record<string, string> } = { db: null, params: {} };
 
 export const routerMock = () => ({
   useRouter: () => router,
   useLocalSearchParams: () => state.params,
+  usePreventRemove: (on: boolean, ask: (o: { repeat: () => void }) => void) => {
+    guard.on = on;
+    guard.leave = () => ask({ repeat: () => router.back() });
+    return () => { guard.on = false; };
+  },
   useNavigation: () => ({ setOptions: jest.fn() }),
   Stack: { Screen: () => null },
 });

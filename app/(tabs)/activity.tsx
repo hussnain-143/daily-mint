@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import { View, SectionList, TextInput, Pressable } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { Money } from '@/components/ui/Money';
@@ -13,6 +13,8 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { groupByDay, applyFilter, netOf, newestFirst } from '@/services/finance/ledger';
+import { formatPeriod, isValidIso } from '@/services/finance/dates';
+import { usePreferencesStore } from '@/store/preferences';
 import type { TransactionType } from '@/domain/transaction';
 
 const FILTERS = [
@@ -29,6 +31,17 @@ export default function ActivityScreen() {
   // Archived categories too: history keeps the name it was recorded under.
   const { transactions, accounts, allCategories: categories } = useLedger();
 
+  /** Opened from an account, or from a category in Reports: only those. */
+  const params = useLocalSearchParams<{ accountId?: string; categoryId?: string; start?: string; end?: string }>();
+  const { accountId, categoryId } = params;
+  const period = useMemo(
+    () =>
+      params.start && params.end && isValidIso(params.start) && isValidIso(params.end)
+        ? { start: params.start, end: params.end }
+        : undefined,
+    [params.start, params.end]
+  );
+  const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
   const [search, setSearch] = useState('');
   const [type, setType] = useState<'all' | TransactionType>('all');
   const [addOpen, setAddOpen] = useState(false);
@@ -49,9 +62,14 @@ export default function ActivityScreen() {
     () =>
       applyFilter(transactions, {
         ...(type === 'all' ? {} : { type }),
-        ...(deferredSearch.trim() ? { search: deferredSearch } : {}),
+        ...(accountId ? { accountId } : {}),
+        ...(categoryId ? { categoryId } : {}),
+        ...(period ? { period } : {}),
+        ...(deferredSearch.trim()
+          ? { search: deferredSearch, nameOf: (id: string) => names.acc.get(id) ?? names.cat.get(id)?.name }
+          : {}),
       }),
-    [transactions, type, deferredSearch]
+    [transactions, type, deferredSearch, accountId, categoryId, period, names]
   );
 
   const sections = useMemo(
@@ -66,11 +84,21 @@ export default function ActivityScreen() {
   const shownNet = useMemo(() => netOf(filtered), [filtered]);
 
   const hasAny = transactions.length > 0;
-  const isFiltering = search.trim().length > 0 || type !== 'all';
+  const scope = [
+    accountId ? names.acc.get(accountId) ?? 'One account' : null,
+    categoryId ? names.cat.get(categoryId)?.name ?? 'One category' : null,
+    period ? formatPeriod(period, startDay) : null,
+  ].filter(Boolean).join(' · ');
+  const isFiltering = search.trim().length > 0 || type !== 'all' || scope !== '';
+
+  function clearScope() {
+    router.setParams({ accountId: undefined, categoryId: undefined, start: undefined, end: undefined });
+  }
 
   function clearFilters() {
     setSearch('');
     setType('all');
+    if (scope) clearScope();
   }
 
   return (
@@ -91,10 +119,11 @@ export default function ActivityScreen() {
           <TextInput
             value={search}
             onChangeText={setSearch}
-            placeholder="Search description or note"
+            placeholder="Search name, category or amount"
             placeholderTextColor={theme.colors.textSecondary}
             selectionColor={theme.colors.accent}
             accessibilityLabel="Search transactions"
+            returnKeyType="search"
             testID="search"
             style={{ flex: 1, height: '100%', color: theme.colors.textPrimary, ...theme.text.body }}
           />
@@ -110,6 +139,31 @@ export default function ActivityScreen() {
           ) : null}
         </View>
         <SegmentedControl segments={FILTERS} value={type} onChange={setType} testIDPrefix="filter" />
+
+        {scope ? (
+          <View style={{ flexDirection: 'row' }}>
+            <Pressable
+              onPress={clearScope}
+              accessibilityRole="button"
+              accessibilityLabel={`Only ${scope}. Shows everything again.`}
+              testID="scope"
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: theme.spacing.sm,
+                flexShrink: 1,
+                minHeight: theme.hitTarget.min,
+                paddingHorizontal: theme.spacing.base,
+                borderRadius: theme.radius.pill,
+                backgroundColor: theme.colors.brandSubtle,
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <AppText variant="label" tone="brand" numberOfLines={1} style={{ flexShrink: 1 }}>{scope}</AppText>
+              <MaterialCommunityIcons name="close" size={18} color={theme.colors.brand} />
+            </Pressable>
+          </View>
+        ) : null}
 
         {/* What the list below adds up to, and how much of it is showing. */}
         {hasAny && filtered.length > 0 ? (
@@ -141,6 +195,9 @@ export default function ActivityScreen() {
         sections={sections}
         keyExtractor={(item) => item.id}
         stickySectionHeadersEnabled={false}
+        // The first tap on a result opens it, rather than only closing the keyboard.
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={{
           paddingHorizontal: theme.spacing.base,
           paddingBottom: insets.bottom + theme.control.floatingClearance,
@@ -170,7 +227,7 @@ export default function ActivityScreen() {
                 body="Everything you record shows up here, newest first."
                 hints={[
                   'Days are grouped with their own in-and-out total.',
-                  'Search looks inside descriptions and notes.',
+                  'Search finds names, categories, accounts and amounts.',
                   'Transfers between your accounts are listed but never counted as income or spending.',
                 ]}
                 actionLabel="Add your first record"

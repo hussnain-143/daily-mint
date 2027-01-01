@@ -69,7 +69,7 @@ export function RingRow({
       </Ring>
       <View style={{ flex: 1, minWidth: 0 }}>
         <AppText variant="bodyStrong" numberOfLines={1}>{title}</AppText>
-        <AppText variant="caption" numberOfLines={1} style={{ color: theme.colors.onFillMuted }}>{detail}</AppText>
+        <AppText variant="caption" numberOfLines={2} style={{ color: theme.colors.onFillMuted }}>{detail}</AppText>
         {note ? (
           <AppText
             variant={noteIsWarning ? 'micro' : 'caption'}

@@ -184,7 +184,14 @@ export default function ReportsScreen() {
                 percent={line.sharePct}
                 fill={fillAt(i)}
                 leading={<CategoryIcon icon={category?.icon ?? null} color={category?.color ?? null} />}
-                label={`${name}, ${moneyText(line.amount)}, ${share} of spending, ${change}`}
+                label={`${name}, ${moneyText(line.amount)}, ${share} of spending, ${change}. Shows its records.`}
+                onPress={() =>
+                  router.push({
+                    pathname: '/activity',
+                    params: { categoryId: line.categoryId, start: period.start, end: period.end },
+                  })
+                }
+                testID={`report-${line.categoryId}`}
               />
             );
           })}

@@ -116,7 +116,7 @@ export const lightColors: ColorTokens = {
   textOnBrand:   palette.white,
 
   border:       palette.cream100,
-  borderStrong: palette.cream300,
+  borderStrong: palette.cream500,
   focusRing:    palette.green500,
   overlay:      'rgba(11, 42, 32, 0.45)',
 
@@ -180,7 +180,7 @@ export const darkColors: ColorTokens = {
   textOnBrand:   palette.night950,
 
   border:       palette.night700,
-  borderStrong: palette.night500,
+  borderStrong: palette.night400,
   focusRing:    palette.neon400,
   overlay:      'rgba(0, 0, 0, 0.6)',
 

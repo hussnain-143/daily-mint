@@ -57,7 +57,9 @@ export default function TabsLayout() {
           ),
           tabBarActiveTintColor: theme.colors.dockIconActive,
           tabBarInactiveTintColor: theme.colors.dockIcon,
+          // Drawn by TabIcon under its glyph, so the two share one box.
           tabBarShowLabel: false,
+          tabBarIconStyle: { width: 60, height: 44 },
           tabBarStyle: {
             position: 'absolute',
             left: side,
@@ -99,9 +101,8 @@ export default function TabsLayout() {
             name={name}
             options={{
               title,
-              // There is no visible label, so the name must be spoken.
               tabBarAccessibilityLabel: title,
-              tabBarIcon: ({ color }) => <TabIcon name={icon} color={color} />,
+              tabBarIcon: ({ color }) => <TabIcon name={icon} label={title} color={color} />,
               ...(ownHeader ? { headerShown: false } : {}),
             }}
           />

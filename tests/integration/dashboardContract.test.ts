@@ -22,7 +22,7 @@ describe('the ring', () => {
 
   /** With no budget there is no "safe" figure, and zero would read as "nothing left". */
   it('shows the balance, not a zero, when there is no budget', () => {
-    expect(home).toMatch(/!budget\s*\? \{ title: 'Total balance', figure: summary\.closingBalance/);
+    expect(home).toMatch(/!budget\s*\? \{ title: isNow \? 'Total balance' : 'Balance at the end', figure: summary\.closingBalance/);
   });
 
   it('says so when the budget is passed', () => {

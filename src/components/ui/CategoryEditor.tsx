@@ -6,6 +6,8 @@ import { Button } from './Button';
 import { CategoryIcon } from './CategoryIcon';
 import { IconGrid } from './IconGrid';
 import { SegmentedControl } from './SegmentedControl';
+import { FormError } from './FormError';
+import { useFormGuard } from '@/hooks/useUnsavedChanges';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
   COLOR_KEYS, TILE_COLORS,
@@ -45,13 +47,15 @@ export function CategoryEditor({
   submitLabel: string;
   error?: string | null;
   saving?: boolean;
-  onSubmit: (draft: CategoryDraft) => void;
+  /** `release` stops the unsaved-changes guard; call it once it is stored. */
+  onSubmit: (draft: CategoryDraft, release: () => void) => void;
 }) {
   const theme = useTheme();
   const [name, setName] = useState(initial.name);
   const [kind, setKind] = useState<CategoryKind>(initial.kind);
   const [icon, setIcon] = useState<CategoryIconKey>(initial.icon);
   const [color, setColor] = useState<CategoryColorKey>(initial.color);
+  const { release } = useFormGuard([name, kind, icon, color]);
 
   return (
     <>
@@ -141,16 +145,14 @@ export function CategoryEditor({
         </ScrollView>
       </Card>
 
-      {error ? (
-        <AppText variant="label" tone="error" testID="category-form-error">{error}</AppText>
-      ) : null}
+      <FormError message={error} testID="category-form-error" />
 
       <Button
         label={submitLabel}
         block
         loading={saving}
         disabled={saving || name.trim().length === 0}
-        onPress={() => onSubmit({ name: name.trim(), kind, icon, color })}
+        onPress={() => onSubmit({ name: name.trim(), kind, icon, color }, release)}
         testID="save-category"
       />
     </>

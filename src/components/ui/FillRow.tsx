@@ -55,7 +55,6 @@ export function FillRow({
   return (
     <Pressable
       onPress={onPress}
-      disabled={!onPress}
       accessible
       accessibilityRole={onPress ? 'button' : 'text'}
       accessibilityLabel={label}
@@ -66,7 +65,7 @@ export function FillRow({
         overflow: 'hidden',
         backgroundColor: theme.colors.surface,
         justifyContent: 'center',
-        opacity: pressed ? 0.8 : 1,
+        opacity: pressed && onPress ? 0.8 : 1,
       })}
     >
       <View
@@ -92,7 +91,7 @@ export function FillRow({
         {leading}
         <View style={{ flex: 1, minWidth: 0 }}>
           <AppText variant="bodyStrong" numberOfLines={1}>{title}</AppText>
-          <AppText variant="caption" style={{ color: theme.colors.onFillMuted }} numberOfLines={1}>
+          <AppText variant="caption" style={{ color: theme.colors.onFillMuted }} numberOfLines={2}>
             {detail}
           </AppText>
         </View>

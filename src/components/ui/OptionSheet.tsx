@@ -9,6 +9,8 @@ import { Button } from './Button';
 export interface SheetOption {
   id: string;
   title: string;
+  /** The row in words, when `detail` adds something. Defaults to the title. */
+  spoken?: string;
   detail?: ReactNode;
   leading?: ReactNode;
 }
@@ -56,7 +58,7 @@ export function OptionSheet({
                 }}
                 accessibilityRole={multiple ? 'checkbox' : 'radio'}
                 accessibilityState={multiple ? { checked: on } : { selected: on }}
-                accessibilityLabel={o.title}
+                accessibilityLabel={o.spoken ?? o.title}
                 testID={`${testIDPrefix}-${o.id}`}
                 style={({ pressed }) => ({
                   minHeight: 64,

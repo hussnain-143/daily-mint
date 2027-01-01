@@ -12,6 +12,7 @@ import { TransactionRow } from '@/components/ui/TransactionRow';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ListCard, ICON_ROW_INSET } from '@/components/ui/ListCard';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
@@ -29,6 +30,7 @@ const EXCLUDED_LIMIT = 20;
 export default function BudgetDetailScreen() {
   const theme = useTheme();
   const confirm = useConfirm();
+  const toast = useToast();
   const router = useRouter();
   const db = useDatabase();
   const { id, start, end } = useLocalSearchParams<{ id: string; start?: string; end?: string }>();
@@ -112,6 +114,7 @@ export default function BudgetDetailScreen() {
     try {
       budgetsRepo.remove(db, budget.id);
       refresh();
+      toast(`${budget.name} deleted`);
       router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not delete the budget.');
@@ -158,6 +161,14 @@ export default function BudgetDetailScreen() {
         ) : null}
       </View>
 
+      <Button
+        label="Edit budget"
+        intent="secondary"
+        block
+        onPress={() => router.push({ pathname: '/budget/new', params: { id: budget.id } })}
+        testID="edit-budget"
+      />
+
       <SectionHeader title="What counted" count={includedCount} />
       {counted.length === 0 ? (
         <Card>
@@ -201,14 +212,6 @@ export default function BudgetDetailScreen() {
           </AppText>
         </>
       ) : null}
-
-      <Button
-        label="Edit budget"
-        intent="secondary"
-        block
-        onPress={() => router.push({ pathname: '/budget/new', params: { id: budget.id } })}
-        testID="edit-budget"
-      />
 
       {error ? (
         <AppText variant="label" tone="error" testID="budget-detail-error">{error}</AppText>

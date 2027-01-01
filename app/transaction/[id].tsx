@@ -12,6 +12,7 @@ import { ListCard, DetailRow } from '@/components/ui/ListCard';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useDateFormat } from '@/hooks/useDateFormat';
+import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
@@ -29,6 +30,7 @@ export default function TransactionDetailScreen() {
   const theme = useTheme();
   const formatDate = useDateFormat();
   const confirm = useConfirm();
+  const toast = useToast();
   const router = useRouter();
   const db = useDatabase();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -80,6 +82,7 @@ export default function TransactionDetailScreen() {
       transactionsRepo.remove(db, row!.id);
       // Balances, budgets and reports all recompute from the refreshed ledger.
       refresh();
+      toast('Transaction deleted');
       router.back();
     } catch (e) {
       // The database refused it — a refund still references this expense, for

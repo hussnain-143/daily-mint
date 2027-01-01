@@ -60,6 +60,16 @@ released or tested on a physical device.**
   corrections
 - Opening the app early on the 1st no longer cancels last month's summary
 - A backup carries notification settings
+- Leaving any form with something typed asks first, by every way out; switching
+  Add to Loan keeps the amount, account and note
+- A refused save says why beside the button, marks the right box and is spoken
+- The month start day chosen during setup works at once, can be any day from 1
+  to 28, and can be changed in Settings
+- Savings goals can be reached from Settings and Home; the tabs have names
+- Search finds categories, accounts and amounts; an account or a report
+  category opens its own records
+- Looking back a month on Home no longer mixes in today's balances
+- Switches that are off, and the edges of inputs, can be seen
 
 - **Production builds no longer ship the `INTERNET` permission.** Expo's Android
   template adds it automatically so the dev client can reach Metro, and it was

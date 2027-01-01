@@ -12,6 +12,7 @@ import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ListCard, ICON_ROW_INSET } from '@/components/ui/ListCard';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
@@ -24,6 +25,7 @@ const HISTORY_LIMIT = 50;
 export default function AccountDetailScreen() {
   const theme = useTheme();
   const confirm = useConfirm();
+  const toast = useToast();
   const router = useRouter();
   const db = useDatabase();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -75,6 +77,7 @@ export default function AccountDetailScreen() {
     if (archived) {
       accountsRepo.restore(db, acc.id);
       refresh();
+      toast(`${acc.name} restored`);
       return;
     }
     const agreed = await confirm({
@@ -87,6 +90,7 @@ export default function AccountDetailScreen() {
 
     accountsRepo.archive(db, acc.id);
     refresh();
+    toast(`${acc.name} archived`);
   }
 
   return (
@@ -119,6 +123,37 @@ export default function AccountDetailScreen() {
         </AppText>
       </Card>
 
+      {/*
+        Editing and correcting the balance are separate deliberately: one
+        changes what the account STARTED with, the other records a dated
+        correction to what it holds today. Conflating them silently rewrites
+        history.
+      */}
+      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+        <View style={{ flex: 1 }}>
+          <Button
+            label="Edit"
+            intent="secondary"
+            block
+            testID="edit-account"
+            onPress={() =>
+              router.push({ pathname: '/accounts/edit/[id]', params: { id: account!.id } })
+            }
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button
+            label="Correct balance"
+            intent="secondary"
+            block
+            testID="adjust-balance"
+            onPress={() =>
+              router.push({ pathname: '/accounts/adjust/[id]', params: { id: account!.id } })
+            }
+          />
+        </View>
+      </View>
+
       <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
         <Card style={{ flex: 1, gap: 2 }}>
           <AppText variant="micro" tone="secondary">Money in</AppText>
@@ -138,7 +173,7 @@ export default function AccountDetailScreen() {
         title="History"
         count={rows.length}
         {...(rows.length > HISTORY_LIMIT
-          ? { actionLabel: 'See all', onAction: () => router.push('/activity'), testID: 'see-all-history' }
+          ? { actionLabel: 'See all', onAction: () => router.dismissTo({ pathname: '/activity', params: { accountId: account.id } }), testID: 'see-all-history' }
           : {})}
       />
       {rows.length === 0 ? (
@@ -178,37 +213,6 @@ export default function AccountDetailScreen() {
           Showing the {HISTORY_LIMIT} most recent of {rows.length}.
         </AppText>
       ) : null}
-
-      {/*
-        Editing and correcting the balance are separate deliberately: one
-        changes what the account STARTED with, the other records a dated
-        correction to what it holds today. Conflating them silently rewrites
-        history.
-      */}
-      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-        <View style={{ flex: 1 }}>
-          <Button
-            label="Edit"
-            intent="secondary"
-            block
-            testID="edit-account"
-            onPress={() =>
-              router.push({ pathname: '/accounts/edit/[id]', params: { id: account!.id } })
-            }
-          />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button
-            label="Correct balance"
-            intent="secondary"
-            block
-            testID="adjust-balance"
-            onPress={() =>
-              router.push({ pathname: '/accounts/adjust/[id]', params: { id: account!.id } })
-            }
-          />
-        </View>
-      </View>
 
       <Button
         label={archived ? 'Restore account' : 'Archive account'}

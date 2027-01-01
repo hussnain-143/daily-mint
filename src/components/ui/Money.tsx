@@ -104,6 +104,8 @@ export function useMoneyFormatter(): (
   );
 }
 
+const FIT = { numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.5 } as const;
+
 export function Money({
   minor,
   tone = 'neutral',
@@ -142,8 +144,13 @@ export function Money({
     neutral: theme.colors.textPrimary,
   };
 
+  // A figure set large stands on its own line, and a balance in crores must
+  // shrink to fit it rather than break across two.
+  const fits = variant === 'amountHero' || variant === 'amountLarge' || variant === 'amountMedium';
+
   return (
     <Text
+      {...(fits ? FIT : null)}
       {...rest}
       maxFontSizeMultiplier={theme.maxFontSizeMultiplier.amount}
       accessibilityLabel={describeMoney(minor, currency)}

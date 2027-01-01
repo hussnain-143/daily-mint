@@ -1,4 +1,8 @@
 import { View, Pressable } from 'react-native';
+import { useState } from 'react';
+import { StartDayPicker } from '@/components/ui/StartDayPicker';
+import { SwitchRow } from '@/components/ui/SwitchRow';
+import { Button } from '@/components/ui/Button';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Screen } from '@/components/ui/Screen';
@@ -142,6 +146,14 @@ export default function SettingsScreen() {
     preferencesRepo.update(db, { theme: value });
   }
 
+  const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
+  const [pickingDay, setPickingDay] = useState(false);
+  function chooseStartDay(day: number) {
+    usePreferencesStore.getState().hydrate({ financialMonthStartDay: day });
+    preferencesRepo.update(db, { financial_month_start_day: day });
+    setPickingDay(false);
+  }
+
   function toggleDecimals(next: boolean) {
     setShowDecimals(next);
     preferencesRepo.update(db, { show_decimals: next ? 1 : 0 });
@@ -190,6 +202,14 @@ export default function SettingsScreen() {
           testID="open-loans"
         />
         <NavRow
+          icon="flag-outline"
+          color="blue"
+          label="Savings goals"
+          detail="Set money aside for something, and see how close you are"
+          onPress={() => router.push('/goals')}
+          testID="open-goals"
+        />
+        <NavRow
           icon="shape-outline"
           color="purple"
           label="Categories"
@@ -207,7 +227,7 @@ export default function SettingsScreen() {
         />
         <NavRow
           icon="database-arrow-down-outline"
-          color="blue"
+          color="teal"
           label="Backup and restore"
           detail="Save a copy of everything, or bring it back"
           onPress={() => router.push('/settings/data')}
@@ -234,47 +254,28 @@ export default function SettingsScreen() {
 
       <SectionHeader title={`Currency · ${currencyCode}`} />
       <Card>
-        <Pressable
-          onPress={() => toggleDecimals(!showDecimals)}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: showDecimals }}
-          accessibilityLabel="Show decimals"
+        <SwitchRow
+          label="Show decimals"
+          description="Paisa are not in practical circulation, so this is off by default."
+          value={showDecimals}
+          onChange={toggleDecimals}
           testID="toggle-decimals"
-          style={{
-            minHeight: theme.hitTarget.min,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <View style={{ flex: 1, paddingRight: theme.spacing.base }}>
-            <AppText variant="body">Show decimals</AppText>
-            <AppText variant="caption" tone="secondary">
-              Paisa are not in practical circulation, so this is off by default.
-            </AppText>
-          </View>
-          <View
-            style={{
-              width: 48,
-              height: 28,
-              borderRadius: theme.radius.pill,
-              padding: 3,
-              backgroundColor: showDecimals ? theme.colors.brand : theme.colors.surfaceMuted,
-              alignItems: showDecimals ? 'flex-end' : 'flex-start',
-            }}
-          >
-            <View
-              style={{
-                width: 22,
-                height: 22,
-                borderRadius: theme.radius.pill,
-                backgroundColor: theme.colors.surface,
-              }}
-            />
-          </View>
-        </Pressable>
+        />
       </Card>
 
+      <SectionHeader title="Your month" />
+      <Card style={{ gap: theme.spacing.md }}>
+        <AppText variant="body">Starts on day {startDay}</AppText>
+        <AppText variant="caption" tone="secondary">
+          Set it to your pay day, and budgets and reports run from one pay day to
+          the next. Changing it regroups past months too; no record changes.
+        </AppText>
+        {pickingDay ? (
+          <StartDayPicker value={startDay} onChange={chooseStartDay} />
+        ) : (
+          <Button label="Change the day" intent="secondary" block onPress={() => setPickingDay(true)} testID="change-start-day" />
+        )}
+      </Card>
     </Screen>
   );
 }

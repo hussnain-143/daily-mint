@@ -63,8 +63,11 @@ const cases = () => [
   ['onHeroNegative', 'hero', AA_TEXT],
   ['heroMark', 'hero', AA_GRAPHIC],
   ['onTileStrong', 'tileStrong', AA_TEXT],
-  ['dockIcon', 'dock', AA_GRAPHIC],
-  ['dockIconActive', 'dock', AA_GRAPHIC],
+  // Text as well as glyphs: each tab is named.
+  ['dockIcon', 'dock', AA_TEXT],
+  ['dockIconActive', 'dock', AA_TEXT],
+  // The edge of an input is what says it is one.
+  ['borderStrong', 'surface', AA_GRAPHIC],
   ['onAdd', 'add', AA_GRAPHIC],
   // Financial semantics land on amounts — these are the ones that matter most.
   ...['income', 'expense', 'transfer', 'warning', 'error', 'success'].flatMap((fg) => [
@@ -89,7 +92,6 @@ const cases = () => [
 const informational = [
   ['progressTrack', 'surface'],
   ['border', 'surface'],
-  ['borderStrong', 'surface'],
 ];
 
 // --- Category colours -------------------------------------------------------

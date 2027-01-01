@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { View, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
+import { StartDayPicker } from '@/components/ui/StartDayPicker';
 import { StepDots } from '@/components/ui/StepDots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
@@ -45,6 +46,9 @@ export default function PreferencesScreen() {
       show_decimals: chosen.defaultShowDecimals ? 1 : 0,
       financial_month_start_day: startDay,
     });
+    // The store too: the database alone is not read again until the next launch,
+    // so the first session ran on the 1st whatever was chosen here.
+    usePreferencesStore.getState().hydrate({ financialMonthStartDay: startDay });
     setStoreCurrency(chosen.code, chosen.minorUnits);
     setStoreShowDecimals(chosen.defaultShowDecimals);
     router.push('/onboarding/accounts');
@@ -55,7 +59,7 @@ export default function PreferencesScreen() {
       <StepDots step={2} total={3} />
       <AppText variant="title1">Set up your money</AppText>
       <AppText variant="body" tone="secondary">
-        Decimals and theme can be changed later in Settings. Pick the currency and month start carefully — they stay with your records.
+        Everything here can be changed later in Settings, except the currency: it stays with your records.
       </AppText>
 
       <Card style={{ gap: theme.spacing.sm }}>
@@ -104,35 +108,7 @@ export default function PreferencesScreen() {
           If you are paid mid-month, set this to your pay day so budgets line up
           with how you actually get paid.
         </AppText>
-        <View style={{ flexDirection: 'row', gap: theme.spacing.sm, flexWrap: 'wrap' }}>
-          {[1, 5, 15, 25].map((d) => {
-            const active = d === startDay;
-            return (
-              <Pressable
-                key={d}
-                onPress={() => setStartDay(d)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: active }}
-                testID={`start-day-${d}`}
-                style={{
-                  minWidth: theme.hitTarget.min,
-                  minHeight: theme.hitTarget.min,
-                  paddingHorizontal: theme.spacing.base,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  borderRadius: theme.radius.md,
-                  borderWidth: theme.borderWidth.hairline,
-                  borderColor: active ? theme.colors.brand : theme.colors.border,
-                  backgroundColor: active ? theme.colors.brandSubtle : 'transparent',
-                }}
-              >
-                <AppText variant="label" tone={active ? 'brand' : 'secondary'}>
-                  {d === 1 ? '1st' : `${d}th`}
-                </AppText>
-              </Pressable>
-            );
-          })}
-        </View>
+        <StartDayPicker value={startDay} onChange={setStartDay} />
       </Card>
 
       <Button label="Continue" block onPress={save} testID="continue" />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Pressable, TextInput } from 'react-native';
+import { View, TextInput } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
@@ -12,6 +12,9 @@ import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
+import { useFormGuard } from '@/hooks/useUnsavedChanges';
+import { FormError } from '@/components/ui/FormError';
+import { SwitchRow } from '@/components/ui/SwitchRow';
 import { budgetsRepo } from '@/database/repositories/budgets';
 import { parseAmount, toInputString } from '@/services/finance/money';
 import { financialPeriod, formatPeriod, todayIso } from '@/services/finance/dates';
@@ -46,6 +49,7 @@ export default function NewBudgetScreen() {
   const [repeat, setRepeat] = useState(() => (existing ? existing.repeat_monthly === 1 : true));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const { release } = useFormGuard([raw, name, repeat]);
 
   const period = financialPeriod(todayIso(), financialMonthStartDay);
   const money = { code: currencyCode, minorUnits: currencyMinorUnits, symbol: '', showDecimals: true };
@@ -94,6 +98,7 @@ export default function NewBudgetScreen() {
       }
       refresh();
       toast(existing ? 'Budget updated' : 'Budget created');
+      release();
       router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the budget.');
@@ -165,34 +170,13 @@ export default function NewBudgetScreen() {
       <Card style={{ gap: theme.spacing.md }}>
         <AppText variant="micro" tone="secondary">Period</AppText>
         <AppText variant="body">{formatPeriod(period, financialMonthStartDay)}</AppText>
-        <Pressable
-          onPress={() => setRepeat((v) => !v)}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: repeat }}
+        <SwitchRow
+          label="Repeat every period"
+          description="Keeps this limit going each month, so you do not have to set it again."
+          value={repeat}
+          onChange={setRepeat}
           testID="repeat-monthly"
-          style={{
-            minHeight: theme.hitTarget.min,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <View style={{ flex: 1, paddingRight: theme.spacing.base }}>
-            <AppText variant="body">Repeat every period</AppText>
-            <AppText variant="caption" tone="secondary">
-              Keeps this limit going each month, so you do not have to set it again.
-            </AppText>
-          </View>
-          <View
-            style={{
-              width: 48, height: 28, borderRadius: theme.radius.pill, padding: 3,
-              backgroundColor: repeat ? theme.colors.brand : theme.colors.surfaceMuted,
-              alignItems: repeat ? 'flex-end' : 'flex-start',
-            }}
-          >
-            <View style={{ width: 22, height: 22, borderRadius: theme.radius.pill, backgroundColor: theme.colors.surface }} />
-          </View>
-        </Pressable>
+        />
       </Card>
       )}
 
@@ -210,9 +194,7 @@ export default function NewBudgetScreen() {
         />
       </Card>
 
-      {error ? (
-        <AppText variant="label" tone="error" testID="budget-error">{error}</AppText>
-      ) : null}
+      <FormError message={error} testID="budget-error" />
 
       <Button
         label={existing ? 'Save changes' : 'Create budget'}

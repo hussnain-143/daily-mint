@@ -13,6 +13,8 @@ import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
+import { useFormGuard } from '@/hooks/useUnsavedChanges';
+import { FormError } from '@/components/ui/FormError';
 import { preferencesRepo } from '@/database/repositories/preferences';
 import { transactionsRepo } from '@/database/repositories/transactions';
 import { parseBalance } from '@/services/finance/money';
@@ -61,6 +63,7 @@ export default function AdjustBalanceScreen() {
   const { today: occurredOn } = useToday();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const { release } = useFormGuard([raw, reason]);
 
   const current = useMemo(
     () => (account ? accountBalanceOf(account, transactions, contributions) : 0),
@@ -113,6 +116,7 @@ export default function AdjustBalanceScreen() {
       });
       refresh();
       toast('Balance corrected');
+      release();
       router.back();
     } catch (e) {
       // The user keeps everything they typed.
@@ -126,7 +130,7 @@ export default function AdjustBalanceScreen() {
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.md,
     borderWidth: theme.borderWidth.thick,
-    borderColor: error ? theme.colors.error : theme.colors.borderStrong,
+    borderColor: theme.colors.borderStrong,
     color: theme.colors.textPrimary,
     ...theme.text.body,
   };
@@ -191,11 +195,11 @@ export default function AdjustBalanceScreen() {
         </Card>
       ) : null}
 
-      {error ? (
-        <AppText variant="label" tone="error" testID="adjust-error">
-          {error}
-        </AppText>
-      ) : null}
+      {/* A refusal that does not need a press: Save is off while it stands. */}
+      <FormError
+        message={error ?? (outcome?.kind === 'noop' && raw !== '' ? outcome.reason : null)}
+        testID="adjust-error"
+      />
 
       <Button
         label="Record correction"

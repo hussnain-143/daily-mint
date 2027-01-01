@@ -55,6 +55,7 @@ export function SegmentedControl<T extends string>({
             style={({ pressed }) =>
               tabs
                 ? {
+                    flexShrink: 1,
                     minHeight: theme.hitTarget.min,
                     paddingHorizontal: theme.spacing.sm,
                     alignItems: 'center',
@@ -77,6 +78,10 @@ export function SegmentedControl<T extends string>({
               variant={tabs && active ? 'bodyStrong' : tabs ? 'body' : 'label'}
               tone={active ? 'primary' : 'secondary'}
               numberOfLines={1}
+              // Larger text shrinks back to its share of the row instead of
+              // running under the close button or off the edge.
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
               style={active && !tabs ? { color: theme.colors.onAction } : null}
             >
               {s.label}

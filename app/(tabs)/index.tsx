@@ -6,6 +6,7 @@ import { Screen } from '@/components/ui/Screen';
 import { AppText } from '@/components/ui/AppText';
 import { AccountTile } from '@/components/ui/AccountTile';
 import { AddRecordSheet } from '@/components/ui/AddRecordSheet';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GoalCard } from '@/components/ui/GoalCard';
@@ -65,7 +66,8 @@ export default function HomeScreen() {
     [accounts, transactions, contributions]
   );
   const budget = useOverallBudgetProgress(period)[0];
-  const openGoals = useGoalProgress().filter((g) => g.status !== 'reached');
+  const goals = useGoalProgress();
+  const openGoals = goals.filter((g) => g.status !== 'reached');
   const openLoans = useLoanProgress().filter((l) => !l.settled);
 
   // `listAll` already orders by date then creation, so the newest are the last
@@ -103,6 +105,7 @@ export default function HomeScreen() {
       label={formatPeriod(period, startDay)}
       onPrev={() => setPeriod((p) => shiftPeriod(p, -1, startDay))}
       onNext={() => setPeriod((p) => shiftPeriod(p, 1, startDay))}
+      nextDisabled={period.end >= today}
       actions={[
         {
           icon: 'bell-outline',
@@ -145,8 +148,10 @@ export default function HomeScreen() {
    * what may I still spend? With no budget there is no honest answer, so it
    * shows the balance and offers to set one.
    */
+  /** The tiles and lists below are about NOW, so they leave with it. */
+  const isNow = isWithin(today, period);
   const ring = !budget
-    ? { title: 'Total balance', figure: summary.closingBalance, of: null, percent: 0, over: false }
+    ? { title: isNow ? 'Total balance' : 'Balance at the end', figure: summary.closingBalance, of: null, percent: 0, over: false }
     : budget.state === 'exceeded'
       ? { title: 'Over budget by', figure: budget.exceededBy, of: budget.amount, percent: 100, over: true }
       : pace
@@ -219,25 +224,48 @@ export default function HomeScreen() {
               <Pressable
                 onPress={() => router.push('/accounts')}
                 accessibilityRole="button"
-                accessibilityLabel={`Balance, ${spoken(summary.closingBalance)}. Opens your accounts.`}
+                accessibilityLabel={`${isNow ? 'Balance' : 'Balance then'}, ${spoken(summary.closingBalance)}. Opens your accounts.`}
                 testID="home-balance"
                 style={{ minHeight: theme.hitTarget.min, flexShrink: 1 }}
               >
-                <AppText variant="caption" style={muted}>Balance</AppText>
-                <Money minor={summary.closingBalance} bare variant="amountRow" tone="inherit" style={ink} testID="hero-balance" />
+                <AppText variant="caption" style={muted}>{isNow ? 'Balance' : 'Balance then'}</AppText>
+                <Money minor={summary.closingBalance} bare variant="amountRow" tone="inherit" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={ink} testID="hero-balance" />
               </Pressable>
               <View style={{ flexShrink: 1 }}>
                 <AppText variant="caption" style={muted}>In</AppText>
-                <Money minor={summary.income} bare variant="amountRow" tone="inherit" style={ink} />
+                <Money minor={summary.income} bare variant="amountRow" tone="inherit" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={ink} />
               </View>
               <View style={{ flexShrink: 1 }}>
                 <AppText variant="caption" style={muted}>Out</AppText>
-                <Money minor={summary.netExpense} bare variant="amountRow" tone="inherit" style={ink} />
+                <Money minor={summary.netExpense} bare variant="amountRow" tone="inherit" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={ink} />
               </View>
             </View>
           </View>
         }
       >
+        {isNow ? null : (
+          <Card style={{ gap: theme.spacing.md }}>
+            <AppText variant="label" tone="secondary">
+              You are looking back at {formatPeriod(period, startDay)}.
+            </AppText>
+            <Button
+              label="See its records"
+              intent="secondary"
+              block
+              onPress={() => router.push({ pathname: '/activity', params: { start: period.start, end: period.end } })}
+              testID="past-records"
+            />
+            <Button
+              label="Back to this month"
+              block
+              onPress={() => setPeriod(financialPeriod(today, startDay))}
+              testID="back-to-now"
+            />
+          </Card>
+        )}
+
+        {isNow ? (
+          <>
         {balances.length === 0 ? null : balances.length <= 2 ? (
           <View style={{ flexDirection: 'row', gap: theme.spacing.md, marginTop: -OVERLAP - theme.spacing.base }}>
             {balances.map(({ account, balance }, i) => (
@@ -341,6 +369,19 @@ export default function HomeScreen() {
                 />
               ))}
             </View>
+          </>
+        ) : null}
+
+        {openGoals[0] ? null : (
+          <Button
+            label={goals.length > 0 ? 'Savings goals' : 'Start a savings goal'}
+            icon="flag-outline"
+            intent="ghost"
+            block
+            onPress={() => router.push(goals.length > 0 ? '/goals' : '/goals/new')}
+            testID="start-goal"
+          />
+        )}
           </>
         ) : null}
 

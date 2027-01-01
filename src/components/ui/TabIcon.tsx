@@ -1,5 +1,7 @@
-import type { ColorValue } from 'react-native';
+import { View, type ColorValue } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { useTheme } from '@/theme/ThemeProvider';
+import { AppText } from './AppText';
 
 export type TabIconName = 'home' | 'activity' | 'budget' | 'reports' | 'settings';
 
@@ -11,11 +13,30 @@ const GLYPHS: Record<TabIconName, React.ComponentProps<typeof MaterialCommunityI
   settings: 'cog-outline',
 };
 
-/** A dock glyph. Brightness alone marks the selected one; the tab's state is
- *  also exposed to a screen reader by the navigator. */
-export function TabIcon({ name, color, size = 25 }: {
+/**
+ * A dock glyph with its name under it.
+ *
+ * Five pictures alone had to be guessed at, and only brightness said which
+ * one you were on. The name scales only a little: the dock cannot grow, and
+ * the navigator speaks it in full.
+ */
+export function TabIcon({ name, label, color, size = 23 }: {
   name: TabIconName;
+  label: string;
   /** From the navigator, which only ever passes the dock tokens. */
   color: ColorValue | null | undefined; size?: number }) {
-  return <MaterialCommunityIcons name={GLYPHS[name]} size={size} color={(color ?? undefined) as string | undefined} />;
+  const theme = useTheme();
+  const ink = (color ?? undefined) as string | undefined;
+  return (
+    <View style={{ width: 60, alignItems: 'center', gap: 2 }}>
+      <MaterialCommunityIcons name={GLYPHS[name]} size={size} color={ink} />
+      <AppText
+        maxScale={1.15}
+        numberOfLines={1}
+        style={{ ...(ink ? { color: ink } : null), fontFamily: theme.fontFamily.medium, fontSize: 11, lineHeight: 14 }}
+      >
+        {label}
+      </AppText>
+    </View>
+  );
 }

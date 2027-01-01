@@ -68,6 +68,8 @@ export const palette = {
   cream100: '#EBE7DB',
   cream200: '#E4E0D4',
   cream300: '#CFC9B8',
+  /** An input's edge: 3:1 on white, so the field can be seen to be there. */
+  cream500: '#8F8A79',
 
   // --- Night ----------------------------------------------------------------
   night950: '#0A1511',
@@ -75,6 +77,7 @@ export const palette = {
   night700: '#1A2E25',
   night600: '#274137',
   night500: '#3A5A4C',
+  night400: '#58806F',
   heroNight: '#12382A',
   ash400:   '#9DB4A9',
   ash200:   '#C5D8CF',

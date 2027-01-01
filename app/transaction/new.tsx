@@ -12,6 +12,7 @@ import { Money, useMoneyFormatter } from '@/components/ui/Money';
 import { AmountKeypad } from '@/components/ui/AmountKeypad';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { CategoryGrid } from '@/components/ui/CategoryGrid';
@@ -28,7 +29,7 @@ import { parseAmount, toInputString } from '@/services/finance/money';
 import { checkOverdraft, balanceExcluding, pendingDelta } from '@/services/finance/overdraft';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
-import { todayIso, addDays, financialPeriod } from '@/services/finance/dates';
+import { todayIso, financialPeriod, formatDayHeading } from '@/services/finance/dates';
 import { accountSummaries, categoryUsage, toEarmark, toLedgerEntry } from '@/services/finance/ledger';
 import { transactionSchema, fieldErrors } from '@/validation/transaction';
 import { useDateFormat } from '@/hooks/useDateFormat';
@@ -128,7 +129,9 @@ export default function TransactionFormScreen() {
    */
   const [amountSelected, setAmountSelected] = useState(isEditing);
   const [caret] = useState(() => new Animated.Value(1));
+  const reduceMotion = useReducedMotion();
   useEffect(() => {
+    if (reduceMotion) return undefined; // a steady caret says the same
     // A blinking caret is what tells a user the figure is live input. The
     // amount is not a TextInput (the app keypad drives it, see
     // AmountKeypad), so the caret has to be drawn here.
@@ -140,7 +143,7 @@ export default function TransactionFormScreen() {
     );
     loop.start();
     return () => loop.stop();
-  }, [caret]);
+  }, [caret, reduceMotion]);
 
   // The budgets this expense could count towards. Keyed on the DATE, not a freshly built period object: this recomputed on
   // every keystroke of the amount field, which does not change the date.
@@ -269,7 +272,7 @@ export default function TransactionFormScreen() {
     : raw.trim() !== '' || description.trim() !== '';
 
   const { frame, scroll: scroller, onScroll, inset: keyboardInset, open: keyboardOpen } = useKeyboardInset();
-  const { leave } = useUnsavedChanges(hasUnsavedChanges && !saving);
+  const { leave, release } = useUnsavedChanges(hasUnsavedChanges);
 
   const minor = useMemo(
     () =>
@@ -464,6 +467,7 @@ export default function TransactionFormScreen() {
     toast(
       `${isEditing ? 'Updated' : 'Saved'} ${typeLabel.toLowerCase()} of ${moneyText(data.amount, { exact: true })}`
     );
+    release();
     router.back();
   }
 
@@ -526,7 +530,7 @@ export default function TransactionFormScreen() {
     <Pressable
       /* The same guarded exit as the hardware back button: two ways out of a
          form with different rules is its own kind of bug. */
-      onPress={() => void leave()}
+      onPress={() => leave()}
       accessibilityRole="button"
       accessibilityLabel="Close without saving"
       testID="close"
@@ -554,7 +558,12 @@ export default function TransactionFormScreen() {
       value={type as (typeof TYPES)[number]['value']}
       onChange={(next) => {
         if (next === 'loan') {
-          router.replace('/loans/new');
+          // What was typed goes with it, so there is nothing to ask about.
+          release();
+          router.replace({
+            pathname: '/loans/new',
+            params: { amount: raw, accountId, note: description.trim() },
+          });
           return;
         }
         setType(next);
@@ -685,7 +694,7 @@ export default function TransactionFormScreen() {
         )}
 
         {/* One line of choices, each showing its current answer. */}
-        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
           {type === 'transfer' ? null : (
             <Choice
               icon="wallet-outline"
@@ -697,7 +706,9 @@ export default function TransactionFormScreen() {
           )}
           <Choice
             icon="calendar-blank-outline"
-            text={occurredOn === todayIso() ? 'Today' : occurredOn === addDays(todayIso(), -1) ? 'Yesterday' : formatDate(occurredOn)}
+            // Without the year when it is this one: three pills share the row, and
+            // a cut-off date is the one thing here that must not be guessed at.
+            text={formatDayHeading(occurredOn)}
             label={`Date: ${formatDate(occurredOn)}. Opens a calendar.`}
             onPress={() => setDatePickerOpen(true)}
             testID="date-value"
@@ -803,6 +814,7 @@ export default function TransactionFormScreen() {
         options={balances.map(({ account: a, balance }) => ({
           id: a.id,
           title: a.name,
+          spoken: `${a.name}, ${moneyText(balance)}`,
           detail: <Money minor={balance} variant="amountCaption" tone={balance < 0 ? 'expense' : 'inherit'} />,
           leading: <CategoryIcon icon={a.icon} color={a.color} />,
         }))}
@@ -823,6 +835,7 @@ export default function TransactionFormScreen() {
         options={applicable.map((b) => ({
           id: b.id,
           title: b.name,
+          spoken: `${b.name}, limit ${moneyText(b.amount)}`,
           detail: <>Limit <Money minor={b.amount} variant="amountCaption" tone="inherit" /></>,
         }))}
         selected={counted ? selectedBudgetIds : []}
@@ -846,6 +859,8 @@ function Choice({
   testID: string;
 }) {
   const theme = useTheme();
+  // Two to a row once text is enlarged; three would leave a few letters each.
+  const { fontScale } = useWindowDimensions();
   const ink = muted ? theme.colors.textSecondary : theme.colors.textPrimary;
   return (
     <Pressable
@@ -854,7 +869,9 @@ function Choice({
       accessibilityLabel={label}
       testID={testID}
       style={({ pressed }) => ({
-        flex: 1,
+        flexGrow: 1,
+        flexShrink: 1,
+        flexBasis: fontScale > 1.2 ? '40%' : 0,
         minHeight: theme.hitTarget.min,
         flexDirection: 'row',
         alignItems: 'center',
