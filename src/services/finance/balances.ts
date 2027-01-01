@@ -23,7 +23,8 @@ export interface LedgerEntry {
   categoryId?: string | null;
   occurredOn: string;
   /**
-   * A balance correction rather than real income or spending.
+   * A balance correction or a loan movement, rather than real income or
+   * spending.
    *
    * It MOVES THE BALANCE like any other entry — that is its whole purpose —
    * but it must never reach cash flow or category spending, where it would

@@ -101,6 +101,23 @@ months of headroom. **Overspending carries forward as a negative** — otherwise
 budget would quietly reset itself each month and never register the overspend.
 Lookback is capped at 60 periods so a stale anchor cannot loop.
 
+## Migration 010 — choosing budgets
+
+`transaction_budgets` lists the budgets an expense counts towards, and
+`transactions.budget_scope` says whether that list applies. `0` means every
+budget covering the date, which is what all earlier rows keep. The flag exists
+because deleting a budget removes its rows here: without it, an expense left
+with none would start counting towards every other budget.
+
+## Migration 011 — loans
+
+`loans` holds who, which way and when it is due. The money itself is ordinary
+`transactions` rows with a `loan_id`, so balances, history and exports include
+them with no special case. Like corrections, they are kept out of reports and
+budgets. What is owed is derived from those rows, never stored. Deleting a loan
+cascades to its rows, and `transactionsRepo` refuses to edit or delete one
+directly.
+
 ## Indexes
 
 `occurred_on` · `(account_id, occurred_on)` · `(counter_account_id, occurred_on)`

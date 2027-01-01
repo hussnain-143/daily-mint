@@ -1,7 +1,7 @@
 import { withTransaction, type SqlDriver } from '../types';
 import { newId } from './ids';
 
-import type { CategoryKind } from '@/domain/transaction';
+import { ADJUSTMENT_CATEGORY_IDS, LOAN_CATEGORY_IDS, SAVINGS_GOAL_CATEGORY_ID, type CategoryKind } from '@/domain/transaction';
 import type { CategoryIconKey, CategoryColorKey } from '@/domain/categoryIcons';
 export { ADJUSTMENT_CATEGORY_IDS, isAdjustmentCategory } from '@/domain/transaction';
 export type { CategoryKind };
@@ -66,6 +66,16 @@ export const DEFAULT_CATEGORIES: DefaultCategory[] = [
   // their reports.
   { name: 'Balance adjustment', kind: 'expense', icon: 'other',        color: 'slate' },
   { name: 'Balance adjustment', kind: 'income',  icon: 'other',        color: 'slate' },
+  // Loan movements, likewise never offered in a picker.
+  { name: 'Loan record',        kind: 'expense', icon: 'loan',         color: 'indigo' },
+  { name: 'Loan record',        kind: 'income',  icon: 'loan',         color: 'indigo' },
+];
+
+/** Categories the app itself files records under, so they must always exist. */
+const REQUIRED_IDS: readonly string[] = [
+  ...Object.values(ADJUSTMENT_CATEGORY_IDS),
+  ...Object.values(LOAN_CATEGORY_IDS),
+  SAVINGS_GOAL_CATEGORY_ID,
 ];
 
 export interface SaveCategoryInput {
@@ -113,12 +123,17 @@ export const categoriesRepo = {
     // inside the splash window for no reason.
     withTransaction(db, () => {
       DEFAULT_CATEGORIES.forEach((c, i) => {
-        db.run(
-          `INSERT OR IGNORE INTO categories (id, name, kind, icon, color, is_system, sort_order, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)`,
-          [`cat_sys_${c.kind}_${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
-           c.name, c.kind, c.icon, c.color, i, now, now]
-        );
+        const id = `cat_sys_${c.kind}_${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+        const insert = (name: string) =>
+          db.run(
+            `INSERT OR IGNORE INTO categories (id, name, kind, icon, color, is_system, sort_order, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+            [id, name, c.kind, c.icon, c.color, i, now, now]
+          );
+        insert(c.name);
+        // A category the USER made under the same name blocks the insert, and
+        // saving a record filed under this id would then fail.
+        if (REQUIRED_IDS.includes(id) && !categoriesRepo.findById(db, id)) insert(`${c.name} (app)`);
       });
     });
   },

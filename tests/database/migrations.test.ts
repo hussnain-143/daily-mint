@@ -31,12 +31,14 @@ describe('migrations', () => {
       'budgets',
       'categories',
       'goal_contributions',
+      'loans',
       'notification_log',
       'preferences',
       'recurring_occurrences',
       'recurring_rules',
       'savings_goals',
       'schema_migrations',
+      'transaction_budgets',
       'transactions',
     ]);
   });

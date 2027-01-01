@@ -18,7 +18,7 @@ import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { categoriesRepo } from '@/database/repositories/categories';
 import { categoryUsage } from '@/services/finance/ledger';
-import { isAdjustmentCategory, type CategoryKind } from '@/domain/transaction';
+import { isReservedCategory, type CategoryKind } from '@/domain/transaction';
 import type { CategoryRow } from '@/database/repositories/categories';
 
 const KINDS = [
@@ -147,10 +147,10 @@ export default function CategoriesScreen() {
 
   // From the shared ledger snapshot, so an edit made anywhere shows up here
   // immediately and this screen cannot disagree with the rest of the app.
-  // Balance corrections are filed by the app and never offered in a picker, so
+  // Balance corrections and loans are filed by the app and never offered in a picker, so
   // there is nothing here for the user to manage.
   const all = useMemo(
-    () => allCategories.filter((c) => c.kind === kind && !isAdjustmentCategory(c.id)),
+    () => allCategories.filter((c) => c.kind === kind && !isReservedCategory(c.id)),
     [allCategories, kind]
   );
   const active = all.filter((c) => !c.archived_at);

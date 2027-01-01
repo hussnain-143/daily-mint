@@ -16,7 +16,7 @@ import { Money } from '@/components/ui/Money';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useOverallBudgetProgress } from '@/hooks/useOverallBudgets';
 import { useLedger } from '@/hooks/useLedger';
-import { budgetsNeedingAttention } from '@/services/finance/overallBudget';
+import { budgetsNeedingAttention, isForBudget, toBudgetEntry } from '@/services/finance/overallBudget';
 import { spendPace } from '@/services/finance/pace';
 import { categoryAnalysis } from '@/services/finance/reports';
 import { toLedgerEntry } from '@/services/finance/ledger';
@@ -59,12 +59,7 @@ export default function BudgetScreen() {
     // Only for the period we are in: a past month has no "today" to pace.
     if (!primary || !isWithin(today, primary.period)) return null;
     return spendPace(
-      transactions.map((r) => ({
-        type: r.type,
-        amount: r.amount,
-        occurredOn: r.occurred_on,
-        includeInBudget: r.include_in_budget === 1,
-      })),
+      transactions.map(toBudgetEntry).filter((e) => isForBudget(e, primary.budget.id)),
       primary.period,
       primary.amount,
       today

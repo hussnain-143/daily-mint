@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { useLedger } from './useLedger';
 import { usePreferencesStore } from '@/store/preferences';
 import {
-  overallBudgetProgress, periodFor, toOverallBudget,
-  type BudgetEntry, type OverallBudgetProgress,
+  overallBudgetProgress, periodFor, toBudgetEntry, toOverallBudget,
+  type OverallBudgetProgress,
 } from '@/services/finance/overallBudget';
 import { financialPeriod, todayIso, type Period } from '@/services/finance/dates';
 import type { BudgetRow } from '@/database/repositories/budgets';
@@ -30,12 +30,7 @@ export function overallBudgetProgressFor(
   transactions: readonly TransactionRow[],
   viewed: Period
 ): OverallBudgetProgress[] {
-  const entries: BudgetEntry[] = transactions.map((r) => ({
-    type: r.type,
-    amount: r.amount,
-    occurredOn: r.occurred_on,
-    includeInBudget: r.include_in_budget === 1,
-  }));
+  const entries = transactions.map(toBudgetEntry);
 
   return budgets
     .filter((row) => !row.archived_at)

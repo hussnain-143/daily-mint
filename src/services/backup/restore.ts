@@ -23,7 +23,9 @@ const CLEAR_ORDER = [
   'attachments',
   'goal_contributions',
   'budget_categories',
+  'transaction_budgets',
   'transactions',
+  'loans',
   'savings_goals',
   'recurring_rules',
   'budgets',
@@ -92,6 +94,13 @@ export function restoreBackup(db: SqlDriver, payload: unknown): RestoreResult {
           [c.id, c.name, c.kind, c.icon, c.color, c.is_system, c.sort_order, c.archived_at, c.created_at, c.updated_at]
         );
       }
+      // Before transactions, which reference them.
+      for (const l of backup.loans) {
+        db.run(
+          'INSERT INTO loans (id, direction, person, due_on, note, created_at, updated_at) VALUES (?,?,?,?,?,?,?)',
+          [l.id, l.direction, l.person, l.due_on, l.note, l.created_at, l.updated_at]
+        );
+      }
       // Transactions before refunds can reference them: insert non-refunds first.
       const ordered = [...backup.transactions].sort(
         (a, b) => Number(a.type === 'refund') - Number(b.type === 'refund')
@@ -100,11 +109,11 @@ export function restoreBackup(db: SqlDriver, payload: unknown): RestoreResult {
         db.run(
           `INSERT INTO transactions (id, type, amount, currency_code, currency_minor_units, account_id,
              counter_account_id, category_id, occurred_on, description, note, refund_of_id,
-             include_in_budget, is_adjustment, created_at, updated_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+             include_in_budget, is_adjustment, budget_scope, loan_id, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           [t.id, t.type, t.amount, t.currency_code, t.currency_minor_units, t.account_id,
            t.counter_account_id, t.category_id, t.occurred_on, t.description, t.note,
-           t.refund_of_id, t.include_in_budget, t.is_adjustment, t.created_at, t.updated_at]
+           t.refund_of_id, t.include_in_budget, t.is_adjustment, t.budget_scope, t.loan_id, t.created_at, t.updated_at]
         );
       }
       for (const b of backup.budgets) {
@@ -113,6 +122,10 @@ export function restoreBackup(db: SqlDriver, payload: unknown): RestoreResult {
            VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
           [b.id, b.name, b.period_start, b.period_end, b.total_limit, b.alert_threshold_pct, b.rollover, b.repeat_monthly, b.archived_at, b.created_at, b.updated_at]
         );
+      }
+      for (const tb of backup.transactionBudgets) {
+        db.run('INSERT INTO transaction_budgets (transaction_id, budget_id) VALUES (?,?)',
+          [tb.transaction_id, tb.budget_id]);
       }
       for (const bc of backup.budgetCategories) {
         db.run('INSERT INTO budget_categories (budget_id, category_id, limit_amount) VALUES (?,?,?)',
@@ -173,6 +186,7 @@ export function restoreBackup(db: SqlDriver, payload: unknown): RestoreResult {
       transactions: backup.transactions.length,
       budgets: backup.budgets.length,
       goals: backup.goals.length,
+      loans: backup.loans.length,
       goalContributions: backup.goalContributions.length,
       recurringRules: backup.recurringRules.length,
     },

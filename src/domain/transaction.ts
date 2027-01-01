@@ -43,6 +43,26 @@ export function isAdjustmentCategory(id: string | null | undefined): boolean {
   return id === ADJUSTMENT_CATEGORY_IDS.expense || id === ADJUSTMENT_CATEGORY_IDS.income;
 }
 
+/** You handed money over, or you received it. */
+export type LoanDirection = 'lent' | 'borrowed';
+
+/** The money changing hands, or coming back. */
+export type LoanEntryKind = 'principal' | 'repayment';
+
+/** Reserved categories for loan movements, filed under like corrections are. */
+export const LOAN_CATEGORY_IDS = {
+  expense: 'cat_sys_expense_loan_record',
+  income: 'cat_sys_income_loan_record',
+} as const;
+
+/**
+ * Categories the user never picks or manages: corrections and loans. Filing a
+ * real purchase under one would quietly drop it from every report.
+ */
+export function isReservedCategory(id: string | null | undefined): boolean {
+  return isAdjustmentCategory(id) || id === LOAN_CATEGORY_IDS.expense || id === LOAN_CATEGORY_IDS.income;
+}
+
 /**
  * Where a REACHED goal's money goes when the goal is deleted.
  *

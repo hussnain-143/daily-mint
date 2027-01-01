@@ -184,6 +184,13 @@ export default function SettingsScreen() {
           testID="open-accounts"
         />
         <NavRow
+          icon="hand-coin-outline"
+          label="Loans"
+          detail="Money you lent or borrowed, and what is still owed"
+          onPress={() => router.push('/loans')}
+          testID="open-loans"
+        />
+        <NavRow
           icon="shape-outline"
           label="Categories"
           detail="Rename, recolour or retire your categories"

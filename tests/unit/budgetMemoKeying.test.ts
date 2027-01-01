@@ -49,8 +49,8 @@ describe('callers do not rebuild the period every render', () => {
    */
   it('the transaction form keys budget applicability on the date, not a fresh period', () => {
     const form = read('app/transaction/new.tsx');
-    expect(form).toMatch(/budgetApplies = useMemo\(/);
-    const block = form.slice(form.indexOf('budgetApplies = useMemo('));
+    expect(form).toMatch(/applicable = useMemo\(/);
+    const block = form.slice(form.indexOf('applicable = useMemo('));
     const deps = block.slice(block.indexOf('[', block.indexOf('),')), block.indexOf(']') + 1);
     expect(deps).toMatch(/occurredOn/);
     expect(deps).not.toMatch(/\braw\b/);

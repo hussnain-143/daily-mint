@@ -17,6 +17,8 @@ released or tested on a physical device.**
 - Accounts with derived balances, archiving that preserves history
 - Budgets: per-category limits, repeating periods, accumulating rollover
 - Savings goals: earmark and linked-account models, never mixed
+- Expenses choose which budgets they count towards, one or several
+- Loans: money lent or borrowed, with part repayments and due dates
 - Reports: trends, category analysis, savings rate, monthly summary
 - Backup and restore with full validation and atomic rollback
 - CSV export with formula-injection protection
