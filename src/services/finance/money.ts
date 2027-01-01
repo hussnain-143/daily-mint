@@ -177,6 +177,19 @@ export function parseAmount(input: string, currency: CurrencyFormat = PKR): numb
 }
 
 /**
+ * `parseAmount` for a BALANCE, which may be below zero.
+ *
+ * Separate on purpose: a transaction amount is never negative, and its parser
+ * must go on refusing a minus sign.
+ */
+export function parseBalance(input: string, currency: CurrencyFormat = PKR): number | null {
+  const negative = input.startsWith('-');
+  const parsed = parseAmount(negative ? input.slice(1) : input, currency);
+  // `0 - 0`, not `-0`: negative zero is a different value to some comparisons.
+  return parsed === null ? null : negative ? 0 - parsed : parsed;
+}
+
+/**
  * Plain decimal string: no symbol, no thousands separator, always the
  * currency's full precision. For MACHINE-readable output (CSV, exports).
  *
@@ -192,6 +205,17 @@ export function toDecimalString(minor: number, minorUnits = 2): string {
   const frac = abs % divisor;
   const decimals = minorUnits > 0 ? `.${String(frac).padStart(minorUnits, '0')}` : '';
   return `${negative ? '-' : ''}${whole}${decimals}`;
+}
+
+/**
+ * A stored amount as the text an amount field should open with.
+ *
+ * Not `toDecimalString`: the keypad refuses digits once the currency's
+ * decimals are full, so a field opened on "1500.00" ignored every digit. Zero
+ * opens empty for the same reason: the first digit should start the number.
+ */
+export function toInputString(minor: number, minorUnits = 2): string {
+  return minor === 0 ? '' : toDecimalString(minor, minorUnits).replace(/\.0+$/, '');
 }
 
 /**

@@ -9,12 +9,13 @@ import { TransactionRow } from '@/components/ui/TransactionRow';
 import { ICON_ROW_INSET } from '@/components/ui/ListCard';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { AddRecordSheet } from '@/components/ui/AddRecordSheet';
+import { SectionHeader } from '@/components/ui/SectionHeader';
 import { HeroSurface, heroInk } from '@/components/ui/HeroSurface';
 import { ScreenGround } from '@/components/ui/Screen';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useLedger } from '@/hooks/useLedger';
-import { groupByDay, applyFilter, netOf } from '@/services/finance/ledger';
+import { groupByDay, applyFilter, netOf, newestFirst } from '@/services/finance/ledger';
 import type { TransactionType } from '@/domain/transaction';
 
 const FILTERS = [
@@ -28,7 +29,8 @@ export default function ActivityScreen() {
   const theme = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { transactions, accounts, categories } = useLedger();
+  // Archived categories too: history keeps the name it was recorded under.
+  const { transactions, accounts, allCategories: categories } = useLedger();
 
   const [search, setSearch] = useState('');
   const [type, setType] = useState<'all' | TransactionType>('all');
@@ -56,7 +58,7 @@ export default function ActivityScreen() {
   );
 
   const sections = useMemo(
-    () => groupByDay(filtered).map((g) => ({ ...g, title: g.heading, data: g.rows })),
+    () => groupByDay(newestFirst(filtered)).map((g) => ({ ...g, title: g.heading, data: g.rows })),
     [filtered]
   );
 
@@ -147,7 +149,7 @@ export default function ActivityScreen() {
                       variant="amountCaption"
                       tone="inherit"
                       signed
-                      style={{ color: shownNet < 0 ? theme.colors.expenseGraphic : heroInk.accent }}
+                      style={{ color: shownNet < 0 ? heroInk.negative : heroInk.accent }}
                     />
                   ) : null}
                   {isFiltering ? (
@@ -216,27 +218,20 @@ export default function ActivityScreen() {
           </View>
         }
         renderSectionHeader={({ section }) => (
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              paddingTop: theme.spacing.lg,
-              paddingBottom: theme.spacing.sm,
-            }}
-          >
-            <AppText variant="micro" tone="secondary">
-              {section.title.toUpperCase()}
-            </AppText>
-            {section.net !== 0 ? (
-              <Money
-                minor={section.net}
-                variant="amountCaption"
-                tone={section.net < 0 ? 'expense' : 'income'}
-                signed
-              />
-            ) : null}
-          </View>
+          <SectionHeader
+            inList
+            title={section.title}
+            trailing={
+              section.net !== 0 ? (
+                <Money
+                  minor={section.net}
+                  variant="amountCaption"
+                  tone={section.net < 0 ? 'expense' : 'income'}
+                  signed
+                />
+              ) : null
+            }
+          />
         )}
         /*
           Each day's rows read as ONE card: the first and last row carry the

@@ -16,6 +16,7 @@ import { restoreBackup } from '@/services/backup/restore';
 import { transactionsToCsv, csvFileName } from '@/services/backup/csv';
 import { writeExport, shareFile, pickBackupFile, cleanUpExport } from '@/services/backup/files';
 import { usePreferencesStore } from '@/store/preferences';
+import { categoriesRepo } from '@/database/repositories/categories';
 import { preferencesRepo } from '@/database/repositories/preferences';
 
 const APP_VERSION = '0.1.0';
@@ -25,7 +26,8 @@ export default function DataSettingsScreen() {
   const confirm = useConfirm();
   const router = useRouter();
   const db = useDatabase();
-  const { accounts, categories, transactions, budgets, refresh } = useLedger();
+  // Archived categories too: the CSV names them, and a backup includes them.
+  const { accounts, allCategories: categories, transactions, budgets, refresh } = useLedger();
   const { currencyCode, currencyMinorUnits, showDecimals } = usePreferencesStore();
 
   const [busy, setBusy] = useState<string | null>(null);
@@ -105,6 +107,10 @@ export default function DataSettingsScreen() {
       // The backup carried its own preferences row; the store is a cache of
       // that row and must follow it, or every amount renders in the OLD
       // currency's precision until the app is relaunched.
+      // An older backup lacks categories the app now files records under. They
+      // are normally added at launch; without this, correcting a balance right
+      // after a restore would fail.
+      categoriesRepo.seedDefaults(db);
       const prefs = preferencesRepo.ensure(db);
       usePreferencesStore.getState().hydrate({
         currencyCode: prefs.currency_code,

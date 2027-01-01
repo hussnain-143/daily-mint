@@ -3,9 +3,12 @@ import * as SplashScreen from 'expo-splash-screen';
 import { View } from 'react-native';
 import type { SqlDriver } from './types';
 import { openDatabase, DatabaseKeyMissingError } from './connection';
+import { restoreWithoutKey } from './recovery';
+import { pickBackupFile } from '@/services/backup/files';
 import { preferencesRepo } from './repositories/preferences';
 import { categoriesRepo } from './repositories/categories';
 import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { useTheme } from '@/theme/ThemeProvider';
 import { usePreferencesStore } from '@/store/preferences';
@@ -25,6 +28,8 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
    * cut off halfway either.
    */
   const [splashDone, setSplashDone] = useState(false);
+  /** Bumped after a recovery, to run the same start-up again. */
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,7 +76,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   /*
    * Hide the native splash once its REPLACEMENT is on screen — either the
@@ -89,7 +94,9 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
 
   // A failure is shown immediately: holding a brand animation over an error
   // the user needs to read would be theatre.
-  if (status.kind === 'failed') return <DatabaseFailure status={status} />;
+  if (status.kind === 'failed') {
+    return <DatabaseFailure status={status} onRecovered={() => setAttempt((n) => n + 1)} />;
+  }
 
   if (!splashDone) {
     return (
@@ -106,8 +113,41 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   return <DatabaseContext.Provider value={status}>{children}</DatabaseContext.Provider>;
 }
 
-function DatabaseFailure({ status }: { status: Extract<Status, { kind: 'failed' }> }) {
+function DatabaseFailure({
+  status,
+  onRecovered,
+}: {
+  status: Extract<Status, { kind: 'failed' }>;
+  onRecovered: () => void;
+}) {
   const theme = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string[] | null>(null);
+
+  async function restore() {
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      const picked = await pickBackupFile();
+      if (!picked) return;
+      let payload: unknown;
+      try {
+        payload = JSON.parse(picked.contents);
+      } catch {
+        setProblem(['That file is not valid JSON, so it was not opened.']);
+        return;
+      }
+      const result = await restoreWithoutKey(payload);
+      if (result.ok) onRecovered();
+      else setProblem([result.reason, ...result.details.slice(0, 5)]);
+    } catch (e) {
+      setProblem([e instanceof Error ? e.message : String(e)]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <View
       style={{
@@ -123,11 +163,26 @@ function DatabaseFailure({ status }: { status: Extract<Status, { kind: 'failed' 
         {status.error.message}
       </AppText>
       {status.recoverable ? (
-        <AppText variant="caption" tone="secondary">
-          Your records have not been deleted. They are encrypted and cannot be read
-          without the key, so restoring a backup is the way forward.
-        </AppText>
+        <>
+          <AppText variant="caption" tone="secondary">
+            Your records have not been deleted. They are encrypted and cannot be read
+            without the key, so restoring a backup is the way forward. The unreadable
+            file is kept on this device.
+          </AppText>
+          <Button
+            label="Restore from a backup"
+            block
+            loading={busy}
+            onPress={() => void restore()}
+            testID="recover-from-backup"
+          />
+        </>
       ) : null}
+      {problem?.map((line, i) => (
+        <AppText key={i} variant="caption" tone="error" testID="recover-error">
+          {line}
+        </AppText>
+      ))}
     </View>
   );
 }

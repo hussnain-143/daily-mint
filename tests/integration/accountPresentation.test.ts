@@ -6,8 +6,8 @@
  * without a word, so a successful save and a silently failed one looked
  * identical from the user's side.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSource } from '../source';
 import { createTestDriver } from '../database/nodeDriver';
 import { migrate } from '@/database/migrate';
 import { accountsRepo, DEFAULT_ACCOUNT_FACE } from '@/database/repositories/accounts';
@@ -16,7 +16,7 @@ import { resolveIcon, resolveColor, CATEGORY_ICONS } from '@/domain/categoryIcon
 import type { SqlDriver } from '@/database/types';
 
 const ROOT = join(__dirname, '../..');
-const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
+const read = (rel: string) => readSource(join(ROOT, rel));
 
 let db: SqlDriver;
 
@@ -115,7 +115,7 @@ describe('a saved transaction is confirmed', () => {
 
   it('says so, naming the amount', () => {
     expect(FORM).toContain('toast(');
-    expect(FORM).toContain('moneyText(data.amount)');
+    expect(FORM).toContain('moneyText(data.amount, { exact: true })');
   });
 
   it('confirms only AFTER the write succeeded', () => {

@@ -12,11 +12,12 @@
  *     budget alert after saving — not a delivery bug, but it made every open
  *     of the form pay for goal progress and a permission read.
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSource } from '../source';
 
 const ROOT = join(__dirname, '../..');
-const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
+const read = (rel: string) => readSource(join(ROOT, rel));
 
 describe('delivery', () => {
   it('registers a foreground handler at module load', () => {

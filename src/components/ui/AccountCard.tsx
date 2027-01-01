@@ -52,11 +52,10 @@ export function AccountCard({
         borderWidth: theme.borderWidth.hairline,
         borderColor: theme.colors.border,
         backgroundColor: pressed ? theme.colors.surfacePressed : theme.colors.surface,
-        opacity: archived ? 0.55 : 1,
       })}
     >
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <CategoryIcon icon={account.icon} color={account.color} size={40} />
+        <CategoryIcon icon={account.icon} color={account.color} size={40} muted={archived} />
       </View>
 
       <View
@@ -64,7 +63,9 @@ export function AccountCard({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <AppText variant="bodyStrong" numberOfLines={1}>
+        {/* Archived is said in words and a faded icon. Fading the whole card
+            left its name and balance at about 2:1. */}
+        <AppText variant="bodyStrong" tone={archived ? 'secondary' : 'primary'} numberOfLines={1}>
           {account.name}
         </AppText>
         <AppText variant="caption" tone="secondary">
@@ -77,7 +78,7 @@ export function AccountCard({
         <Money
           minor={balance}
           variant="amountMedium"
-          tone={balance < 0 ? 'expense' : 'neutral'}
+          tone={balance < 0 ? 'expense' : archived ? 'transfer' : 'neutral'}
         />
       </View>
     </Pressable>

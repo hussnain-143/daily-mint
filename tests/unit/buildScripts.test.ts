@@ -8,10 +8,10 @@
  * "cd: no such file or directory: android" and was misattributed to other
  * processes. It may now delete only what it created.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSource } from '../source';
 
-const script = readFileSync(join(__dirname, '../../scripts/manifest-audit.mjs'), 'utf8');
+const script = readSource(join(__dirname, '../../scripts/manifest-audit.mjs'));
 
 describe('manifest-audit.mjs', () => {
   it('records whether android/ existed BEFORE it generated anything', () => {

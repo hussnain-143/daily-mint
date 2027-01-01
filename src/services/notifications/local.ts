@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { AndroidImportance, SchedulableTriggerInputTypes } from 'expo-notifications';
 import { Platform, Linking } from 'react-native';
 import type { PlannedNotification, DailyReminderPlan } from './plan';
-import { DAILY_REMINDER_ID } from './plan';
+import { DAILY_REMINDER_ID, scheduleKey } from './plan';
 
 /*
  * How a notification behaves when it arrives while the app is OPEN.
@@ -138,7 +138,7 @@ async function schedule(plan: PlannedNotification): Promise<void> {
     content: {
       title: plan.title,
       body: plan.body,
-      data: { key: plan.key, kind: plan.kind } satisfies NotificationData,
+      data: { key: scheduleKey(plan), kind: plan.kind } satisfies NotificationData,
     },
     trigger: {
       type: SchedulableTriggerInputTypes.DATE,

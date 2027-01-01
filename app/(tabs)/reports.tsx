@@ -30,7 +30,8 @@ import { usePreferencesStore } from '@/store/preferences';
 export default function ReportsScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { transactions, categories } = useLedger();
+  // Archived categories too: history keeps the name it was recorded under.
+  const { transactions, allCategories: categories } = useLedger();
   const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
   const { today } = useToday();
   const [period, setPeriod] = useState(() => financialPeriod(today, startDay));
@@ -279,10 +280,10 @@ function ChangeFigure({
           <MaterialCommunityIcons
             name={flat ? 'minus' : down ? 'arrow-down' : 'arrow-up'}
             size={13}
-            color={good ? heroInk.accent : theme.colors.expenseGraphic}
+            color={good ? heroInk.accent : heroInk.negative}
           />
           {/* The direction is in the arrow AND the word, never colour alone. */}
-          <AppText variant="caption" style={{ color: good ? heroInk.accent : theme.colors.expenseGraphic }}>
+          <AppText variant="caption" style={{ color: good ? heroInk.accent : heroInk.negative }}>
             {flat ? 'Unchanged' : `${Math.abs(Math.round(changePct))}% ${down ? 'lower' : 'higher'}`}
           </AppText>
         </View>

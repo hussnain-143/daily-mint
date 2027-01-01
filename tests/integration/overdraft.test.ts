@@ -19,7 +19,8 @@ import { categoriesRepo } from '@/database/repositories/categories';
 import { transactionsRepo } from '@/database/repositories/transactions';
 import { preferencesRepo } from '@/database/repositories/preferences';
 import { checkOverdraft, balanceExcluding, pendingDelta } from '@/services/finance/overdraft';
-import { toLedgerEntry } from '@/services/finance/ledger';
+import { toEarmark, toLedgerEntry } from '@/services/finance/ledger';
+import { goalsRepo } from '@/database/repositories/goals';
 import type { SqlDriver } from '@/database/types';
 
 const money = { currencyCode: 'PKR', currencyMinorUnits: 2 };
@@ -46,6 +47,7 @@ function guard(
       account.opening_balance,
       account.id,
       entries(),
+      goalsRepo.allContributions(db).map(toEarmark),
       editingId
     ),
     delta: pendingDelta(type, amount),
@@ -159,14 +161,26 @@ describe('editing an existing transaction', () => {
   });
 });
 
+describe('money set aside for a goal is not there to spend', () => {
+  it('asks before an expense the goal has already claimed', () => {
+    const goal = goalsRepo.create(db, {
+      name: 'Laptop', targetAmount: Rs(9_000), targetDate: null, linkedAccountId: null,
+    });
+    // 10,000 in the account, 8,000 set aside: 2,000 is free.
+    goalsRepo.addContribution(db, { goalId: goal, amount: Rs(8_000), occurredOn: '2026-12-01', accountId: cash });
+    expect(guard(cash, 'expense', Rs(2_000)).kind).toBe('ok');
+    expect(guard(cash, 'expense', Rs(5_000))).toMatchObject({ kind: 'overdraws', shortfall: Rs(3_000) });
+  });
+});
+
 describe('the guard changes no figure', () => {
   it('leaves balances untouched whatever it reports', () => {
     const before = balanceExcluding(
-      accountsRepo.findById(db, cash)!.opening_balance, cash, entries()
+      accountsRepo.findById(db, cash)!.opening_balance, cash, entries(), []
     );
     guard(cash, 'expense', Rs(999_999));
     const after = balanceExcluding(
-      accountsRepo.findById(db, cash)!.opening_balance, cash, entries()
+      accountsRepo.findById(db, cash)!.opening_balance, cash, entries(), []
     );
     expect(after).toBe(before);
     expect(transactionsRepo.listAll(db)).toHaveLength(0);
@@ -176,7 +190,7 @@ describe('the guard changes no figure', () => {
     // The user answered "record anyway": the ledger must accept it.
     spend(Rs(25_000));
     const balance = balanceExcluding(
-      accountsRepo.findById(db, cash)!.opening_balance, cash, entries()
+      accountsRepo.findById(db, cash)!.opening_balance, cash, entries(), []
     );
     expect(balance).toBe(Rs(-15_000));
   });

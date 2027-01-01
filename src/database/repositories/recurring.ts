@@ -103,11 +103,12 @@ export const recurringRepo = {
         'INSERT INTO recurring_occurrences (rule_id, due_on, transaction_id, confirmed_at) VALUES (?,?,?,?)',
         [rule.id, dueOn, transactionId, Date.now()]
       );
-      db.run('UPDATE recurring_rules SET next_due_on = ?, updated_at = ? WHERE id = ?', [
-        dueOn,
-        Date.now(),
-        rule.id,
-      ]);
+      /*
+       * `next_due_on` is NOT moved. It is the anchor every due date is derived
+       * from, and `recurring_occurrences` already records what was handled.
+       * Moving it re-anchored a bill due on the 31st to 28 February, and every
+       * later one then fell on the 28th.
+       */
     });
     return transactionId;
   },

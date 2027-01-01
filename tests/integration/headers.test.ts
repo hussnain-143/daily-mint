@@ -10,12 +10,13 @@
  * There is now one component, routed through each navigator's `header`
  * option, so no screen opts in and none can opt out by accident.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { projectPath, readSource } from '../source';
 import { greetingFor } from '@/components/ui/AppHeader';
 
 const ROOT = join(__dirname, '../..');
-const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
+const read = (rel: string) => readSource(join(ROOT, rel));
 
 const HEADER = read('src/components/ui/AppHeader.tsx');
 const STACK = read('app/_layout.tsx');
@@ -53,8 +54,8 @@ describe('there is exactly one header implementation', () => {
   it('no screen hand-rolls its own header bar', () => {
     const offenders = screenFiles()
       .filter((f) => !f.endsWith('_layout.tsx'))
-      .filter((f) => readFileSync(f, 'utf8').includes('<AppHeader'))
-      .map((f) => f.replace(ROOT, ''));
+      .filter((f) => readSource(f).includes('<AppHeader'))
+      .map((f) => projectPath(f));
     // Screens receive the header from the navigator; none constructs one.
     expect(offenders).toEqual([]);
   });
@@ -183,9 +184,9 @@ describe('the status bar is padded exactly once', () => {
   it('never opts in on a screen that already has a header above it', () => {
     const offenders = screenFiles()
       .filter((f) => !f.endsWith('_layout.tsx'))
-      .filter((f) => !HEADERLESS.some((rel) => f.endsWith(rel.replace('app/', ''))))
-      .filter((f) => readFileSync(f, 'utf8').includes('topInset'))
-      .map((f) => f.replace(ROOT, ''));
+      .filter((f) => !HEADERLESS.includes(projectPath(f).slice(1)))
+      .filter((f) => readSource(f).includes('topInset'))
+      .map((f) => projectPath(f));
     expect(offenders).toEqual([]);
   });
 

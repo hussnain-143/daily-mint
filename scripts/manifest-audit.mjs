@@ -23,7 +23,10 @@ const GRADLE = join(ROOT, 'android/gradle.properties');
 const keepNative = process.argv.includes('--keep');
 
 function prebuild(env) {
-  execFileSync('npx', ['expo', 'prebuild', '--platform', 'android', '--no-install', '--clean'], {
+  // Expo's CLI run by this same Node, not through npx: on Windows npx is a
+  // .cmd file, which execFile cannot start.
+  const cli = join(ROOT, 'node_modules/expo/bin/cli');
+  execFileSync(process.execPath, [cli, 'prebuild', '--platform', 'android', '--no-install', '--clean'], {
     cwd: ROOT,
     stdio: 'pipe',
     env: { ...process.env, EXPO_PUBLIC_APP_ENV: env, EAS_PROJECT_ID: '0' },

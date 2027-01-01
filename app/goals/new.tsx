@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { View, Pressable, TextInput, ScrollView } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { AmountField } from '@/components/ui/AmountField';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -11,26 +12,38 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger, useActiveAccounts } from '@/hooks/useLedger';
 import { goalsRepo } from '@/database/repositories/goals';
-import { parseAmount } from '@/services/finance/money';
+import { parseAmount, toInputString } from '@/services/finance/money';
 import { todayIso, addMonths, isValidIso, formatDate } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
 
 type Model = 'earmark' | 'linked';
 
+/**
+ * Create or edit a goal, chosen by the `id` param.
+ *
+ * How a goal is tracked is fixed once it exists, so that card is left out of
+ * an edit.
+ */
 export default function NewGoalScreen() {
   const theme = useTheme();
   const toast = useToast();
   const router = useRouter();
   const db = useDatabase();
-  const { refresh } = useLedger();
+  const { goals, refresh } = useLedger();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const existing = id ? goals.find((g) => g.id === id) : undefined;
   const accounts = useActiveAccounts();
   const { currencyCode, currencyMinorUnits } = usePreferencesStore();
 
-  const [name, setName] = useState('');
-  const [target, setTarget] = useState('');
+  const [name, setName] = useState(() => existing?.name ?? '');
+  const [target, setTarget] = useState(() =>
+    existing ? toInputString(existing.target_amount, currencyMinorUnits) : ''
+  );
   const [model, setModel] = useState<Model>('earmark');
   const [linkedAccountId, setLinkedAccountId] = useState('');
-  const [targetDate, setTargetDate] = useState<string | null>(addMonths(todayIso(), 6));
+  const [targetDate, setTargetDate] = useState<string | null>(() =>
+    existing ? existing.target_date : addMonths(todayIso(), 6)
+  );
   const [error, setError] = useState<string | null>(null);
 
   const money = { code: currencyCode, minorUnits: currencyMinorUnits, symbol: '', showDecimals: true };
@@ -48,7 +61,7 @@ export default function NewGoalScreen() {
       setError('Enter a target amount greater than zero.');
       return;
     }
-    if (model === 'linked' && !linkedAccountId) {
+    if (!existing && model === 'linked' && !linkedAccountId) {
       setError('Choose the account this goal tracks.');
       return;
     }
@@ -65,12 +78,20 @@ export default function NewGoalScreen() {
      */
     setSaving(true);
     try {
-      goalsRepo.create(db, {
-        name: name.trim(),
-        targetAmount: amount,
-        targetDate,
-        linkedAccountId: model === 'linked' ? linkedAccountId : null,
-      });
+      if (existing) {
+        goalsRepo.update(db, existing.id, {
+          name: name.trim(),
+          targetAmount: amount,
+          targetDate,
+        });
+      } else {
+        goalsRepo.create(db, {
+          name: name.trim(),
+          targetAmount: amount,
+          targetDate,
+          linkedAccountId: model === 'linked' ? linkedAccountId : null,
+        });
+      }
     } catch (e) {
       // The form keeps everything that was typed.
       setSaving(false);
@@ -79,12 +100,29 @@ export default function NewGoalScreen() {
     }
 
     refresh();
-    toast('Goal created');
+    toast(existing ? 'Goal updated' : 'Goal created');
     router.back();
+  }
+
+  // An id that matches nothing must not fall through to creating a goal.
+  if (id && !existing) {
+    return (
+      <Screen>
+        <EmptyState
+          icon="target"
+          tone="attention"
+          title="Goal not found"
+          body="It may have been deleted."
+          actionLabel="Go back"
+          onAction={() => router.back()}
+        />
+      </Screen>
+    );
   }
 
   return (
     <Screen scroll>
+      {existing ? <Stack.Screen options={{ title: 'Edit goal' }} /> : null}
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
           GOAL
@@ -107,6 +145,7 @@ export default function NewGoalScreen() {
         />
       </Card>
 
+      {existing ? null : (
       <Card style={{ gap: theme.spacing.md }}>
         <AppText variant="micro" tone="secondary">
           HOW TO TRACK IT
@@ -163,6 +202,7 @@ export default function NewGoalScreen() {
           </ScrollView>
         ) : null}
       </Card>
+      )}
 
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
@@ -189,7 +229,7 @@ export default function NewGoalScreen() {
         </AppText>
       ) : null}
 
-      <Button label="Create goal" block onPress={save} loading={saving} testID="save-goal" />
+      <Button label={existing ? 'Save changes' : 'Create goal'} block onPress={save} loading={saving} testID="save-goal" />
     </Screen>
   );
 }

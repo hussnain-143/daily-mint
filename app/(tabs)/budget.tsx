@@ -46,7 +46,8 @@ export default function BudgetScreen() {
 
   const progresses = useOverallBudgetProgress(period);
   const attention = useMemo(() => budgetsNeedingAttention(progresses), [progresses]);
-  const { budgets, transactions, categories } = useLedger();
+  // Archived categories too: their spending keeps its colour in the ring.
+  const { budgets, transactions, allCategories: categories } = useLedger();
 
   const primary = progresses[0];
 
@@ -138,7 +139,7 @@ export default function BudgetScreen() {
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.7}
-                style={{ color: primary.state === 'exceeded' ? theme.colors.expenseGraphic : heroInk.primary }}
+                style={{ color: primary.state === 'exceeded' ? heroInk.negative : heroInk.primary }}
               />
               <AppText variant="caption" style={{ color: heroInk.secondary }}>
                 of <Money minor={primary.amount} variant="amountCaption" tone="inherit" /> · {primary.budget.name}
@@ -175,9 +176,13 @@ export default function BudgetScreen() {
             The headline figure, built from expenses marked "count toward your
             budget" — nothing else. Income and transfers never appear here.
           */}
-          {primary && pace ? (
+          {primary ? (
             <>
-              <BudgetOverviewCard progress={primary} pace={pace} slices={gaugeSlices} expanded />
+              {/* Daily pace exists only for the current period; what counted
+                  is a fair question about any period. */}
+              {pace ? (
+                <BudgetOverviewCard progress={primary} pace={pace} slices={gaugeSlices} expanded />
+              ) : null}
               <AppText variant="caption" tone="secondary">
                 {primary.includedCount} expense{primary.includedCount === 1 ? '' : 's'} counted
                 towards this budget. Income and transfers never count.
@@ -212,8 +217,9 @@ export default function BudgetScreen() {
 
           {/* Any further budgets, when more than one applies to this period. */}
           {progresses.length > 1 ? (
-            <View style={{ gap: theme.spacing.sm }}>
+            <>
               <SectionHeader title="Other budgets" count={progresses.length - 1} />
+              <View style={{ gap: theme.spacing.sm }}>
               {progresses.slice(1).map((p) => (
                 <BudgetCard
                   key={p.budget.id}
@@ -226,7 +232,8 @@ export default function BudgetScreen() {
                   }
                 />
               ))}
-            </View>
+              </View>
+            </>
           ) : null}
         </>
       )}

@@ -24,7 +24,18 @@ export interface MoneyProps extends Omit<TextProps, 'children' | 'style'> {
   signed?: boolean;
   /** Drop the currency symbol. */
   bare?: boolean;
+  /**
+   * Override the user's "show decimals" setting where hiding them misleads.
+   *  - `exact`: show them when the amount has a fraction (a single record).
+   *  - `always`: show them regardless (a field being typed into).
+   */
+  decimals?: 'exact' | 'always';
   style?: StyleProp<TextStyle>;
+}
+
+/** Whether an amount has paisa or cents that a whole-number display would hide. */
+function hasFraction(minor: number, minorUnits: number): boolean {
+  return minor % 10 ** minorUnits !== 0;
 }
 
 /**
@@ -67,17 +78,20 @@ export function useMoneyDescription(minor: number): string {
  */
 export function useMoneyFormatter(): (
   minor: number,
-  options?: { signed?: boolean; bare?: boolean }
+  options?: { signed?: boolean; bare?: boolean; exact?: boolean }
 ) => string {
   const { currencyCode, currencyMinorUnits, showDecimals } = useCurrencyPrefs();
   // Returns a FUNCTION, not a string: the amount a dialog needs to name is
   // usually not known until the user acts, long after render. Stable across
   // renders so a memo keyed on it does not silently recompute every time.
   return useCallback(
-    (minor: number, options: { signed?: boolean; bare?: boolean } = {}) =>
+    (minor: number, { exact, ...options }: { signed?: boolean; bare?: boolean; exact?: boolean } = {}) =>
       formatMoney(
         minor,
-        currencyFor(currencyCode, { minorUnits: currencyMinorUnits, showDecimals }),
+        currencyFor(currencyCode, {
+          minorUnits: currencyMinorUnits,
+          showDecimals: showDecimals || (exact === true && hasFraction(minor, currencyMinorUnits)),
+        }),
         options
       ),
     [currencyCode, currencyMinorUnits, showDecimals]
@@ -90,6 +104,7 @@ export function Money({
   variant = 'amountRow',
   signed = false,
   bare = false,
+  decimals,
   style,
   ...rest
 }: MoneyProps) {
@@ -107,7 +122,10 @@ export function Money({
    */
   const currency: CurrencyFormat = currencyFor(currencyCode, {
     minorUnits: currencyMinorUnits,
-    showDecimals,
+    showDecimals:
+      showDecimals ||
+      decimals === 'always' ||
+      (decimals === 'exact' && hasFraction(minor, currencyMinorUnits)),
   });
 
   const toneColor: Record<Exclude<MoneyTone, 'inherit'>, string> = {

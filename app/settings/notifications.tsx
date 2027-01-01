@@ -106,8 +106,8 @@ export default function NotificationSettingsScreen() {
         <Card style={{ gap: theme.spacing.sm }}>
           <AppText variant="micro" tone="secondary">PERMISSION NEEDED</AppText>
           <AppText variant="body">
-            Daily Mint can remind you about bills, tell you when a budget is
-            running out, and nudge you about savings.
+            Daily Mint can remind you to record your spending, tell you when a
+            budget is running out, and nudge you about savings.
           </AppText>
           <AppText variant="caption" tone="secondary">
             Reminders are created on this device. Nothing is sent to a server,
@@ -179,14 +179,8 @@ export default function NotificationSettingsScreen() {
           disabled={subToggleDisabled}
           testID="toggle-budget"
         />
-        <Toggle
-          label="Bill reminders"
-          description="The day before a recurring payment is due."
-          value={settings.recurring}
-          onChange={(v) => void update({ recurring: v })}
-          disabled={subToggleDisabled}
-          testID="toggle-recurring"
-        />
+        {/* No bill-reminder switch: there is no screen to create a recurring
+            bill yet, so it controlled nothing. Bring it back with that screen. */}
         <Toggle
           label="Savings nudges"
           description="A monthly reminder about goals you are still working on."

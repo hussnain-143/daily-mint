@@ -3,7 +3,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/theme/ThemeProvider';
 import { palette } from '@/theme/palette';
 import { AppText } from './AppText';
-import { Money } from './Money';
+import { Money, useMoneyDescription } from './Money';
+import { PeriodStepper } from './PeriodStepper';
 import { HERO_STOPS, heroInk } from './HeroSurface';
 
 export interface BalanceHeroProps {
@@ -20,40 +21,6 @@ export interface BalanceHeroProps {
   /** One line under the trend, e.g. the change over this period. */
   trendCaption?: string;
   onPress?: () => void;
-}
-
-/**
- * Declared at module scope, NOT inside the screen. A component created during
- * render is a new type on every pass, so React remounts its whole subtree.
- */
-function Arrow({
-  dir,
-  onPress,
-  radius,
-}: {
-  dir: '‹' | '›';
-  onPress: () => void;
-  radius: number;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={dir === '‹' ? 'Previous period' : 'Next period'}
-      testID={dir === '‹' ? 'prev-period' : 'next-period'}
-      hitSlop={12}
-      style={{
-        width: 34,
-        height: 34,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderRadius: radius,
-        backgroundColor: 'rgba(255,255,255,0.14)',
-      }}
-    >
-      <AppText variant="bodyStrong" style={{ color: palette.white }}>{dir}</AppText>
-    </Pressable>
-  );
 }
 
 /**
@@ -79,6 +46,11 @@ export function BalanceHero({
   onPress,
 }: BalanceHeroProps) {
   const theme = useTheme();
+
+  /* One announcement for the card — see TransactionRow for why. */
+  const spoken = [label, periodLabel, useMoneyDescription(minor), trendCaption, status?.text]
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <LinearGradient
@@ -106,21 +78,25 @@ export function BalanceHero({
           backgroundColor: 'rgba(255,255,255,0.06)',
         }}
       />
+      {/* Period selector sits inside the hero, so the figure and the period it
+          describes can never be read apart from each other. It is a SIBLING of
+          the tappable area, not a child: a button inside a button cannot be
+          reached with a screen reader on iOS. */}
+      <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.lg }}>
+        <PeriodStepper onHero label={periodLabel} onPrev={onPrevious} onNext={onNext} />
+      </View>
       <Pressable
         onPress={onPress}
         accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityLabel={spoken}
         testID="balance-hero"
-        style={{ padding: theme.spacing.lg, gap: theme.spacing.md }}
+        style={{
+          paddingHorizontal: theme.spacing.lg,
+          paddingTop: theme.spacing.md,
+          paddingBottom: theme.spacing.lg,
+          gap: theme.spacing.md,
+        }}
       >
-        {/* Period selector sits inside the hero, so the figure and the period
-            it describes can never be read apart from each other. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Arrow dir="‹" onPress={onPrevious} radius={theme.radius.pill} />
-          <AppText variant="label" style={{ color: palette.mint100 }}>
-            {periodLabel}
-          </AppText>
-          <Arrow dir="›" onPress={onNext} radius={theme.radius.pill} />
-        </View>
 
         <View style={{ gap: 2 }}>
           <AppText variant="micro" style={{ color: palette.mint100 }}>

@@ -9,6 +9,8 @@ export interface AmountKeypadProps {
   onChange: (next: string) => void;
   /** Decimal places the currency allows. 0 hides the decimal key. */
   minorUnits: number;
+  /** Shorter keys for a small screen. Still the 48dp minimum target. */
+  compact?: boolean;
 }
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -26,7 +28,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
  * form around them re-renders per keystroke. With a stable `onChange` they
  * now redraw only when the value itself changes.
  */
-export const AmountKeypad = memo(function AmountKeypad({ value, onChange, minorUnits }: AmountKeypadProps) {
+export const AmountKeypad = memo(function AmountKeypad({ value, onChange, minorUnits, compact = false }: AmountKeypadProps) {
   const theme = useTheme();
 
   function press(key: string) {
@@ -70,7 +72,7 @@ export const AmountKeypad = memo(function AmountKeypad({ value, onChange, minorU
             style={({ pressed }) => ({
               flexBasis: '31%',
               flexGrow: 1,
-              height: 56,
+              height: compact ? theme.hitTarget.min : 56,
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: theme.radius.md,

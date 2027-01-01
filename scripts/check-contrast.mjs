@@ -45,11 +45,14 @@ const AA_GRAPHIC = 3.0; // meaningful non-text
 /** [token, againstToken, minimum, note] */
 const cases = (c) => [
   ['textPrimary', 'background', AA_TEXT],
+  ['textPrimary', 'groundTop', AA_TEXT],
   ['textPrimary', 'surface', AA_TEXT],
   ['textPrimary', 'surfaceElevated', AA_TEXT],
   ['textSecondary', 'background', AA_TEXT],
   ['textSecondary', 'surface', AA_TEXT],
   ['textSecondary', 'surfaceElevated', AA_TEXT],
+  // A disabled button's label. Exempt from AA, but it must still be legible.
+  ['textSecondary', 'surfaceMuted', AA_LARGE],
   ['textOnBrand', 'brand', AA_TEXT],
   ['brand', 'background', AA_TEXT],
   ['brand', 'surface', AA_TEXT],
@@ -87,7 +90,7 @@ const informational = [
 // the darker one it happens to start on.
 console.log('\n  HERO CARD (text on a gradient, both stops)');
 let heroFailures = 0;
-for (const [label, fg] of [['white', palette.white], ['mint100', palette.mint100]]) {
+for (const [label, fg] of [['white', palette.white], ['mint100', palette.mint100], ['blush50', palette.blush50]]) {
   for (const stop of ['heroFrom', 'heroTo']) {
     const r = ratio(fg, palette[stop]);
     const ok = r >= AA_TEXT;

@@ -11,11 +11,11 @@
  * wrong account with nothing on screen contradicting you — and the screen
  * still passed every test, because every test drove the repositories directly.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSource } from '../source';
 
 const ROOT = join(__dirname, '../..');
-const SOURCE = readFileSync(join(ROOT, 'app/transaction/new.tsx'), 'utf8');
+const SOURCE = readSource(join(ROOT, 'app/transaction/new.tsx'));
 
 /** Everything rendered inside the `showMore` disclosure. */
 function disclosureBlock(): string {

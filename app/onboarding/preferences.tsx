@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Screen } from '@/components/ui/Screen';
+import { PageStatusBar, Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -52,6 +52,7 @@ export default function PreferencesScreen() {
 
   return (
     <Screen scroll topInset>
+      <PageStatusBar />
       <StepDots step={2} total={3} />
       <AppText variant="title1">Set up your money</AppText>
       <AppText variant="body" tone="secondary">

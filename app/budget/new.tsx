@@ -1,23 +1,28 @@
 import { useState } from 'react';
 import { View, Pressable, TextInput } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Money } from '@/components/ui/Money';
 import { AmountField } from '@/components/ui/AmountField';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { budgetsRepo } from '@/database/repositories/budgets';
-import { parseAmount } from '@/services/finance/money';
+import { parseAmount, toInputString } from '@/services/finance/money';
 import { financialPeriod, formatPeriod, todayIso } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
 
 /**
- * Create a budget: ONE amount, one period.
+ * Create or edit a budget: ONE amount, one period.
+ *
+ * One screen for both, chosen by the `id` param, so an edit can never apply
+ * different validation from a create. An edit changes the amount and the name
+ * only: the period it started in stays, or past months would lose their budget.
  *
  * No category allocations. Deciding a separate limit for Food, Transport,
  * Rent and ten others is a chore most people abandon, and forgetting one
@@ -29,12 +34,16 @@ export default function NewBudgetScreen() {
   const toast = useToast();
   const router = useRouter();
   const db = useDatabase();
-  const { refresh } = useLedger();
+  const { budgets, refresh } = useLedger();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const existing = id ? budgets.find((b) => b.id === id) : undefined;
   const { currencyCode, currencyMinorUnits, financialMonthStartDay } = usePreferencesStore();
 
-  const [raw, setRaw] = useState('');
-  const [name, setName] = useState('Monthly budget');
-  const [repeat, setRepeat] = useState(true);
+  const [raw, setRaw] = useState(() =>
+    existing ? toInputString(existing.total_limit ?? 0, currencyMinorUnits) : ''
+  );
+  const [name, setName] = useState(() => existing?.name ?? 'Monthly budget');
+  const [repeat, setRepeat] = useState(() => (existing ? existing.repeat_monthly === 1 : true));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -57,23 +66,55 @@ export default function NewBudgetScreen() {
 
     setSaving(true);
     try {
-      budgetsRepo.create(db, {
-        name: name.trim() || 'Monthly budget',
-        periodStart: period.start,
-        periodEnd: period.end,
-        repeatMonthly: repeat,
-        totalLimit: amount,
-        alertThresholdPct: 80,
-        rollover: false,
-        categoryLimits: [], // intentionally none
-      });
+      if (existing) {
+        budgetsRepo.update(db, existing.id, {
+          name: name.trim() || 'Monthly budget',
+          periodStart: existing.period_start,
+          periodEnd: existing.period_end,
+          repeatMonthly: repeat,
+          totalLimit: amount,
+          alertThresholdPct: existing.alert_threshold_pct,
+          rollover: existing.rollover === 1,
+          // Limits from the old per-category model: unused, but never dropped.
+          categoryLimits: budgetsRepo
+            .categoryLimits(db, existing.id)
+            .map((c) => ({ categoryId: c.category_id, limit: c.limit_amount })),
+        });
+      } else {
+        budgetsRepo.create(db, {
+          name: name.trim() || 'Monthly budget',
+          periodStart: period.start,
+          periodEnd: period.end,
+          repeatMonthly: repeat,
+          totalLimit: amount,
+          alertThresholdPct: 80,
+          rollover: false,
+          categoryLimits: [], // intentionally none
+        });
+      }
       refresh();
-      toast('Budget created');
+      toast(existing ? 'Budget updated' : 'Budget created');
       router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save the budget.');
       setSaving(false);
     }
+  }
+
+  // An id that matches nothing must not fall through to creating a budget.
+  if (id && !existing) {
+    return (
+      <Screen>
+        <EmptyState
+          icon="chart-donut"
+          tone="attention"
+          title="Budget not found"
+          body="It may have been deleted."
+          actionLabel="Go back"
+          onAction={() => router.back()}
+        />
+      </Screen>
+    );
   }
 
   const input = {
@@ -86,6 +127,7 @@ export default function NewBudgetScreen() {
 
   return (
     <Screen scroll>
+      {existing ? <Stack.Screen options={{ title: 'Edit budget' }} /> : null}
       <Card style={{ gap: theme.spacing.sm }}>
         {/*
           The app's keypad, not the OS decimal pad. The system keyboard covered
@@ -111,8 +153,15 @@ export default function NewBudgetScreen() {
             expense whether it counts.
           </AppText>
         )}
+        {existing && repeat ? (
+          <AppText variant="caption" tone="secondary">
+            The new amount applies to every month this budget covers, past ones
+            included.
+          </AppText>
+        ) : null}
       </Card>
 
+      {existing ? null : (
       <Card style={{ gap: theme.spacing.md }}>
         <AppText variant="micro" tone="secondary">PERIOD</AppText>
         <AppText variant="body">{formatPeriod(period, financialMonthStartDay)}</AppText>
@@ -145,6 +194,7 @@ export default function NewBudgetScreen() {
           </View>
         </Pressable>
       </Card>
+      )}
 
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">NAME (OPTIONAL)</AppText>
@@ -165,7 +215,7 @@ export default function NewBudgetScreen() {
       ) : null}
 
       <Button
-        label="Create budget"
+        label={existing ? 'Save changes' : 'Create budget'}
         block
         onPress={save}
         loading={saving}

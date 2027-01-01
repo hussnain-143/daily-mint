@@ -20,7 +20,7 @@ import { useGoalProgress } from '@/hooks/useGoals';
 import { goalsRepo, GoalAmountError } from '@/database/repositories/goals';
 import { canContribute, goalHoldings, withdrawableInto } from '@/services/finance/goals';
 import { toGoalContribution } from '@/services/finance/goalMapping';
-import { parseAmount, toDecimalString } from '@/services/finance/money';
+import { parseAmount, toInputString } from '@/services/finance/money';
 import { todayIso } from '@/services/finance/dates';
 import { AccountChips } from '@/components/ui/AccountChips';
 import { accountBalanceOf } from '@/services/finance/ledger';
@@ -79,15 +79,19 @@ export default function GoalDetailScreen() {
     [id, rows]
   );
   /* Accounts that hold some of this goal, largest holder first. A legacy
-     (accountless) holding makes every active account eligible. */
+     (accountless) holding makes every active account eligible.
+
+     ARCHIVED holders are included. The money can only go back where it came
+     from, so leaving one out said "nothing is set aside" above a balance
+     that plainly was. */
   const holderAccounts = useMemo(() => {
     const hasLegacy = holdings.some((h) => h.accountId === null);
-    if (hasLegacy) return active;
     const order = new Map(holdings.map((h, i) => [h.accountId, i]));
-    return active
-      .filter((a) => order.has(a.id))
-      .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-  }, [holdings, active]);
+    const last = holdings.length;
+    return accounts
+      .filter((a) => order.has(a.id) || (hasLegacy && !a.archived_at))
+      .sort((a, b) => (order.get(a.id) ?? last) - (order.get(b.id) ?? last));
+  }, [holdings, accounts]);
 
   if (!progress) {
     return (
@@ -168,8 +172,8 @@ export default function GoalDetailScreen() {
       refresh();
       toast(
         mode === 'add'
-          ? `${moneyText(parsed)} set aside from ${sourceAccount.name}.`
-          : `${moneyText(parsed)} returned to ${sourceAccount.name}.`
+          ? `${moneyText(parsed, { exact: true })} set aside from ${sourceAccount.name}.`
+          : `${moneyText(parsed, { exact: true })} returned to ${sourceAccount.name}.`
       );
     } catch (e) {
       /*
@@ -316,8 +320,11 @@ export default function GoalDetailScreen() {
                     </>
                   ) : (
                     <>
-                      Up to <Money minor={withdrawLimit} variant="amountCaption" tone="inherit" /> can go back
+                      Up to <Money minor={withdrawLimit} variant="amountCaption" tone="inherit" decimals="exact" /> can go back
                       to {sourceAccount.name}.
+                      {sourceAccount.archived_at
+                        ? ' It is archived, so the money stays out of your total until you restore it.'
+                        : ''}
                     </>
                   )}
                 </AppText>
@@ -344,7 +351,11 @@ export default function GoalDetailScreen() {
                 {amount === '' ? (
                   <AppText variant="title3" tone="secondary">0</AppText>
                 ) : (
-                  <Money minor={typed ?? 0} variant="amountRow" />
+                  <Money
+                    minor={typed ?? 0}
+                    variant="amountRow"
+                    {...(amount.includes('.') ? { decimals: 'always' as const } : {})}
+                  />
                 )}
               </View>
 
@@ -358,7 +369,7 @@ export default function GoalDetailScreen() {
                 <Button
                   label="Withdraw everything held here"
                   intent="secondary"
-                  onPress={() => { setAmount(toDecimalString(withdrawLimit, currencyMinorUnits)); setError(null); setErrorLimit(null); }}
+                  onPress={() => { setAmount(toInputString(withdrawLimit, currencyMinorUnits)); setError(null); setErrorLimit(null); }}
                   testID="withdraw-all"
                 />
               ) : null}
@@ -385,7 +396,7 @@ export default function GoalDetailScreen() {
           <AppText variant="label" tone="error" testID="goal-detail-error">{error}</AppText>
           {errorLimit !== null ? (
             <AppText variant="caption" tone="secondary">
-              Available: <Money minor={errorLimit} variant="amountCaption" tone="inherit" />.
+              Available: <Money minor={errorLimit} variant="amountCaption" tone="inherit" decimals="exact" />.
               Enter that amount or less.
             </AppText>
           ) : null}
@@ -432,6 +443,13 @@ export default function GoalDetailScreen() {
         </>
       ) : null}
 
+      <Button
+        label="Edit goal"
+        intent="secondary"
+        block
+        onPress={() => router.push({ pathname: '/goals/new', params: { id: goal.id } })}
+        testID="edit-goal"
+      />
       <Button label="Delete goal" intent="danger" block onPress={confirmDelete} testID="delete-goal" />
     </Screen>
   );

@@ -9,11 +9,12 @@
  * Written as a sweep over every source file so a NEW screen is held to the
  * same rules without anyone remembering to add it here.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { projectPath, readSource } from '../source';
 
 const ROOT = join(__dirname, '../..');
-const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
+const read = (rel: string) => readSource(join(ROOT, rel));
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -29,7 +30,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 const ALL = [...sourceFiles('app'), ...sourceFiles('src/components')];
-const rel = (f: string) => f.replace(ROOT, '');
+const rel = (f: string) => projectPath(f);
 
 describe('every amount goes through Money', () => {
   it('no screen renders a raw Text', () => {
@@ -37,7 +38,7 @@ describe('every amount goes through Money', () => {
     // tabular numerals, the type scale and the Dynamic Type ceiling.
     const SANCTIONED = ['/src/components/ui/AppText.tsx', '/src/components/ui/Money.tsx'];
     const offenders = ALL.filter((f) => !SANCTIONED.includes(rel(f)))
-      .filter((f) => /<Text[\s>]/.test(readFileSync(f, 'utf8')))
+      .filter((f) => /<Text[\s>]/.test(readSource(f)))
       .map(rel);
     expect(offenders).toEqual([]);
   });
@@ -46,7 +47,7 @@ describe('every amount goes through Money', () => {
 describe('every control is reachable and announced', () => {
   it('no Pressable is missing an accessibility role', () => {
     const offenders = ALL.filter((f) => {
-      const t = readFileSync(f, 'utf8');
+      const t = readSource(f);
       const pressables = (t.match(/<Pressable/g) ?? []).length;
       const roles = (t.match(/accessibilityRole=/g) ?? []).length;
       return pressables > roles;
@@ -61,7 +62,7 @@ describe('every control is reachable and announced', () => {
      * exemption list stays at exactly one entry.
      */
     const offenders = ALL.filter((f) => {
-      const t = readFileSync(f, 'utf8');
+      const t = readSource(f);
       return (t.match(/<Pressable/g) ?? []).length > 0 && !/accessibilityLabel=/.test(t);
     }).map(rel);
     expect(offenders).toEqual(['/src/components/ui/SegmentedControl.tsx']);
@@ -113,7 +114,7 @@ describe('the spoken amount comes from one place', () => {
 
   it('nothing composes a spoken amount by hand', () => {
     const offenders = ALL.filter((f) => rel(f) !== '/src/components/ui/Money.tsx')
-      .filter((f) => /rupees|dollars|pounds/.test(readFileSync(f, 'utf8')))
+      .filter((f) => /rupees|dollars|pounds/.test(readSource(f)))
       .map(rel);
     expect(offenders).toEqual([]);
   });

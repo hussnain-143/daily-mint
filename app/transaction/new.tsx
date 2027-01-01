@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Pressable, ScrollView, TextInput, Animated } from 'react-native';
+import { View, Pressable, ScrollView, TextInput, Animated, useWindowDimensions } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Screen } from '@/components/ui/Screen';
+import { PageStatusBar, Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { AppText } from '@/components/ui/AppText';
@@ -23,17 +23,25 @@ import { budgetsRepo } from '@/database/repositories/budgets';
 import { checkBudgetAlerts } from '@/services/notifications/alerts';
 import { transactionsRepo } from '@/database/repositories/transactions';
 import { isAdjustmentCategory } from '@/database/repositories/categories';
-import { parseAmount, toDecimalString } from '@/services/finance/money';
+import { parseAmount, toInputString } from '@/services/finance/money';
 import { checkOverdraft, balanceExcluding, pendingDelta } from '@/services/finance/overdraft';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
 import { todayIso, addDays, financialPeriod } from '@/services/finance/dates';
-import { accountSummaries, toLedgerEntry } from '@/services/finance/ledger';
+import { accountSummaries, toEarmark, toLedgerEntry } from '@/services/finance/ledger';
 import { transactionSchema, fieldErrors } from '@/validation/transaction';
 import { useDateFormat } from '@/hooks/useDateFormat';
 import { usePreferencesStore } from '@/store/preferences';
 import { defaultIncludeInBudget, toOverallBudget } from '@/services/finance/overallBudget';
 import type { TransactionType } from '@/domain/transaction';
+
+/**
+ * Below this usable height the form tightens up.
+ *
+ * At full size the fixed regions need about 600dp, so on a 640dp phone the
+ * category and date were hidden behind the keypad and Save ran off the edge.
+ */
+const COMPACT_BELOW = 760;
 
 type Entry = Extract<TransactionType, 'income' | 'expense' | 'transfer'>;
 
@@ -60,19 +68,21 @@ export default function TransactionFormScreen() {
   const formatDate = useDateFormat();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const compact = height - insets.top - insets.bottom < COMPACT_BELOW;
   const confirm = useConfirm();
   const toast = useToast();
   // A dialog message is a string, so <Money> cannot go there.
   const moneyText = useMoneyFormatter();
   const db = useDatabase();
-  const { categories, budgets, transactions, contributions, refresh } = useLedger();
+  const { allCategories, budgets, transactions, contributions, refresh } = useLedger();
   /*
    * NOT the notifications hook, and not the budget hook either. The alert
    * check after a save reads the budgets and rows fresh from the database,
    * so this form subscribes to nothing it does not display.
    */
   const accounts = useActiveAccounts();
-  const params = useLocalSearchParams<{ type?: string; id?: string }>();
+  const params = useLocalSearchParams<{ type?: string; id?: string; accountId?: string }>();
 
   /** The row being edited, if any. Absent means this is a new transaction. */
   const existing = params.id ? transactions.find((t) => t.id === params.id) : undefined;
@@ -89,11 +99,13 @@ export default function TransactionFormScreen() {
     return params.type === 'income' || params.type === 'transfer' ? params.type : 'expense';
   });
   const [raw, setRaw] = useState(() =>
-    existing ? toDecimalString(existing.amount, existing.currency_minor_units) : ''
+    existing ? toInputString(existing.amount, existing.currency_minor_units) : ''
   );
-  const [accountId, setAccountId] = useState(() => existing?.account_id ?? accounts[0]?.id ?? '');
+  /* Opened from an account's own page, the record is for THAT account. */
+  const firstAccountId = (accounts.find((a) => a.id === params.accountId) ?? accounts[0])?.id ?? '';
+  const [accountId, setAccountId] = useState(() => existing?.account_id ?? firstAccountId);
   const [counterAccountId, setCounterAccountId] = useState(
-    () => existing?.counter_account_id ?? accounts[1]?.id ?? ''
+    () => existing?.counter_account_id ?? accounts.find((a) => a.id !== firstAccountId)?.id ?? ''
   );
   const [categoryId, setCategoryId] = useState(() => existing?.category_id ?? '');
   const [occurredOn, setOccurredOn] = useState(() => existing?.occurred_on ?? todayIso());
@@ -156,19 +168,14 @@ export default function TransactionFormScreen() {
   );
   const typeAmount = useCallback(
     (next: string) => {
-      setRaw((current) => {
-        if (!amountSelected) return next;
-        // The keypad appended to (or shortened) the selected figure; keep
-        // only what was typed, so a selected "1500" + "2" becomes "2", and a
-        // delete clears it.
-        if (next.length < current.length) return '';
-        const typed = next.slice(current.length);
-        return typed === '.' ? '0.' : typed;
-      });
+      // While the amount is selected the keypad is given an EMPTY value (see
+      // BOTTOM), so `next` is already just what was typed. Handing it the
+      // stored "1500.00" made it refuse every digit: the decimals were full.
+      setRaw(next);
       setAmountSelected(false);
       clearErrors();
     },
-    [amountSelected, clearErrors]
+    [clearErrors]
   );
   const chooseCategory = useCallback(
     (id: string) => {
@@ -186,7 +193,7 @@ export default function TransactionFormScreen() {
    * out must not interrogate the user about discarding nothing.
    */
   const hasUnsavedChanges = isEditing
-    ? raw !== toDecimalString(existing!.amount, existing!.currency_minor_units) ||
+    ? raw !== toInputString(existing!.amount, existing!.currency_minor_units) ||
       accountId !== (existing!.account_id ?? '') ||
       categoryId !== (existing!.category_id ?? '') ||
       occurredOn !== existing!.occurred_on ||
@@ -219,14 +226,17 @@ export default function TransactionFormScreen() {
 
   const relevant = useMemo(
     () =>
-      categories.filter(
+      allCategories.filter(
         (c) =>
+          // Archived ones are not offered, except the one this record already
+          // has: an edit must show what is stored.
+          (!c.archived_at || c.id === existing?.category_id) &&
           c.kind === (type === 'income' ? 'income' : 'expense') &&
           // Reserved for balance corrections. Choosing it for a real purchase
           // would quietly drop that purchase out of every report.
           !isAdjustmentCategory(c.id)
       ),
-    [categories, type]
+    [allCategories, type, existing?.category_id]
   );
 
   function save() {
@@ -269,6 +279,8 @@ export default function TransactionFormScreen() {
           source.opening_balance,
           source.id,
           transactions.map((t) => ({ ...toLedgerEntry(t), id: t.id })),
+          // Money set aside for a goal is not there to spend.
+          contributions.map(toEarmark),
           existing?.id
         ),
         delta: pendingDelta(parsed.data.type, parsed.data.amount),
@@ -360,7 +372,7 @@ export default function TransactionFormScreen() {
      * see that what was recorded is what they typed.
      */
     toast(
-      `${isEditing ? 'Updated' : 'Saved'} ${typeLabel.toLowerCase()} of ${moneyText(data.amount)}`
+      `${isEditing ? 'Updated' : 'Saved'} ${typeLabel.toLowerCase()} of ${moneyText(data.amount, { exact: true })}`
     );
     router.back();
   }
@@ -414,8 +426,26 @@ export default function TransactionFormScreen() {
   const selectedBalance =
     balances.find((b) => b.account.id === accountId)?.balance ?? 0;
 
+  /* Available when editing too: recording an expense as income is an easy
+     slip, and the fix should be correcting the record rather than deleting it
+     and losing its history. Changing the type clears the category, since
+     categories do not cross between income and expense. */
+  const typeSwitch = (
+    <SegmentedControl
+      segments={TYPES}
+      value={type}
+      onChange={(t) => {
+        setType(t);
+        setCategoryId('');
+        setErrors({});
+      }}
+      testIDPrefix="type"
+    />
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <PageStatusBar />
       {/* ── TOP ─────────────────────────────────────────────────────────── */}
       <View
         style={{
@@ -442,32 +472,24 @@ export default function TransactionFormScreen() {
           >
             <MaterialCommunityIcons name="close" size={24} color={theme.colors.textSecondary} />
           </Pressable>
-          <AppText variant="title3" style={{ flex: 1 }}>
-            {isEditing ? `Edit ${typeLabel.toLowerCase()}` : `New ${typeLabel.toLowerCase()}`}
-          </AppText>
+          {compact ? (
+            /* The switch already names the record type, so on a short screen
+               it takes the title's place instead of a second row. */
+            <View style={{ flex: 1 }}>{typeSwitch}</View>
+          ) : (
+            <AppText variant="title3" style={{ flex: 1 }}>
+              {isEditing ? `Edit ${typeLabel.toLowerCase()}` : `New ${typeLabel.toLowerCase()}`}
+            </AppText>
+          )}
         </View>
 
-        {/* Available when editing too: recording an expense as income is an
-            easy slip, and the fix should be correcting the record rather than
-            deleting it and losing its history. Changing the type clears the
-            category, since categories do not cross between income and
-            expense. */}
-        <SegmentedControl
-          segments={TYPES}
-          value={type}
-          onChange={(t) => {
-            setType(t);
-            setCategoryId('');
-            setErrors({});
-          }}
-          testIDPrefix="type"
-        />
+        {compact ? null : typeSwitch}
 
         {/* The account, and what is in it. Always visible. */}
         {type === 'transfer' ? (
           <View style={{ gap: theme.spacing.sm }}>
-            <AccountChips label="FROM" accounts={accounts} value={accountId} onChange={setAccountId} testID="from" />
-            <AccountChips label="TO" accounts={accounts} value={counterAccountId} onChange={setCounterAccountId} testID="to" />
+            <AccountChips label="FROM" accounts={accounts} value={accountId} onChange={setAccountId} testID="from" inline={compact} />
+            <AccountChips label="TO" accounts={accounts} value={counterAccountId} onChange={setCounterAccountId} testID="to" inline={compact} />
           </View>
         ) : (
           <AccountChips
@@ -476,30 +498,18 @@ export default function TransactionFormScreen() {
             value={accountId}
             onChange={setAccountId}
             testID="account"
+            balance={selectedBalance}
           />
         )}
-
-        {type !== 'transfer' ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
-            <AppText variant="caption" tone="secondary">
-              Balance
-            </AppText>
-            <Money
-              minor={selectedBalance}
-              variant="amountCaption"
-              tone={selectedBalance < 0 ? 'expense' : 'neutral'}
-            />
-          </View>
-        ) : null}
 
         {/* ── CENTRE: the amount ───────────────────────────────────────── */}
         <Pressable
           onPress={() => setAmountSelected((v) => !v)}
           accessibilityRole="button"
-          accessibilityLabel={`Amount ${moneyText(minor ?? 0)}${amountSelected ? ', selected. The next digit replaces it.' : ''}`}
+          accessibilityLabel={`Amount ${moneyText(minor ?? 0, { exact: true })}${amountSelected ? ', selected. The next digit replaces it.' : ''}`}
           accessibilityHint="Type with the keypad below. Tap to select the whole amount."
           testID="amount-display"
-          style={{ alignItems: 'center', paddingVertical: theme.spacing.sm }}
+          style={{ alignItems: 'center', paddingVertical: compact ? 0 : theme.spacing.sm }}
         >
           <View
             style={{
@@ -515,13 +525,10 @@ export default function TransactionFormScreen() {
               minor={minor ?? 0}
               variant="amountHero"
               tone={type === 'expense' ? 'expense' : type === 'income' ? 'income' : 'transfer'}
+              /* From the moment the point is typed, whatever the display
+                 setting: hidden, 99.99 was stored while this read 99. */
+              {...(raw.includes('.') ? { decimals: 'always' as const } : {})}
             />
-            {/* The decimal point as typed, before any fraction digit exists:
-                parse-then-format would swallow it and the keypad would seem
-                to have ignored the tap. */}
-            {raw.endsWith('.') ? (
-              <AppText style={[theme.amount.amountHero, { color: theme.colors.textSecondary }]}>.</AppText>
-            ) : null}
             <Animated.View
               style={{
                 width: 3,
@@ -533,9 +540,11 @@ export default function TransactionFormScreen() {
               }}
             />
           </View>
-          <AppText variant="caption" tone="secondary">
-            {amountSelected ? 'Selected · typing replaces it' : 'Type with the keypad'}
-          </AppText>
+          {compact ? null : (
+            <AppText variant="caption" tone="secondary">
+              {amountSelected ? 'Selected · typing replaces it' : 'Type with the keypad'}
+            </AppText>
+          )}
           {errors.amount ? (
             <AppText variant="caption" tone="error" testID="error-amount">
               {errors.amount}
@@ -792,7 +801,12 @@ export default function TransactionFormScreen() {
           borderTopColor: theme.colors.border,
         }}
       >
-        <AmountKeypad value={raw} onChange={typeAmount} minorUnits={currencyMinorUnits} />
+        <AmountKeypad
+          value={amountSelected ? '' : raw}
+          onChange={typeAmount}
+          minorUnits={currencyMinorUnits}
+          compact={compact}
+        />
         <Button
           label={isEditing ? 'Save changes' : `Save ${typeLabel}`}
           block

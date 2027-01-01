@@ -14,7 +14,7 @@
  * Pure, so the arithmetic is testable without a database or a screen.
  */
 import { assertSafeMinor } from './money';
-import { entryDelta, type LedgerEntry } from './balances';
+import { entryDelta, earmarkDelta, type LedgerEntry, type Earmark } from './balances';
 
 export interface OverdraftCheck {
   /**
@@ -61,11 +61,16 @@ export function checkOverdraft(input: OverdraftCheck): OverdraftOutcome {
  * `excludeId` is the row being edited. Entries carry their id so the exclusion
  * happens against the same list every other figure is derived from, rather
  * than the caller filtering and risking a different set.
+ *
+ * `earmarks` is required, not optional: money set aside for a goal has left
+ * the account, and a caller that forgot it would approve an expense against
+ * money the same screen shows as already gone.
  */
 export function balanceExcluding(
   openingBalance: number,
   accountId: string,
   entries: readonly (LedgerEntry & { id?: string })[],
+  earmarks: readonly Earmark[],
   excludeId?: string
 ): number {
   const sum = entries.reduce(
@@ -75,7 +80,7 @@ export function balanceExcluding(
         : total + entryDelta(entry, accountId),
     openingBalance
   );
-  return assertSafeMinor(sum);
+  return assertSafeMinor(earmarks.reduce((total, m) => total + earmarkDelta(m, accountId), sum));
 }
 
 /**

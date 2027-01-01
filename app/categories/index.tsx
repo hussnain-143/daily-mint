@@ -18,7 +18,7 @@ import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { categoriesRepo } from '@/database/repositories/categories';
 import { categoryUsage } from '@/services/finance/ledger';
-import type { CategoryKind } from '@/domain/transaction';
+import { isAdjustmentCategory, type CategoryKind } from '@/domain/transaction';
 import type { CategoryRow } from '@/database/repositories/categories';
 
 const KINDS = [
@@ -49,6 +49,8 @@ function CategoryRowView({
   onRemove: () => void;
 }) {
   const theme = useTheme();
+  // A built-in one would be re-created on the next launch if it were deleted.
+  const archives = used > 0 || category.is_system === 1;
   const usage = used === 0 ? 'Not used yet' : `${used} transaction${used === 1 ? '' : 's'}`;
   /*
    * The WHOLE row opens the editor, with a chevron saying so. A separate
@@ -105,7 +107,7 @@ function CategoryRowView({
         <Pressable
           onPress={onRemove}
           accessibilityRole="button"
-          accessibilityLabel={used > 0 ? `Archive ${category.name}` : `Delete ${category.name}`}
+          accessibilityLabel={archives ? `Archive ${category.name}` : `Delete ${category.name}`}
           testID={`remove-${category.id}`}
           hitSlop={4}
           style={({ pressed }) => ({
@@ -121,7 +123,7 @@ function CategoryRowView({
           {/* The verb is in the glyph: a box for archive, a bin for delete.
               A bare ✕ said neither. */}
           <MaterialCommunityIcons
-            name={used > 0 ? 'archive-arrow-down-outline' : 'trash-can-outline'}
+            name={archives ? 'archive-arrow-down-outline' : 'trash-can-outline'}
             size={20}
             color={theme.colors.textSecondary}
           />
@@ -145,7 +147,12 @@ export default function CategoriesScreen() {
 
   // From the shared ledger snapshot, so an edit made anywhere shows up here
   // immediately and this screen cannot disagree with the rest of the app.
-  const all = useMemo(() => allCategories.filter((c) => c.kind === kind), [allCategories, kind]);
+  // Balance corrections are filed by the app and never offered in a picker, so
+  // there is nothing here for the user to manage.
+  const all = useMemo(
+    () => allCategories.filter((c) => c.kind === kind && !isAdjustmentCategory(c.id)),
+    [allCategories, kind]
+  );
   const active = all.filter((c) => !c.archived_at);
   const archived = all.filter((c) => c.archived_at);
 
@@ -226,7 +233,11 @@ export default function CategoriesScreen() {
           refresh();
           toast(`${c.name} restored`);
         }}
-        onRemove={() => (used > 0 ? confirmArchive(c.id, c.name, used) : confirmDelete(c.id, c.name))}
+        onRemove={() =>
+          used > 0 || c.is_system === 1
+            ? confirmArchive(c.id, c.name, used)
+            : confirmDelete(c.id, c.name)
+        }
       />
     );
   };
@@ -296,7 +307,7 @@ export default function CategoriesScreen() {
           {showArchived ? (
             <>
               <SectionHeader title="Archived" count={archived.length} />
-              <ListCard inset={ICON_ROW_INSET} style={{ opacity: 0.8 }}>
+              <ListCard inset={ICON_ROW_INSET}>
                 {archived.map((c) => rowFor(c, true))}
               </ListCard>
             </>
@@ -305,8 +316,8 @@ export default function CategoriesScreen() {
       ) : null}
 
       <AppText variant="caption" tone="secondary">
-        A category used by past transactions can be archived but never deleted,
-        so your history always adds up.
+        A built-in category, or one used by past transactions, can be archived
+        but never deleted, so your history always adds up.
       </AppText>
     </Screen>
   );

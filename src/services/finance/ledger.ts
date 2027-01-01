@@ -39,6 +39,17 @@ export function toAccountSeed(row: AccountRow) {
   };
 }
 
+/**
+ * Newest first, for display.
+ *
+ * `transactionsRepo.listAll` is ordered OLDEST first (date, then creation), so
+ * a screen that slices it for "the most recent 50" gets the first 50 ever
+ * recorded. Every truncated list must go through this before it slices.
+ */
+export function newestFirst(rows: readonly TransactionRow[]): TransactionRow[] {
+  return [...rows].reverse();
+}
+
 export interface DayGroup {
   date: string;
   heading: string;
@@ -51,7 +62,9 @@ export interface DayGroup {
  * Group rows by calendar day, newest first.
  *
  * The day's net excludes transfers entirely: showing a −10,000 day because
- * money moved between the user's own accounts would be a lie.
+ * money moved between the user's own accounts would be a lie. Balance
+ * corrections are excluded for the same reason Reports excludes them: nothing
+ * was earned or spent.
  */
 export function groupByDay(rows: readonly TransactionRow[], today?: string): DayGroup[] {
   const byDate = new Map<string, TransactionRow[]>();
@@ -67,11 +80,7 @@ export function groupByDay(rows: readonly TransactionRow[], today?: string): Day
       date,
       heading: formatDayHeading(date, today),
       rows: group,
-      net: group.reduce((sum, r) => {
-        if (r.type === 'income' || r.type === 'refund') return sum + r.amount;
-        if (r.type === 'expense') return sum - r.amount;
-        return sum; // transfer
-      }, 0),
+      net: netOf(group),
     }));
 }
 
@@ -194,7 +203,8 @@ export function applyFilter(
  *
  * Transfers are skipped: moving money between your own accounts is neither
  * income nor spending, so including it would make the figure depend on which
- * account filter happened to be applied.
+ * account filter happened to be applied. Balance corrections are skipped too,
+ * so this figure and the one in Reports agree.
  *
  * Lives here rather than inside the screen so the rule can be tested; the
  * version inlined in JSX could not be.
@@ -202,7 +212,7 @@ export function applyFilter(
 export function netOf(rows: readonly TransactionRow[]): number {
   let total = 0;
   for (const r of rows) {
-    if (r.type === 'transfer') continue;
+    if (r.type === 'transfer' || r.is_adjustment === 1) continue;
     total += r.type === 'expense' ? -r.amount : r.amount;
   }
   return total;
