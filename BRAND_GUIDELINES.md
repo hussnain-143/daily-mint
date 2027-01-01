@@ -6,40 +6,35 @@ Version 0.1 · Phase 1 deliverable · Last updated 2026-12-09
 
 ---
 
-## 1. The mark — "The Balanced Leaf"
+## 1. The mark — "Sprouting D"
 
-A mint leaf whose central vein is drawn as an ascending three-step line.
-
-One mark carries all four required ideas:
+A capital **D**, drawn in one even line, with a mint leaf growing out of its
+curve. The leaf cuts a clean gap where it leaves the letter.
 
 | Idea | How it's expressed |
 |---|---|
-| Mint | The leaf silhouette |
-| Growth | The vein ascends left-to-right |
-| Financial movement | The vein reads as a step chart |
-| Balance | Two unequal halves resolving across the diagonal axis |
+| Daily | The letter |
+| Mint | The leaf |
+| Growth | It is sprouting, not resting on top |
+| The app itself | The D rounds off into the ring Home is built around |
 
-There is no dollar sign, no currency glyph, and no upward arrow cliché.
-
-### Why three steps, not five
-
-The first iteration used five small steps. Rendered at 24px and below they
-collapsed into an indistinct diagonal and the concept disappeared entirely —
-the mark just looked like a leaf. Three large steps with a 3.5-unit stroke
-survive reduction. **This was found by rendering, not by assumption**, and it is
-the single most important constraint on any future edit to the mark.
+That last one is the reason for the even line and the round curve. The opening
+screen draws the D, then turns it into Home's ring, so the logo, the splash and
+the first screen are one shape.
 
 ### Construction
 
-All geometry lives on a 48×48 grid in `scripts/build-brand.mjs`:
+All geometry lives on a 48×48 grid in **`assets/branding/mark.json`**: the
+letter, the leaf, the gap between them, and the ring the letter becomes. The
+app and the icon generator both read that file.
 
-- **Leaf:** `M8 40C8 18 18 8 40 8c0 22-10 32-32 32Z`
-- **Vein:** `M12 35h7v-7h7v-7h7v-7`, stroke-width `3.5`, round caps and joins
-- **Ink bbox:** x8 y8 w32 h32 — all placement centres this box, never the viewBox
+- The letter and the ring are nine curves each, in the same order, which is what
+  lets one become the other. Keep that if either is ever redrawn.
+- The gap is part of the mark. Without it the leaf and the letter run together
+  at small sizes.
 
-> **Never hand-edit files in `assets/branding/`.** Edit the generator and run
-> `npm run brand:build`. Every asset derives from the two paths above, so the
-> mark cannot drift between the app icon, the splash screen and the lockups.
+> **Never hand-edit the SVGs in `assets/branding/`.** Edit `mark.json` and run
+> `npm run brand:build` and `npm run brand:png`.
 
 ---
 
@@ -47,57 +42,48 @@ All geometry lives on a 48×48 grid in `scripts/build-brand.mjs`:
 
 | File | Use |
 |---|---|
-| `logo/mark.svg` | Core mark. Inherits leaf colour from `currentColor` |
-| `logo/mark-mono.svg` | Single ink colour, vein knocked out by mask. Stamps, PDF exports |
-| `logo/mark-outline.svg` | Over photography or busy surfaces |
-| `logo/logo-primary-light.svg` | Primary horizontal lockup, light grounds |
-| `logo/logo-primary-dark.svg` | Primary horizontal lockup, dark grounds |
-| `logo/logo-stacked.svg` | Secondary stacked lockup with tagline |
+| `mark.json` | The geometry. Everything else is generated from it |
+| `logo/mark.svg` · `logo/mark-dark.svg` | The mark on light and dark grounds |
+| `logo/mark-mono.svg` | One ink colour: notification icon, stamps, print |
+| `logo/logo-primary-light.svg` · `-dark.svg` | The mark beside the name |
+| `logo/logo-stacked.svg` | The mark above the name and tagline |
 | `icon/icon-app.svg` | Master app icon, 512×512, unrounded |
-| `icon/icon-android-foreground.svg` | Adaptive icon foreground, 108dp |
-| `icon/icon-android-background.svg` | Adaptive icon background, flat mint |
-| `icon/splash.svg` | Splash screen |
+| `icon/icon-android-foreground.svg` · `-background.svg` | Adaptive icon, 108dp |
 | `icon/favicon.svg` | 16–32px |
 | `icon/social-avatar.svg` | Social profile, circular-crop safe |
 
-### The dark lockup is not an inversion
+### At night
 
-`logo-primary-dark.svg` lifts the leaf to the dark-theme accent (`#5FF0B0`) and
-drops the vein to the page ground (`#0A1511`). Simply inverting the light lockup
-muddies both greens into near-identical values.
+Not an inversion: the letter takes the night accent (`#5FF0B0`) and the leaf
+goes white.
 
 ### The icon is the first frame
 
-A dark leaf on the mint block: the same picture the opening screen and Home
+The dark D on the mint block: the same picture the opening screen and Home
 start with, so tapping the icon leads into the app rather than away from it.
 
 ### Android adaptive icon safe zone
 
 The launcher masks to a 72dp circle/squircle and may scale up to 1.25×. The
-66dp safe zone is r=33 from centre. Ink is sized to **46dp**, which keeps both
-tips of the leaf inside it, and centred on the ink bbox — not the viewBox, which would leave the mark visibly small and
+66dp safe zone is r=33 from centre. The mark is **45dp** high, which keeps
+the foot of its stem and the tip of its leaf inside it, and is centred on
+`centre` in `mark.json`, the point the eye reads as its middle (the leaf is
+light and the letter heavy) — not the viewBox, which would leave the mark visibly small and
 off-centre inside the mask.
-
-### Favicon is a deliberate simplification
-
-At 16px the staircase becomes noise, so the favicon reduces the vein to a single
-diagonal. It still carries the upward direction. This is the only asset
-permitted to deviate from canonical geometry.
 
 ---
 
 ## 3. Clear space and minimum sizes
 
-- **Clear space:** one leaf-width (the ink bbox width ÷ 2) on all sides.
+- **Clear space:** half the mark's width on all sides.
 - **Minimum sizes:** mark 20px · horizontal lockup 120px wide · stacked lockup 96px wide.
-- Below 20px use `favicon.svg`.
 
 ### Misuse
 
 Do not: recolour the leaf outside the approved palette · rotate or skew the mark ·
 add shadows, gradients, glows or strokes · stretch the lockup · reposition the
 wordmark relative to the mark · place the primary lockup on a mid-tone where
-neither variant reaches 4.5:1 · re-draw the vein with more steps.
+neither variant reaches 4.5:1 · close the gap around the leaf.
 
 > **Wordmark note:** lockup SVGs set live `<text>` with an Outfit font stack. For
 > any distribution outside the app (store listings, press, print) the text must

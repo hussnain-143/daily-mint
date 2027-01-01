@@ -34,6 +34,7 @@ import { accountSummaries, categoryUsage, toEarmark, toLedgerEntry } from '@/ser
 import { transactionSchema, fieldErrors } from '@/validation/transaction';
 import { useDateFormat } from '@/hooks/useDateFormat';
 import { usePreferencesStore } from '@/store/preferences';
+import { markDrawn } from '@/store/launch';
 import { isReservedCategory, type TransactionType } from '@/domain/transaction';
 
 /**
@@ -500,6 +501,7 @@ export default function TransactionFormScreen() {
   return (
     <View
       ref={frame}
+      onLayout={markDrawn}
       style={{ flex: 1, backgroundColor: theme.colors.background, paddingBottom: keyboardInset }}
     >
       {/* ── TOP ─────────────────────────────────────────────────────────── */}

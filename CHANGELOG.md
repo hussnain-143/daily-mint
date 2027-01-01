@@ -37,11 +37,14 @@ published.**
 
 ### Changed
 
-- The app icon and notification colour match the design: a dark leaf on mint
+- A new logo, Sprouting D: a letter with a mint leaf growing out of its curve
+- The opening draws the D and turns it into Home's ring, with no cut between
+  them, and takes about two seconds instead of three
 - The fingerprint permissions are gone; there is no app lock to use them
 
 ### Fixed
 
+- The Add button no longer covers Settings on a phone
 - An expense set to "Not counted" can be put back into a budget
 - A backup is no longer deleted while the app it was sent to may still be reading
   it, and is no longer called ready when the share sheet was simply closed

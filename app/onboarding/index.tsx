@@ -4,7 +4,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Screen } from '@/components/ui/Screen';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
-import { LeafMark } from '@/components/ui/LeafMark';
+import { BrandMark } from '@/components/ui/BrandMark';
 import { StepDots } from '@/components/ui/StepDots';
 import { resolveTile, type CategoryColorKey } from '@/domain/categoryIcons';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -76,7 +76,7 @@ export default function WelcomeScreen() {
         }}
       >
         <View style={{ alignItems: 'center', gap: theme.spacing.base }}>
-          <LeafMark size={132} tight color={theme.colors.heroMark} veinColor={theme.colors.hero} accessibilityHidden />
+          <BrandMark size={148} centred color={theme.colors.heroMark} leafColor={theme.colors.heroLeaf} ground={theme.colors.hero} accessibilityHidden />
           <AppText variant="display" style={{ textAlign: 'center', color: theme.colors.onHero }}>
             Daily Mint
           </AppText>
