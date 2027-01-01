@@ -35,6 +35,9 @@ export const palette = {
   heroFrom: '#145C42',
   heroTo:   '#1D7B59',
 
+  /** Money out, on a hero. The normal reds fell to 1.6:1 on the lighter stop. */
+  blush50: '#FFECE7',
+
   /** Shadow cast colour. The only non-surface black in the system. */
   shadowCast: '#000000',
 
@@ -54,6 +57,7 @@ export const palette = {
   mint400:   '#79CBA3', // dark-theme accent
   mint200:   '#B8E6CE', // mint accent
   mint100:   '#DFF5E9',
+  mint50:    '#F2FAF5', // light page ground; secondary text clears 4.5:1 on it
 
   // --- Neutrals (light) -----------------------------------------------------
   white:     '#FFFFFF',

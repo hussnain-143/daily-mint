@@ -74,6 +74,25 @@ export const goalsRepo = {
     return id;
   },
 
+  /**
+   * Edit a goal's own properties. Contributions are untouched.
+   *
+   * How it is tracked (earmark or linked) is NOT editable: switching would
+   * orphan or double-count the money already set aside, which is what the
+   * triggers in migration 001 exist to prevent.
+   */
+  update(
+    db: SqlDriver,
+    id: string,
+    input: Pick<SaveGoalInput, 'name' | 'targetAmount' | 'targetDate'>
+  ): void {
+    if (!goalsRepo.findById(db, id)) throw new Error(`Goal ${id} does not exist.`);
+    db.run(
+      'UPDATE savings_goals SET name = ?, target_amount = ?, target_date = ?, updated_at = ? WHERE id = ?',
+      [input.name.trim(), input.targetAmount, input.targetDate, Date.now(), id]
+    );
+  },
+
   listActive(db: SqlDriver): GoalRow[] {
     return db.all<GoalRow>(
       'SELECT * FROM savings_goals WHERE archived_at IS NULL ORDER BY created_at DESC'

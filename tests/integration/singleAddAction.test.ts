@@ -6,8 +6,9 @@
  * and the transaction form's close control threw away a half-typed record
  * without asking.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { projectPath, readSource } from '../source';
 
 const ROOT = join(__dirname, '../..');
 
@@ -29,21 +30,21 @@ describe('exactly one floating Add control', () => {
    */
   it('only the tab layout draws a floating add button', () => {
     const offenders = appFiles.filter((f) => {
-      if (f.endsWith('(tabs)/_layout.tsx')) return false;
-      const text = readFileSync(f, 'utf8');
+      if (projectPath(f).endsWith('(tabs)/_layout.tsx')) return false;
+      const text = readSource(f);
       return /position: 'absolute'[\s\S]{0,400}?(testID="fab"|Add a record)/.test(text);
     });
-    expect(offenders.map((f) => f.replace(ROOT, ''))).toEqual([]);
+    expect(offenders.map((f) => projectPath(f))).toEqual([]);
   });
 
   it('the tab layout still provides it', () => {
-    const layout = readFileSync(join(ROOT, 'app/(tabs)/_layout.tsx'), 'utf8');
+    const layout = readSource(join(ROOT, 'app/(tabs)/_layout.tsx'));
     expect(layout).toMatch(/testID="add-record-fab"/);
   });
 });
 
 describe('the transaction form guards unsaved work', () => {
-  const form = readFileSync(join(ROOT, 'app/transaction/new.tsx'), 'utf8');
+  const form = readSource(join(ROOT, 'app/transaction/new.tsx'));
 
   it('uses the unsaved-changes guard', () => {
     expect(form).toMatch(/useUnsavedChanges\(/);

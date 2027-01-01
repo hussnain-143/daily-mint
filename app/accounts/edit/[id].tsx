@@ -17,7 +17,7 @@ import { accountsRepo, AccountInUseError, DEFAULT_ACCOUNT_FACE } from '@/databas
 import { IconColorPicker } from '@/components/ui/IconColorPicker';
 import type { CategoryIconKey, CategoryColorKey } from '@/domain/categoryIcons';
 import { preferencesRepo } from '@/database/repositories/preferences';
-import { parseAmount, toDecimalString } from '@/services/finance/money';
+import { parseBalance, toInputString } from '@/services/finance/money';
 import { accountSchema, fieldErrors } from '@/validation/transaction';
 import { accountBalanceOf } from '@/services/finance/ledger';
 import type { AccountType } from '@/domain/transaction';
@@ -59,7 +59,7 @@ export default function EditAccountScreen() {
   const [name, setName] = useState(() => account?.name ?? '');
   const [type, setType] = useState<AccountType>(() => account?.type ?? 'cash');
   const [opening, setOpening] = useState(() =>
-    account ? toDecimalString(account.opening_balance, prefs.currency_minor_units) : '0'
+    account ? toInputString(account.opening_balance, prefs.currency_minor_units) : ''
   );
   const [includeInTotal, setIncludeInTotal] = useState(() => account?.include_in_total !== 0);
   const [allowOverdraft, setAllowOverdraft] = useState(() => account?.allow_overdraft === 1);
@@ -104,7 +104,7 @@ export default function EditAccountScreen() {
     if (saving) return;
     setErrors({});
 
-    const openingMinor = parseAmount(opening.trim() === '' ? '0' : opening, currency);
+    const openingMinor = parseBalance(opening.trim() === '' ? '0' : opening, currency);
     if (openingMinor === null) {
       setErrors({ openingBalance: 'That opening balance is not a valid amount.' });
       return;
@@ -278,6 +278,7 @@ export default function EditAccountScreen() {
           onChange={setOpening}
           error={Boolean(errors.openingBalance)}
           testID="opening-balance"
+          allowNegative={allowOverdraft || opening.startsWith('-')}
         />
         {errors.openingBalance ? (
           <AppText variant="caption" tone="error" testID="error-opening">

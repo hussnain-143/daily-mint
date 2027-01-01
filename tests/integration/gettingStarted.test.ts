@@ -9,11 +9,11 @@
  * rather than progressed, which is the same complaint as the duplicate splash
  * wearing different clothes.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSource } from '../source';
 
 const ROOT = join(__dirname, '../..');
-const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
+const read = (rel: string) => readSource(join(ROOT, rel));
 
 const SCREEN = read('app/onboarding/index.tsx');
 const SPLASH = read('src/components/AnimatedSplash.tsx');

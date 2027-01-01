@@ -11,6 +11,7 @@ import { TransactionRow } from '@/components/ui/TransactionRow';
 import { BalanceHero } from '@/components/ui/BalanceHero';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { StatCard } from '@/components/ui/StatCard';
+import { BudgetCard } from '@/components/ui/BudgetCard';
 import { BudgetOverviewCard } from '@/components/ui/BudgetOverviewCard';
 import { ProgressRail } from '@/components/ui/ProgressRail';
 import { ListCard, ICON_ROW_INSET } from '@/components/ui/ListCard';
@@ -34,7 +35,8 @@ export default function HomeScreen() {
   // A caption is a string, so <Money> cannot go there — but the formatting
   // must still come from the one formatter, not a hand-built "Rs " prefix.
   const moneyText = useMoneyFormatter();
-  const { accounts, categories, transactions, contributions } = useLedger();
+  // Archived categories too: history keeps the name it was recorded under.
+  const { accounts, allCategories: categories, transactions, contributions } = useLedger();
   const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
 
   const { today } = useToday();
@@ -237,7 +239,7 @@ export default function HomeScreen() {
           testID="stat-expenses"
         />
         <StatCard
-          label="Remaining budget"
+          label="Budget left"
           icon="chart-donut"
           minor={primaryBudget ? Math.max(0, primaryBudget.remaining) : 0}
           tone={primaryBudget?.state === 'exceeded' ? 'expense' : 'brand'}
@@ -275,7 +277,19 @@ export default function HomeScreen() {
               slices={gaugeSlices}
               onPress={() => router.push('/budget')}
             />
-          ) : null}
+          ) : (
+            /* A past or future period has no daily pace, but it still has a
+               budget. Rendering nothing left a heading over empty space. */
+            <BudgetCard
+              progress={primaryBudget}
+              onPress={() =>
+                router.push({
+                  pathname: '/budget/[id]',
+                  params: { id: primaryBudget.budget.id, start: period.start, end: period.end },
+                })
+              }
+            />
+          )}
         </>
       ) : null}
 

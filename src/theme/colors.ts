@@ -9,6 +9,9 @@ import { palette } from './palette';
 export interface ColorTokens {
   /** Page ground, behind all surfaces. */
   background: string;
+  /** Where the page ground starts, under the header, before fading to
+   *  `background`. Headings sit directly on it, so text must clear AA. */
+  groundTop: string;
   /** Default card / sheet / row surface. */
   surface: string;
   /** Raised surface: modals, popovers, the surface above a surface. */
@@ -69,6 +72,8 @@ export interface ColorTokens {
 
 export const lightColors: ColorTokens = {
   background:      palette.sand50,
+  // Pale, not the header's green: dark headings on that green were unreadable.
+  groundTop:       palette.mint50,
   surface:         palette.white,
   surfaceElevated: palette.white,
   surfacePressed:  palette.sand100,
@@ -109,6 +114,8 @@ export const lightColors: ColorTokens = {
 
 export const darkColors: ColorTokens = {
   background:      palette.night900,
+  // The header's own last stop, so band and page are one surface.
+  groundTop:       palette.splashVia,
   surface:         palette.night800,
   surfaceElevated: palette.night700,
   surfacePressed:  palette.night600,

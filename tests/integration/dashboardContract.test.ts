@@ -6,11 +6,11 @@
  * layout, and neither is visible to a calculation test — so they are asserted
  * against the screen source itself.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSource } from '../source';
 
 const ROOT = join(__dirname, '../..');
-const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
+const read = (rel: string) => readSource(join(ROOT, rel));
 const home = read('app/(tabs)/index.tsx');
 
 describe('the four summary cards', () => {
@@ -111,7 +111,7 @@ describe('the dashboard shows financial graphics', () => {
 describe('the primary Add Record action still exists', () => {
   /** Removing the tile must not remove the only way to record something. */
   it('lives in the tab layout, available on every tab', () => {
-    const layout = readFileSync(join(ROOT, 'app/(tabs)/_layout.tsx'), 'utf8');
+    const layout = readSource(join(ROOT, 'app/(tabs)/_layout.tsx'));
     expect(layout).toMatch(/testID="add-record-fab"/);
     expect(layout).toMatch(/AddRecordSheet/);
   });

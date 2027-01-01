@@ -67,7 +67,7 @@ export default function AccountsScreen() {
           minor={total}
           variant="amountHero"
           tone="inherit"
-          style={{ color: total < 0 ? theme.colors.expenseGraphic : heroInk.primary }}
+          style={{ color: total < 0 ? heroInk.negative : heroInk.primary }}
         />
         <AppText variant="caption" style={{ color: heroInk.secondary }}>
           Across {active.length} active account{active.length === 1 ? '' : 's'}
@@ -120,7 +120,7 @@ export default function AccountsScreen() {
       {archived.length > 0 ? (
         <>
           <SectionHeader title="Archived" count={archived.length} />
-          <View style={{ gap: theme.spacing.sm, opacity: 0.72 }}>
+          <View style={{ gap: theme.spacing.sm }}>
             {archived.map(({ account, balance }) => (
               <AccountCard
                 key={account.id}

@@ -15,11 +15,12 @@
  * this file asserts that too, because "remove the popup" must never become
  * "delete without asking".
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { projectPath, readSource } from '../source';
 
 const ROOT = join(__dirname, '../..');
-const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
+const read = (rel: string) => readSource(join(ROOT, rel));
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -45,17 +46,17 @@ const CALLERS = SCREENS.filter((f) => f !== DIALOG_PATH);
 
 describe('no platform-default dialogs remain', () => {
   it('nothing calls Alert.alert', () => {
-    const offenders = CALLERS.filter((f) => readFileSync(f, 'utf8').includes('Alert.alert'))
-      .map((f) => f.replace(ROOT, ''));
+    const offenders = CALLERS.filter((f) => readSource(f).includes('Alert.alert'))
+      .map((f) => projectPath(f));
     expect(offenders).toEqual([]);
   });
 
   it('nothing imports Alert from react-native', () => {
     const offenders = CALLERS.filter((f) => {
-      const text = readFileSync(f, 'utf8');
+      const text = readSource(f);
       const imports = text.match(/import \{[^}]*\} from 'react-native';/g) ?? [];
       return imports.some((line) => /\bAlert\b/.test(line));
-    }).map((f) => f.replace(ROOT, ''));
+    }).map((f) => projectPath(f));
     expect(offenders).toEqual([]);
   });
 });
@@ -121,20 +122,20 @@ describe('the dialog never reads a dismissal as agreement', () => {
 describe('nothing asks for anything uninvited', () => {
   it('requests notification permission only from the settings screen', () => {
     const offenders = SCREENS.filter((f) => {
-      const rel = f.replace(ROOT, '');
+      const rel = projectPath(f);
       if (rel.includes('settings/notifications') || rel.includes('services/notifications/local')) {
         return false;
       }
-      return /requestPermissionsAsync|PermissionsAndroid/.test(readFileSync(f, 'utf8'));
-    }).map((f) => f.replace(ROOT, ''));
+      return /requestPermissionsAsync|PermissionsAndroid/.test(readSource(f));
+    }).map((f) => projectPath(f));
     expect(offenders).toEqual([]);
   });
 
 
   it('has no debug or development-only overlays left in the tree', () => {
     const offenders = SCREENS.filter((f) =>
-      /__DEV__|LogBox\.|YellowBox/.test(readFileSync(f, 'utf8'))
-    ).map((f) => f.replace(ROOT, ''));
+      /__DEV__|LogBox\.|YellowBox/.test(readSource(f))
+    ).map((f) => projectPath(f));
     expect(offenders).toEqual([]);
   });
 });

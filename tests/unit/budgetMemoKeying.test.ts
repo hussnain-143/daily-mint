@@ -15,12 +15,12 @@
  * A runtime test cannot see a dependency array, so this reads the source — the
  * same approach that caught the two-budget-engine bug.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSource } from '../source';
 import { financialPeriod } from '@/services/finance/dates';
 
 const ROOT = join(__dirname, '../..');
-const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
+const read = (rel: string) => readSource(join(ROOT, rel));
 
 describe('useOverallBudgetProgress dependencies', () => {
   const hook = read('src/hooks/useOverallBudgets.ts');

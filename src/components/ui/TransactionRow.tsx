@@ -49,7 +49,7 @@ export const TransactionRow = memo(function TransactionRow({
 }: TransactionRowProps) {
   const theme = useTheme();
 
-  const title = row.description?.trim() || categoryName || 'Transaction';
+  const title = row.description?.trim() || categoryName || (row.type === 'transfer' ? 'Transfer' : 'Transaction');
   // A transfer has no single counterparty, so it names both sides.
   const meta =
     row.type === 'transfer'

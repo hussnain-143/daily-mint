@@ -31,7 +31,8 @@ export default function TransactionDetailScreen() {
   const router = useRouter();
   const db = useDatabase();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { transactions, accounts, categories, refresh } = useLedger();
+  // Archived categories too: history keeps the name it was recorded under.
+  const { transactions, accounts, allCategories: categories, refresh } = useLedger();
   const [error, setError] = useState<string | null>(null);
 
   const row = transactions.find((t) => t.id === id);
@@ -100,7 +101,7 @@ export default function TransactionDetailScreen() {
             {TYPE_LABEL[row.type].toUpperCase()}
           </AppText>
         </View>
-        <Money minor={signed} variant="amountHero" tone={tone} />
+        <Money minor={signed} variant="amountHero" tone={tone} decimals="exact" />
         {row.description ? (
           <AppText variant="body" style={{ textAlign: 'center' }}>{row.description}</AppText>
         ) : (

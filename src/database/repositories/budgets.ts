@@ -73,6 +73,17 @@ export const budgetsRepo = {
 
   update(db: SqlDriver, id: string, input: SaveBudgetInput): void {
     withTransaction(db, () => {
+      const existing = budgetsRepo.findById(db, id);
+      if (!existing) throw new Error(`Budget ${id} does not exist.`);
+      /*
+       * A new limit is a new set of thresholds. The log still said "80% was
+       * announced" for the OLD limit, so a raised budget would never have
+       * warned again in the same period.
+       */
+      if (existing.total_limit !== input.totalLimit) {
+        const prefix = `budget:${id}:`;
+        db.run('DELETE FROM notification_log WHERE substr(key, 1, ?) = ?', [prefix.length, prefix]);
+      }
       db.run(
         `UPDATE budgets SET name = ?, period_start = ?, period_end = ?, total_limit = ?,
            alert_threshold_pct = ?, rollover = ?, repeat_monthly = ?, updated_at = ?

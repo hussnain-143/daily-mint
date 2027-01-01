@@ -15,7 +15,7 @@ import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { preferencesRepo } from '@/database/repositories/preferences';
 import { transactionsRepo } from '@/database/repositories/transactions';
-import { parseAmount } from '@/services/finance/money';
+import { parseBalance } from '@/services/finance/money';
 import { planAdjustment } from '@/services/finance/adjustments';
 import { accountBalanceOf } from '@/services/finance/ledger';
 import { useToday } from '@/hooks/useToday';
@@ -67,7 +67,7 @@ export default function AdjustBalanceScreen() {
     [account, transactions, contributions]
   );
 
-  const desired = useMemo(() => parseAmount(raw, currency), [raw, currency]);
+  const desired = useMemo(() => parseBalance(raw, currency), [raw, currency]);
   const outcome = useMemo(
     () =>
       desired === null
@@ -150,6 +150,7 @@ export default function AdjustBalanceScreen() {
           onChange={(v) => { setRaw(v); setError(null); }}
           error={error !== null}
           testID="desired-balance"
+          allowNegative={account.allow_overdraft === 1 || current < 0 || raw.startsWith('-')}
         />
         <TextInput
           value={reason}
@@ -174,6 +175,7 @@ export default function AdjustBalanceScreen() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
             <Money
               minor={outcome.plan.delta}
+              decimals="exact"
               variant="amountMedium"
               signed
               tone={outcome.plan.delta > 0 ? 'income' : 'expense'}

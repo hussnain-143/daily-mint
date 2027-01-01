@@ -81,7 +81,7 @@ export function TrendChart({ points, height = 160 }: { points: PeriodPoint[]; he
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: theme.spacing.xs }}>
         {points.map((p) => (
           <AppText key={p.period.start} variant="micro" tone="secondary" style={{ flex: 1, textAlign: 'center' }}>
-            {p.label.split(' ')[0]}
+            {p.axisLabel}
           </AppText>
         ))}
       </View>

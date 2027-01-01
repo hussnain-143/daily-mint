@@ -38,17 +38,15 @@ CREATE INDEX idx_tx_budget_period
 /*
  * Give every pre-existing budget an explicit overall limit.
  *
- * COALESCE keeps any limit already set; otherwise the sum of its category
- * allocations becomes the overall amount, so the figure on screen does not
- * change for anyone mid-period. A budget with neither gets 0, which the UI
- * surfaces as needing a limit rather than dividing by zero.
+ * The sum of its category allocations becomes the overall amount, so the
+ * figure on screen does not change for anyone mid-period. A budget with no
+ * allocations stays NULL, which the app reads as "needs a limit". It used to
+ * be written as 0, which the CHECK from migration 001 rejects: the whole
+ * upgrade failed and the app could not open.
  */
 UPDATE budgets
-   SET total_limit = COALESCE(
-         total_limit,
-         (SELECT SUM(limit_amount) FROM budget_categories WHERE budget_id = budgets.id),
-         0
-       )
+   SET total_limit =
+         (SELECT SUM(limit_amount) FROM budget_categories WHERE budget_id = budgets.id)
  WHERE total_limit IS NULL;
 `,
 } as const;

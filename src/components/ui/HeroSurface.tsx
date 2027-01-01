@@ -15,6 +15,11 @@ export const heroInk = {
   primary: palette.white,
   secondary: palette.mint100,
   accent: palette.mint200,
+  /**
+   * Negative or worse. Only faintly red, because nothing redder is readable on
+   * the lighter end of the gradient; the sign or the words carry the meaning.
+   */
+  negative: palette.blush50,
   /** Translucent white fills for controls sitting on the gradient. */
   frost: 'rgba(255,255,255,0.14)',
   frostStrong: 'rgba(255,255,255,0.22)',

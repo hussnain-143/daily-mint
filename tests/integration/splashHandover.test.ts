@@ -10,11 +10,11 @@
  * So the native splash now carries NO image at all: a plain coloured screen,
  * and the leaf appears exactly once, animated. These tests hold that line.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSource } from '../source';
 
 const ROOT = join(__dirname, '../..');
-const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
+const read = (rel: string) => readSource(join(ROOT, rel));
 
 const SPLASH = read('src/components/AnimatedSplash.tsx');
 const CONFIG = read('app.config.ts');

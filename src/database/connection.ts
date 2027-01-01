@@ -90,7 +90,25 @@ export async function openDatabase(): Promise<SqlDriver> {
   }
 
   const db = wrap(raw);
+  try {
+    prepare(db, hexKey);
+  } catch (error) {
+    // Never leave a half-opened connection behind: a retry, or the recovery
+    // path renaming this file, would be handed the same stale handle.
+    try {
+      db.close();
+    } catch {
+      // The original error is the one that matters.
+    }
+    throw error;
+  }
 
+  instance = db;
+  return db;
+}
+
+/** Steps 3 to 6 of `openDatabase`. */
+function prepare(db: SqlDriver, hexKey: string): void {
   try {
     db.exec(buildKeyPragma(hexKey));
   } catch (error) {
@@ -113,9 +131,6 @@ export async function openDatabase(): Promise<SqlDriver> {
       `The database failed its integrity check (${integrity.details}). Restore from a backup.`
     );
   }
-
-  instance = db;
-  return db;
 }
 
 /**

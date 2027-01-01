@@ -183,8 +183,15 @@ export const categoriesRepo = {
    * Permanently remove a category. Allowed ONLY when nothing references it;
    * the database would refuse anyway (ON DELETE RESTRICT), but checking here
    * lets the UI say why instead of surfacing a constraint error.
+   *
+   * A built-in category is never removed. `seedDefaults` runs on every launch
+   * and would bring it straight back, and the app itself files records under
+   * some of them. Archiving hides it for good.
    */
   remove(db: SqlDriver, id: string): void {
+    if (categoriesRepo.findById(db, id)?.is_system === 1) {
+      throw new Error('This category is built in. Archive it instead and it will stay hidden.');
+    }
     const used = categoriesRepo.usageCount(db, id);
     if (used > 0) {
       throw new Error(

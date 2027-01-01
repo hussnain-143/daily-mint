@@ -80,10 +80,10 @@ export function Button({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={inert ? theme.colors.textDisabled : c.fg} />
+        <ActivityIndicator color={inert ? theme.colors.textSecondary : c.fg} />
       ) : (
         <View>
-          <AppText variant="bodyStrong" style={{ color: inert ? theme.colors.textDisabled : (labelColor ?? c.fg) }}>
+          <AppText variant="bodyStrong" style={{ color: inert ? theme.colors.textSecondary : (labelColor ?? c.fg) }}>
             {label}
           </AppText>
         </View>

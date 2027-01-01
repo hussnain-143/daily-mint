@@ -9,11 +9,11 @@
  * AFTER the repository call, inside the success path, so a failed write can
  * never reach it.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSource } from '../source';
 
 const ROOT = join(__dirname, '../..');
-const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
+const read = (rel: string) => readSource(join(ROOT, rel));
 
 const FLOWS: [string, string][] = [
   ['app/transaction/new.tsx', 'a saved transaction'],

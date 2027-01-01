@@ -11,13 +11,20 @@ import type { TransactionRow } from '@/database/repositories/transactions';
  *    in Excel or Sheets when the user opens their own export. Every such cell
  *    is prefixed with an apostrophe, which spreadsheets read as "text".
  *
+ *    A plain number is exempt: '-500.00' starts with a minus but is not a
+ *    formula, and prefixing it turned every expense into text, so the
+ *    exported column silently summed to income only.
+ *
  * 2. Quoting. Commas, quotes and newlines inside a description must be escaped
  *    or the row silently shifts into the wrong columns.
  */
 const RISKY_PREFIX = /^[=+\-@\t\r]/;
 
+/** A complete plain number and nothing else, so '-1+1' is still a formula. */
+const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+
 export function escapeCsvCell(value: string): string {
-  const neutralised = RISKY_PREFIX.test(value) ? `'${value}` : value;
+  const neutralised = RISKY_PREFIX.test(value) && !PLAIN_NUMBER.test(value) ? `'${value}` : value;
   if (/[",\n\r]/.test(neutralised)) {
     return `"${neutralised.replace(/"/g, '""')}"`;
   }

@@ -10,11 +10,11 @@
  * So the calendar is built here. Its maths is pure and covered separately in
  * calendar.test.ts; this file covers the wiring.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readSource } from '../source';
 
 const ROOT = join(__dirname, '../..');
-const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
+const read = (rel: string) => readSource(join(ROOT, rel));
 
 const PICKER = read('src/components/ui/DatePicker.tsx');
 const FORM = read('app/transaction/new.tsx');

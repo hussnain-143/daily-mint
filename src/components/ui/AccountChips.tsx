@@ -3,6 +3,7 @@ import { View, Pressable, ScrollView } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
 import { CategoryIcon } from './CategoryIcon';
+import { Money } from './Money';
 
 export interface AccountChip {
   id: string;
@@ -26,20 +27,59 @@ export const AccountChips = memo(function AccountChips({
   value,
   onChange,
   testID,
+  balance,
+  inline = false,
 }: {
   label: string;
   accounts: readonly AccountChip[];
   value: string;
   onChange: (id: string) => void;
   testID: string;
+  /** The selected account's balance, shown beside the label. */
+  balance?: number;
+  /** Label to the left of the chips rather than above, where height is short. */
+  inline?: boolean;
 }) {
   const theme = useTheme();
   return (
-    <View style={{ gap: theme.spacing.xs }}>
-      <AppText variant="micro" tone="secondary">
-        {label}
-      </AppText>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+    <View
+      style={
+        inline
+          ? { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }
+          : { gap: theme.spacing.xs }
+      }
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: theme.spacing.sm,
+          // Two inline rows (From, To) must start their chips at the same x.
+          ...(inline ? { minWidth: 40 } : {}),
+        }}
+      >
+        <AppText variant="micro" tone="secondary">
+          {label}
+        </AppText>
+        {balance === undefined ? null : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
+            <AppText variant="caption" tone="secondary">
+              Balance
+            </AppText>
+            <Money
+              minor={balance}
+              variant="amountCaption"
+              tone={balance < 0 ? 'expense' : 'neutral'}
+            />
+          </View>
+        )}
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={inline ? { flex: 1 } : null}
+      >
         <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
           {accounts.map((a) => {
             const active = a.id === value;

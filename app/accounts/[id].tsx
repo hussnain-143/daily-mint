@@ -17,7 +17,7 @@ import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { accountsRepo } from '@/database/repositories/accounts';
 import { cashFlow } from '@/services/finance/balances';
-import { applyFilter, toLedgerEntry, accountBalanceOf } from '@/services/finance/ledger';
+import { applyFilter, newestFirst, toLedgerEntry, accountBalanceOf } from '@/services/finance/ledger';
 
 const HISTORY_LIMIT = 50;
 
@@ -27,11 +27,12 @@ export default function AccountDetailScreen() {
   const router = useRouter();
   const db = useDatabase();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { accounts, categories, transactions, contributions, refresh } = useLedger();
+  // Archived categories too: history keeps the name it was recorded under.
+  const { accounts, allCategories: categories, transactions, contributions, refresh } = useLedger();
 
   const account = accounts.find((a) => a.id === id);
   const rows = useMemo(
-    () => (account ? applyFilter(transactions, { accountId: account.id }) : []),
+    () => (account ? newestFirst(applyFilter(transactions, { accountId: account.id })) : []),
     [transactions, account]
   );
   const balance = useMemo(
@@ -150,7 +151,7 @@ export default function AccountDetailScreen() {
                 ? 'Nothing was ever recorded against this account.'
                 : 'Record something against this account and it will be listed here, newest first.'
             }
-            {...(archived ? {} : { actionLabel: 'Add a record', onAction: () => router.push('/transaction/new') })}
+            {...(archived ? {} : { actionLabel: 'Add a record', onAction: () => router.push({ pathname: '/transaction/new', params: { accountId: account!.id } }) })}
           />
         </Card>
       ) : (

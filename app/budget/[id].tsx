@@ -17,8 +17,13 @@ import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { useOverallBudgetProgress } from '@/hooks/useOverallBudgets';
 import { budgetsRepo } from '@/database/repositories/budgets';
+import { newestFirst } from '@/services/finance/ledger';
 import { isWithin, formatPeriod } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
+
+/** Rows drawn per list. A longer list says how many it is leaving out. */
+const COUNTED_LIMIT = 50;
+const EXCLUDED_LIMIT = 20;
 
 export default function BudgetDetailScreen() {
   const theme = useTheme();
@@ -26,7 +31,8 @@ export default function BudgetDetailScreen() {
   const router = useRouter();
   const db = useDatabase();
   const { id, start, end } = useLocalSearchParams<{ id: string; start?: string; end?: string }>();
-  const { accounts, categories, transactions, refresh } = useLedger();
+  // Archived categories too: history keeps the name it was recorded under.
+  const { accounts, allCategories: categories, transactions, refresh } = useLedger();
   const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,7 +56,7 @@ export default function BudgetDetailScreen() {
    */
   const counted = useMemo(() => {
     if (!progress) return [];
-    return transactions.filter(
+    return newestFirst(transactions).filter(
       (r) =>
         r.include_in_budget === 1 &&
         (r.type === 'expense' || r.type === 'refund') &&
@@ -61,7 +67,7 @@ export default function BudgetDetailScreen() {
   /** Expenses in the period the user chose NOT to count. */
   const excluded = useMemo(() => {
     if (!progress) return [];
-    return transactions.filter(
+    return newestFirst(transactions).filter(
       (r) =>
         r.include_in_budget === 0 &&
         r.type === 'expense' &&
@@ -167,11 +173,17 @@ export default function BudgetDetailScreen() {
         </Card>
       ) : (
         <ListCard inset={ICON_ROW_INSET}>
-          {counted.slice(0, 50).map((r) => (
+          {counted.slice(0, COUNTED_LIMIT).map((r) => (
             <TransactionRow key={r.id} {...rowProps(r)} />
           ))}
         </ListCard>
       )}
+
+      {counted.length > COUNTED_LIMIT ? (
+        <AppText variant="caption" tone="secondary">
+          Showing the {COUNTED_LIMIT} most recent of {counted.length}.
+        </AppText>
+      ) : null}
 
       {/* Shown so the number is explainable BOTH ways: what counted, and what
           deliberately did not. */}
@@ -179,16 +191,27 @@ export default function BudgetDetailScreen() {
         <>
           <SectionHeader title="Not counted" count={excluded.length} />
           <ListCard inset={ICON_ROW_INSET} style={{ opacity: 0.7 }}>
-            {excluded.slice(0, 20).map((r) => (
+            {excluded.slice(0, EXCLUDED_LIMIT).map((r) => (
               <TransactionRow key={r.id} {...rowProps(r)} />
             ))}
           </ListCard>
           <AppText variant="caption" tone="secondary">
+            {excluded.length > EXCLUDED_LIMIT
+              ? `Showing the ${EXCLUDED_LIMIT} most recent of ${excluded.length}. `
+              : ''}
             These expenses happened in this period but you chose not to count them.
             Open one to change that.
           </AppText>
         </>
       ) : null}
+
+      <Button
+        label="Edit budget"
+        intent="secondary"
+        block
+        onPress={() => router.push({ pathname: '/budget/new', params: { id: budget.id } })}
+        testID="edit-budget"
+      />
 
       {error ? (
         <AppText variant="label" tone="error" testID="budget-detail-error">{error}</AppText>

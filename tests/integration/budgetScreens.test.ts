@@ -10,8 +10,9 @@
  * These tests reproduce what the screens compute, and assert there is only one
  * engine left to compute it with.
  */
-import { readdirSync, readFileSync, existsSync } from 'node:fs';
+import { readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { projectPath, readSource } from '../source';
 import { createTestDriver } from '../database/nodeDriver';
 import { migrate } from '@/database/migrate';
 import { accountsRepo } from '@/database/repositories/accounts';
@@ -156,9 +157,9 @@ describe('only ONE budget engine exists', () => {
         const full = join(dir, name.name);
         if (name.isDirectory()) walk(full);
         else if (/\.tsx?$/.test(name.name)) {
-          const text = readFileSync(full, 'utf8');
+          const text = readSource(full);
           if (/from '@\/services\/finance\/budgets'|from '@\/hooks\/useBudgets'/.test(text)) {
-            offenders.push(full.replace(ROOT, ''));
+            offenders.push(projectPath(full));
           }
         }
       }

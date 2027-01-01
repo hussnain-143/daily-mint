@@ -9,12 +9,14 @@ import {
   type Figure, type LedgerEntry, type AccountSeed, type Earmark,
 } from './balances';
 import {
-  financialPeriod, shiftPeriod, isWithin, formatPeriod, addDays, daysBetween, type Period,
+  financialPeriod, shiftPeriod, isWithin, formatPeriod, formatDateShort, addDays, daysBetween, type Period,
 } from './dates';
 
 export interface PeriodPoint {
   period: Period;
   label: string;
+  /** Short enough for a chart axis, and different for every period. */
+  axisLabel: string;
   income: number;
   /** After refunds. */
   expense: number;
@@ -40,6 +42,9 @@ export function monthlyTrend(
     points.push({
       period,
       label: formatPeriod(period, startDay),
+      // "Dec", or "15 Dec" when the month does not start on the 1st. Taking the
+      // first word of `label` gave "15" for every one of those.
+      axisLabel: formatDateShort(period.start).split(' ').slice(startDay === 1 ? 1 : 0).join(' '),
       income: flow.income,
       expense: flow.netExpense,
       net: flow.net,

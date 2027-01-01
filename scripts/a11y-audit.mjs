@@ -25,7 +25,12 @@ function walk(dir, out = []) {
   return out;
 }
 
-const files = walk(ROOT).map((f) => ({ path: relative(ROOT, f), text: readFileSync(f, 'utf8') }));
+// Forward slashes and LF on every platform. With Windows paths the filters
+// below matched no source files, so most checks passed without looking.
+const files = walk(ROOT).map((f) => ({
+  path: relative(ROOT, f).replaceAll('\\', '/'),
+  text: readFileSync(f, 'utf8').replaceAll('\r\n', '\n'),
+}));
 const findings = [];
 const pass = [];
 const check = (name, failures, why) =>

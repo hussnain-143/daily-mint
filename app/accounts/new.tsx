@@ -10,11 +10,11 @@ import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
-import { accountsRepo, DEFAULT_ACCOUNT_FACE } from '@/database/repositories/accounts';
+import { accountsRepo, defaultAllowOverdraft, DEFAULT_ACCOUNT_FACE } from '@/database/repositories/accounts';
 import { IconColorPicker } from '@/components/ui/IconColorPicker';
 import type { CategoryIconKey, CategoryColorKey } from '@/domain/categoryIcons';
 import { preferencesRepo } from '@/database/repositories/preferences';
-import { parseAmount } from '@/services/finance/money';
+import { parseBalance } from '@/services/finance/money';
 import { accountSchema, fieldErrors } from '@/validation/transaction';
 import type { AccountType } from '@/domain/transaction';
 
@@ -68,7 +68,7 @@ export default function NewAccountScreen() {
 
     let openingMinor = 0;
     if (opening.trim() !== '') {
-      const parsed = parseAmount(opening, {
+      const parsed = parseBalance(opening, {
         code: prefs.currency_code,
         minorUnits: prefs.currency_minor_units,
         symbol: '',
@@ -193,6 +193,7 @@ export default function NewAccountScreen() {
             onChange={(v) => { setOpening(v); setErrors({}); }}
             error={Boolean(errors.openingBalance)}
             testID="opening-balance"
+            allowNegative={defaultAllowOverdraft(type) || opening.startsWith('-')}
           />
           <AppText variant="caption" tone="secondary">
             What is in this account right now. Leave empty for zero.

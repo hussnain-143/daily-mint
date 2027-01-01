@@ -7,8 +7,9 @@
  * lines did not align between screens that sit next to each other in the tab
  * bar. These checks are the house style, enforced.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { projectPath, readSource } from '../source';
 
 const ROOT = join(__dirname, '../..');
 
@@ -22,7 +23,7 @@ function tsx(dir: string): string[] {
   return out;
 }
 const appFiles = tsx(join(ROOT, 'app'));
-const rel = (f: string) => f.replace(ROOT, '');
+const rel = (f: string) => projectPath(f);
 
 describe('divider lists are built once, not per screen', () => {
   /**
@@ -31,7 +32,7 @@ describe('divider lists are built once, not per screen', () => {
    */
   it('no screen hand-rolls the icon-row divider inset', () => {
     const offenders = appFiles.filter((f) =>
-      /marginLeft: theme\.spacing\.base \+ 40 \+ theme\.spacing\.md/.test(readFileSync(f, 'utf8'))
+      /marginLeft: theme\.spacing\.base \+ 40 \+ theme\.spacing\.md/.test(readSource(f))
     );
     expect(offenders.map(rel)).toEqual([]);
   });
@@ -52,7 +53,7 @@ describe('figures shrink rather than overflow', () => {
    * currency without grouping separators, must not run past the card edge.
    */
   it('the dashboard stat cards shrink their amount to fit', () => {
-    const card = readFileSync(join(ROOT, 'src/components/ui/StatCard.tsx'), 'utf8');
+    const card = readSource(join(ROOT, 'src/components/ui/StatCard.tsx'));
     expect(card).toMatch(/adjustsFontSizeToFit/);
     expect(card).toMatch(/numberOfLines=\{1\}/);
     expect(card).toMatch(/minimumFontScale=\{0\.\d+\}/);

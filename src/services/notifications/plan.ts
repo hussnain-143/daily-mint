@@ -306,6 +306,17 @@ export function planScheduled(input: {
   return [...byKey.values()];
 }
 
+/**
+ * What the OS is told a scheduled reminder is: the key AND when it fires.
+ *
+ * Comparing keys alone meant a reminder moved from 9 AM to 8 PM looked
+ * "already scheduled" and stayed at 9. With the time included, a moved one is
+ * cancelled and scheduled again, including after a timezone change.
+ */
+export function scheduleKey(n: PlannedNotification): string {
+  return n.at ? `${n.key}@${n.at.getTime()}` : n.key;
+}
+
 /** What to cancel and what to add, given what the OS already holds. */
 export interface Reconciliation {
   toSchedule: PlannedNotification[];
@@ -318,11 +329,11 @@ export function reconcile(
   currentKeys: readonly string[]
 ): Reconciliation {
   const current = new Set(currentKeys);
-  const wanted = new Set(desired.map((n) => n.key));
+  const wanted = new Set(desired.map(scheduleKey));
   return {
-    toSchedule: desired.filter((n) => !current.has(n.key)),
+    toSchedule: desired.filter((n) => !current.has(scheduleKey(n))),
     toCancelKeys: currentKeys.filter((k) => !wanted.has(k)),
-    unchangedKeys: desired.filter((n) => current.has(n.key)).map((n) => n.key),
+    unchangedKeys: desired.filter((n) => current.has(scheduleKey(n))).map((n) => n.key),
   };
 }
 

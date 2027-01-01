@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, Pressable, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Screen } from '@/components/ui/Screen';
+import { PageStatusBar, Screen } from '@/components/ui/Screen';
 import { AmountField } from '@/components/ui/AmountField';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
@@ -10,9 +10,9 @@ import { StepDots } from '@/components/ui/StepDots';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
-import { accountsRepo } from '@/database/repositories/accounts';
+import { accountsRepo, defaultAllowOverdraft } from '@/database/repositories/accounts';
 import { preferencesRepo } from '@/database/repositories/preferences';
-import { parseAmount } from '@/services/finance/money';
+import { parseBalance } from '@/services/finance/money';
 import type { AccountType } from '@/domain/transaction';
 
 const TYPES: { value: AccountType; label: string }[] = [
@@ -32,10 +32,14 @@ export default function InitialAccountsScreen() {
   const [type, setType] = useState<AccountType>('cash');
   const [opening, setOpening] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  // A ref as well: two taps in one frame both see the same rendered state.
+  const started = useRef(false);
 
   const prefs = preferencesRepo.get(db);
 
   function finish(withAccount: boolean) {
+    if (started.current) return; // a double tap must not create two accounts
     if (withAccount) {
       const trimmed = name.trim();
       if (!trimmed) {
@@ -47,7 +51,7 @@ export default function InitialAccountsScreen() {
       // misstate the starting balance.
       let openingMinor = 0;
       if (opening.trim() !== '') {
-        const parsed = parseAmount(opening, {
+        const parsed = parseBalance(opening, {
           code: prefs.currency_code,
           minorUnits: prefs.currency_minor_units,
           symbol: '',
@@ -59,23 +63,27 @@ export default function InitialAccountsScreen() {
         }
         openingMinor = parsed;
       }
-      accountsRepo.create(db, {
-        name: trimmed,
-        type,
-        openingBalance: openingMinor,
-        currencyCode: prefs.currency_code,
-      });
+      if (!write(() =>
+        accountsRepo.create(db, {
+          name: trimmed,
+          type,
+          openingBalance: openingMinor,
+          currencyCode: prefs.currency_code,
+        })
+      )) return;
     }
     // Skipping must not leave a finance app with nowhere to record money.
     // A single zero-balance Cash account keeps every screen usable; the user
     // can rename or archive it. Guarded so it is never created twice.
     if (!withAccount && accountsRepo.listAll(db).length === 0) {
-      accountsRepo.create(db, {
-        name: 'Cash',
-        type: 'cash',
-        openingBalance: 0,
-        currencyCode: prefs.currency_code,
-      });
+      if (!write(() =>
+        accountsRepo.create(db, {
+          name: 'Cash',
+          type: 'cash',
+          openingBalance: 0,
+          currencyCode: prefs.currency_code,
+        })
+      )) return;
     }
 
     preferencesRepo.markOnboardingComplete(db);
@@ -83,8 +91,24 @@ export default function InitialAccountsScreen() {
     router.replace('/(tabs)');
   }
 
+  /** Create the account once. False, with the reason shown, if it failed. */
+  function write(create: () => void): boolean {
+    started.current = true;
+    setSaving(true);
+    try {
+      create();
+      return true;
+    } catch (e) {
+      started.current = false;
+      setSaving(false);
+      setError(e instanceof Error ? e.message : 'Could not save the account.');
+      return false;
+    }
+  }
+
   return (
     <Screen scroll topInset>
+      <PageStatusBar />
       <StepDots step={3} total={3} />
       <AppText variant="title1">Add your first account</AppText>
       <AppText variant="body" tone="secondary">
@@ -156,6 +180,7 @@ export default function InitialAccountsScreen() {
             onChange={(v) => { setOpening(v); setError(null); }}
             error={error !== null}
             testID="opening-balance"
+            allowNegative={defaultAllowOverdraft(type) || opening.startsWith('-')}
           />
           <AppText variant="caption" tone="secondary">
             What is in this account right now. Leave empty for zero.
@@ -169,8 +194,8 @@ export default function InitialAccountsScreen() {
         ) : null}
       </Card>
 
-      <Button label="Create account" block onPress={() => finish(true)} testID="create-account" />
-      <Button label="Skip for now" intent="ghost" block onPress={() => finish(false)} testID="skip" />
+      <Button label="Create account" block onPress={() => finish(true)} loading={saving} testID="create-account" />
+      <Button label="Skip for now" intent="ghost" block onPress={() => finish(false)} disabled={saving} testID="skip" />
     </Screen>
   );
 }
