@@ -1,22 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
-import { View } from 'react-native';
 import type { SqlDriver } from './types';
-import { openDatabase, DatabaseKeyMissingError } from './connection';
-import { restoreWithoutKey } from './recovery';
-import { pickBackupFile } from '@/services/backup/files';
+import { openDatabase } from './connection';
+import { removeOldExports } from '@/services/backup/files';
 import { preferencesRepo } from './repositories/preferences';
 import { categoriesRepo } from './repositories/categories';
-import { AppText } from '@/components/ui/AppText';
-import { Button } from '@/components/ui/Button';
+import { DatabaseFailure } from '@/components/DatabaseFailure';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
-import { useTheme } from '@/theme/ThemeProvider';
 import { usePreferencesStore } from '@/store/preferences';
 
 type Status =
   | { kind: 'opening' }
   | { kind: 'ready'; db: SqlDriver; onboarded: boolean }
-  | { kind: 'failed'; error: Error; recoverable: boolean };
+  | { kind: 'failed'; error: Error };
 
 const DatabaseContext = createContext<Status | null>(null);
 
@@ -28,7 +24,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
    * cut off halfway either.
    */
   const [splashDone, setSplashDone] = useState(false);
-  /** Bumped after a recovery, to run the same start-up again. */
+  /** Bumped after a recovery or a "Try again", to run the same start-up again. */
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -58,17 +54,12 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
         categoriesRepo.seedDefaults(db);
         const onboarded = preferencesRepo.isOnboardingComplete(db);
         if (!cancelled) setStatus({ kind: 'ready', db, onboarded });
+        // Yesterday's backups and CSVs are plain text; do not leave them around.
+        removeOldExports();
       } catch (error) {
         const err = error instanceof Error ? error : new Error(String(error));
         if (!cancelled) {
-          setStatus({
-            kind: 'failed',
-            error: err,
-            // A missing key is recoverable only by restoring a backup — never
-            // by starting fresh, which would bury real records under an empty
-            // database.
-            recoverable: err instanceof DatabaseKeyMissingError,
-          });
+          setStatus({ kind: 'failed', error: err });
         }
       }
     })();
@@ -95,7 +86,15 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   // A failure is shown immediately: holding a brand animation over an error
   // the user needs to read would be theatre.
   if (status.kind === 'failed') {
-    return <DatabaseFailure status={status} onRecovered={() => setAttempt((n) => n + 1)} />;
+    return (
+      <DatabaseFailure
+        error={status.error}
+        onRetry={() => {
+          setStatus({ kind: 'opening' });
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
   }
 
   if (!splashDone) {
@@ -111,80 +110,6 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
   if (status.kind !== 'ready') return null;
 
   return <DatabaseContext.Provider value={status}>{children}</DatabaseContext.Provider>;
-}
-
-function DatabaseFailure({
-  status,
-  onRecovered,
-}: {
-  status: Extract<Status, { kind: 'failed' }>;
-  onRecovered: () => void;
-}) {
-  const theme = useTheme();
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string[] | null>(null);
-
-  async function restore() {
-    if (busy) return;
-    setBusy(true);
-    setProblem(null);
-    try {
-      const picked = await pickBackupFile();
-      if (!picked) return;
-      let payload: unknown;
-      try {
-        payload = JSON.parse(picked.contents);
-      } catch {
-        setProblem(['That file is not valid JSON, so it was not opened.']);
-        return;
-      }
-      const result = await restoreWithoutKey(payload);
-      if (result.ok) onRecovered();
-      else setProblem([result.reason, ...result.details.slice(0, 5)]);
-    } catch (e) {
-      setProblem([e instanceof Error ? e.message : String(e)]);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: theme.colors.background,
-        padding: theme.spacing.lg,
-        justifyContent: 'center',
-        gap: theme.spacing.md,
-      }}
-    >
-      <AppText variant="title2">Daily Mint could not open your data</AppText>
-      <AppText variant="body" tone="secondary">
-        {status.error.message}
-      </AppText>
-      {status.recoverable ? (
-        <>
-          <AppText variant="caption" tone="secondary">
-            Your records have not been deleted. They are encrypted and cannot be read
-            without the key, so restoring a backup is the way forward. The unreadable
-            file is kept on this device.
-          </AppText>
-          <Button
-            label="Restore from a backup"
-            block
-            loading={busy}
-            onPress={() => void restore()}
-            testID="recover-from-backup"
-          />
-        </>
-      ) : null}
-      {problem?.map((line, i) => (
-        <AppText key={i} variant="caption" tone="error" testID="recover-error">
-          {line}
-        </AppText>
-      ))}
-    </View>
-  );
 }
 
 /** The shared connection. Repositories only — screens must not query directly. */

@@ -72,7 +72,9 @@ a restore.
 
 The in-app backup writes a single JSON file to the app's temporary storage and
 hands it to your system share sheet. **You choose where it goes** — the app
-never picks a destination and never uploads anywhere.
+never picks a destination and never uploads anywhere. The temporary copy stays
+in the app's private storage, so the app you sent it to can finish reading it,
+and is deleted the next time Daily Mint starts or exports after a day.
 
 A backup contains your financial records. It does **not** contain your
 encryption key. Once you share a backup file, its security is governed by

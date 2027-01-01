@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View, ScrollView, type ViewProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 
 export interface ScreenProps extends ViewProps {
   /** Wrap children in a ScrollView. Off for screens that own their own list. */
@@ -29,6 +30,7 @@ export interface ScreenProps extends ViewProps {
 export function Screen({ scroll = false, topInset = false, lead, ground: groundColor, style, children, ...rest }: ScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { frame, scroll: scroller, onScroll, inset: keyboardInset } = useKeyboardInset();
 
   /**
    * `flexGrow: 1` is essential and was missing.
@@ -54,8 +56,11 @@ export function Screen({ scroll = false, topInset = false, lead, ground: groundC
 
   if (scroll) {
     return (
-      <View style={ground}>
+      <View ref={frame} style={[ground, { paddingBottom: keyboardInset }]}>
         <ScrollView
+          ref={scroller}
+          onScroll={onScroll}
+          scrollEventThrottle={32}
           style={{ flex: 1 }}
           contentContainerStyle={{
             flexGrow: 1,

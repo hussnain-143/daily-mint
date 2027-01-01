@@ -179,8 +179,10 @@ export default function EditAccountScreen() {
       accountsRepo.remove(db, acc.id);
       refresh();
       toast(`${acc.name} deleted`);
+      // Back to the tabs, then the list ON TOP of them. `replace` here swapped
+      // the tabs themselves out: no dock, no back arrow, and back left the app.
       router.dismissAll();
-      router.replace('/accounts');
+      router.push('/accounts');
     } catch (error) {
       setErrors({
         form:

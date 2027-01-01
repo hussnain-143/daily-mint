@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GoalCard } from '@/components/ui/GoalCard';
 import { LoanCard } from '@/components/ui/LoanCard';
-import { Money } from '@/components/ui/Money';
+import { Money, useMoneyDescriber } from '@/components/ui/Money';
 import { PeriodHeader } from '@/components/ui/PeriodHeader';
 import { Ring, RingFigure } from '@/components/ui/Ring';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -33,6 +33,7 @@ export default function HomeScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const spoken = useMoneyDescriber();
   // Archived categories too: history keeps the name it was recorded under.
   const { accounts, allCategories: categories, transactions, contributions } = useLedger();
   const startDay = usePreferencesStore((s) => s.financialMonthStartDay);
@@ -187,7 +188,8 @@ export default function HomeScreen() {
             <Pressable
               onPress={() => router.push(budget ? '/budget' : '/budget/new')}
               accessibilityRole="button"
-              accessibilityLabel={budget ? 'Opens your budget' : 'Set a budget'}
+              // A label REPLACES the text inside, so it has to say the figure too.
+              accessibilityLabel={`${ring.title}, ${spoken(ring.figure)}${ring.of === null ? '' : ` of ${spoken(ring.of)}`}. ${budget ? 'Opens your budget' : 'Set a budget'}.`}
               testID="home-ring"
               style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
             >
@@ -217,7 +219,7 @@ export default function HomeScreen() {
               <Pressable
                 onPress={() => router.push('/accounts')}
                 accessibilityRole="button"
-                accessibilityLabel="Balance. Opens your accounts"
+                accessibilityLabel={`Balance, ${spoken(summary.closingBalance)}. Opens your accounts.`}
                 testID="home-balance"
                 style={{ minHeight: theme.hitTarget.min, flexShrink: 1 }}
               >

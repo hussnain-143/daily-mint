@@ -35,7 +35,30 @@ export async function restoreWithoutKey(payload: unknown, now = Date.now()): Pro
     };
   }
 
-  const aside = `dailymint-locked-${now}.db`;
+  return setAsideAndRestore(payload, `dailymint-locked-${now}.db`, { ownsKey: true });
+}
+
+/**
+ * Restore a backup over a database that opens with its key but is damaged.
+ *
+ * The same promise as above: the damaged file is renamed, and put back if the
+ * restore fails. The key is kept throughout, so the file set aside can still
+ * be decrypted by anyone trying to salvage it.
+ */
+export async function restoreOverDamaged(payload: unknown, now = Date.now()): Promise<RestoreResult> {
+  const validation = validateBackup(payload);
+  if (!validation.ok) {
+    return { ok: false, reason: validation.reason, details: validation.details };
+  }
+  return setAsideAndRestore(payload, `dailymint-damaged-${now}.db`, { ownsKey: false });
+}
+
+async function setAsideAndRestore(
+  payload: unknown,
+  aside: string,
+  /** Whether any key present afterwards was created by this attempt. */
+  { ownsKey }: { ownsKey: boolean }
+): Promise<RestoreResult> {
   const moved: string[] = [];
   let allMoved = false;
 
@@ -50,8 +73,8 @@ export async function restoreWithoutKey(payload: unknown, now = Date.now()): Pro
       }
     }
     for (const suffix of moved) fileFor(`${aside}${suffix}`).rename(`${DATABASE_NAME}${suffix}`);
-    // No key existed when this began, so this can only be the new one.
-    await destroyDatabaseKey();
+    // Only ever a key made here: the original one still opens the original file.
+    if (ownsKey) await destroyDatabaseKey();
   };
 
   let result: RestoreResult;

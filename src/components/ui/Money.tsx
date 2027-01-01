@@ -61,10 +61,16 @@ function useCurrencyPrefs() {
 }
 
 export function useMoneyDescription(minor: number): string {
+  return useMoneyDescriber()(minor);
+}
+
+/** The same, for a label whose amounts are only known later in the render. */
+export function useMoneyDescriber(): (minor: number) => string {
   const { currencyCode, currencyMinorUnits, showDecimals } = useCurrencyPrefs();
-  return describeMoney(
-    minor,
-    currencyFor(currencyCode, { minorUnits: currencyMinorUnits, showDecimals })
+  return useCallback(
+    (minor: number) =>
+      describeMoney(minor, currencyFor(currencyCode, { minorUnits: currencyMinorUnits, showDecimals })),
+    [currencyCode, currencyMinorUnits, showDecimals]
   );
 }
 

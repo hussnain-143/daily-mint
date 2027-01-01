@@ -2,6 +2,7 @@ import * as SQLite from 'expo-sqlite';
 import { File, Paths } from 'expo-file-system';
 import type { SqlDriver, SqlValue } from './types';
 import { migrate, verifyIntegrity } from './migrate';
+import { DatabaseDamagedError, DatabaseKeyMissingError, DatabaseUnavailableError } from './errors';
 import {
   getOrCreateDatabaseKey,
   hasDatabaseKey,
@@ -11,28 +12,8 @@ import {
 
 export const DATABASE_NAME = 'dailymint.db';
 
-export class DatabaseUnavailableError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
-    super(message, options);
-    this.name = 'DatabaseUnavailableError';
-  }
-}
-
-/**
- * Raised when a database file exists but its key does not.
- *
- * This is the one failure that must never be "recovered" by generating a new
- * key: doing so would create an empty database on top of real financial records
- * the user can no longer read. The UI must offer restore-from-backup instead.
- */
-export class DatabaseKeyMissingError extends Error {
-  constructor() {
-    super(
-      'A Daily Mint database exists on this device but its encryption key is missing, so the data cannot be decrypted. Restore from a backup to continue.'
-    );
-    this.name = 'DatabaseKeyMissingError';
-  }
-}
+/** SQLite's own words for a file it cannot make sense of. */
+const DAMAGED = /malformed|not a database/i;
 
 function wrap(db: SQLite.SQLiteDatabase): SqlDriver {
   return {
@@ -100,6 +81,10 @@ export async function openDatabase(): Promise<SqlDriver> {
     } catch {
       // The original error is the one that matters.
     }
+    const reason = error instanceof Error ? error.message : String(error);
+    if (!(error instanceof DatabaseDamagedError) && DAMAGED.test(reason)) {
+      throw new DatabaseDamagedError(reason, { cause: error });
+    }
     throw error;
   }
 
@@ -127,9 +112,7 @@ function prepare(db: SqlDriver, hexKey: string): void {
 
   const integrity = verifyIntegrity(db);
   if (!integrity.ok) {
-    throw new DatabaseUnavailableError(
-      `The database failed its integrity check (${integrity.details}). Restore from a backup.`
-    );
+    throw new DatabaseDamagedError(integrity.details);
   }
 }
 

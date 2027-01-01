@@ -41,6 +41,16 @@ released or tested on a physical device.**
 
 ### Fixed
 
+- An expense set to "Not counted" can be put back into a budget
+- A backup is no longer deleted while the app it was sent to may still be reading
+  it, and is no longer called ready when the share sheet was simply closed
+- Every failure to open the database offers "Try again"; a damaged one can be
+  restored over, and the damaged file is kept
+- Deleting an account returns to the tabs instead of leaving no way back
+- The figure in a ring keeps its last digit, and fits at large text sizes
+- Screen readers hear the safe-to-spend figure and the balance on Home
+- The system keyboard no longer covers the field being typed in
+
 - **Production builds no longer ship the `INTERNET` permission.** Expo's Android
   template adds it automatically so the dev client can reach Metro, and it was
   landing in the generated manifest while PRIVACY.md and the Play Data Safety

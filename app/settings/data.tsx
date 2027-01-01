@@ -14,7 +14,7 @@ import { useLedger } from '@/hooks/useLedger';
 import { exportBackup, serializeBackup, backupFileName } from '@/services/backup/exporter';
 import { restoreBackup } from '@/services/backup/restore';
 import { transactionsToCsv, csvFileName } from '@/services/backup/csv';
-import { writeExport, shareFile, pickBackupFile, cleanUpExport } from '@/services/backup/files';
+import { writeExport, shareFile, pickBackupFile, removeOldExports, type PickedFile } from '@/services/backup/files';
 import { usePreferencesStore } from '@/store/preferences';
 import { categoriesRepo } from '@/database/repositories/categories';
 import { preferencesRepo } from '@/database/repositories/preferences';
@@ -39,15 +39,15 @@ export default function DataSettingsScreen() {
     setError(null);
     setMessage(null);
     try {
+      removeOldExports();
       const backup = exportBackup(db, APP_VERSION);
       const file = writeExport(backupFileName(), serializeBackup(backup));
       const shared = await shareFile(file.uri, 'application/json', 'Save your Daily Mint backup');
       setMessage(
         shared
-          ? `Backup ready: ${backup.transactions.length} transactions.`
-          : 'Sharing is not available on this device.'
+          ? `Check that ${file.name} is where you sent it. If you closed the share sheet without choosing a place, no backup was saved.`
+          : 'Sharing is not available on this device, so no backup was saved.'
       );
-      cleanUpExport(file.uri);
     } catch (e) {
       setError([e instanceof Error ? e.message : String(e)]);
     } finally {
@@ -60,15 +60,19 @@ export default function DataSettingsScreen() {
     setError(null);
     setMessage(null);
     try {
+      removeOldExports();
       const csv = transactionsToCsv(transactions, {
         accountName: (id) => accounts.find((a) => a.id === id)?.name ?? '',
         categoryName: (id) => categories.find((c) => c.id === id)?.name ?? '',
         currency: { code: currencyCode, minorUnits: currencyMinorUnits, symbol: '', showDecimals },
       });
       const file = writeExport(csvFileName(), csv);
-      await shareFile(file.uri, 'text/csv', 'Export transactions as CSV');
-      setMessage(`Exported ${transactions.length} transactions.`);
-      cleanUpExport(file.uri);
+      const shared = await shareFile(file.uri, 'text/csv', 'Export transactions as CSV');
+      setMessage(
+        shared
+          ? `Check that ${file.name} is where you sent it.`
+          : 'Sharing is not available on this device, so nothing was exported.'
+      );
     } catch (e) {
       setError([e instanceof Error ? e.message : String(e)]);
     } finally {
@@ -79,7 +83,13 @@ export default function DataSettingsScreen() {
   async function doRestore() {
     setError(null);
     setMessage(null);
-    const picked = await pickBackupFile();
+    let picked: PickedFile | null;
+    try {
+      picked = await pickBackupFile();
+    } catch (e) {
+      setError(['That file could not be read. Nothing was changed.', e instanceof Error ? e.message : String(e)]);
+      return;
+    }
     if (!picked) return;
 
     let payload: unknown;

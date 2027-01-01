@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Money, useMoneyFormatter } from '@/components/ui/Money';
 import { AmountKeypad } from '@/components/ui/AmountKeypad';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { CategoryGrid } from '@/components/ui/CategoryGrid';
@@ -192,6 +193,13 @@ export default function TransactionFormScreen() {
   }
 
   function toggleBudget(id: string) {
+    // Nothing is ticked while it is not counted, so a tap can only mean "count
+    // it here". Without this the last untick could never be taken back.
+    if (!counted) {
+      setIncludeInBudget(true);
+      setPickedBudgetIds([id]);
+      return;
+    }
     const next = selectedBudgetIds.includes(id)
       ? selectedBudgetIds.filter((x) => x !== id)
       : [...selectedBudgetIds, id];
@@ -247,6 +255,7 @@ export default function TransactionFormScreen() {
       pickedBudgetIds !== null
     : raw.trim() !== '' || description.trim() !== '';
 
+  const { frame, scroll: scroller, onScroll, inset: keyboardInset, open: keyboardOpen } = useKeyboardInset();
   const { leave } = useUnsavedChanges(hasUnsavedChanges && !saving);
 
   const minor = useMemo(
@@ -540,7 +549,10 @@ export default function TransactionFormScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <View
+      ref={frame}
+      style={{ flex: 1, backgroundColor: theme.colors.background, paddingBottom: keyboardInset }}
+    >
       {/* ── TOP ─────────────────────────────────────────────────────────── */}
       <View style={{ paddingTop: insets.top + theme.spacing.xs, paddingHorizontal: theme.spacing.base }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: theme.hitTarget.min }}>
@@ -577,7 +589,7 @@ export default function TransactionFormScreen() {
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.5}
-              style={{ fontSize: amountSize, lineHeight: Math.round(amountSize * 1.16), flexShrink: 1 }}
+              style={{ fontSize: amountSize, lineHeight: Math.round(amountSize * 1.16), flexShrink: 1, paddingRight: 2 }}
               /* From the moment the point is typed, whatever the display
                  setting: hidden, 99.99 was stored while this read 99. */
               {...(raw.includes('.') ? { decimals: 'always' as const } : {})}
@@ -606,6 +618,9 @@ export default function TransactionFormScreen() {
 
       {/* ── MIDDLE: scrolls ─────────────────────────────────────────────── */}
       <ScrollView
+        ref={scroller}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingHorizontal: theme.spacing.base,
@@ -730,16 +745,19 @@ export default function TransactionFormScreen() {
         style={{
           paddingHorizontal: theme.spacing.base,
           paddingTop: theme.spacing.xs,
-          paddingBottom: insets.bottom + theme.spacing.md,
+          paddingBottom: (keyboardOpen ? 0 : insets.bottom) + theme.spacing.md,
           gap: theme.spacing.sm,
         }}
       >
-        <AmountKeypad
-          value={amountSelected ? '' : raw}
-          onChange={typeAmount}
-          minorUnits={currencyMinorUnits}
-          compact={compact}
-        />
+        {/* The note is being typed: two keypads at once leave no room for it. */}
+        {keyboardOpen ? null : (
+          <AmountKeypad
+            value={amountSelected ? '' : raw}
+            onChange={typeAmount}
+            minorUnits={currencyMinorUnits}
+            compact={compact}
+          />
+        )}
         <Button
           label={isEditing ? 'Save changes' : `Save ${typeLabel}`}
           block

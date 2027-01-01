@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
@@ -94,7 +94,12 @@ export function RingFigure({
   const theme = useTheme();
   const text = useMoneyFormatter()(minor, { bare: true });
   const spoken = useMoneyDescription(minor);
-  const fontSize = Math.round(Math.min(max, width / (Math.max(3, text.length) * 0.56)));
+  const { fontScale } = useWindowDimensions();
+  // The system multiplies this again for larger text, and the hole does not
+  // grow with it: what has to fit is the size AFTER that.
+  const scale = Math.max(1, Math.min(fontScale, theme.maxFontSizeMultiplier.text));
+  const fit = width / (Math.max(3, text.length) * 0.56);
+  const fontSize = Math.floor(Math.min(max, fit / scale));
   return (
     <AppText
       variant="display"
@@ -106,6 +111,9 @@ export function RingFigure({
         fontSize,
         lineHeight: Math.round(fontSize * 1.1),
         letterSpacing: -fontSize * 0.035,
+        // Tight tracking also narrows the box after the LAST digit, which cut
+        // its edge off. Both sides, so the figure stays centred.
+        paddingHorizontal: Math.ceil(fontSize * 0.06),
         fontVariant: ['tabular-nums'],
       }}
     >

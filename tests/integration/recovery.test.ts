@@ -9,7 +9,7 @@ import { migrate } from '@/database/migrate';
 import { accountsRepo } from '@/database/repositories/accounts';
 import { preferencesRepo } from '@/database/repositories/preferences';
 import { exportBackup } from '@/services/backup/exporter';
-import { restoreWithoutKey } from '@/database/recovery';
+import { restoreOverDamaged, restoreWithoutKey } from '@/database/recovery';
 import type { SqlDriver } from '@/database/types';
 
 const mockFiles = new Map<string, string>();
@@ -37,7 +37,7 @@ jest.mock('@/services/security/databaseKey', () => ({
 jest.mock('@/database/connection', () => ({
   DATABASE_NAME: 'dailymint.db',
   openDatabase: async () => {
-    mockState.key = 'new';
+    mockState.key ??= 'new';
     mockFiles.set('dailymint.db', 'NEW');
     if (mockState.openFails) throw new Error('disk full');
     return mockState.db;
@@ -108,4 +108,31 @@ it('refuses when a key exists, so a readable database is never set aside', async
   expect((await restoreWithoutKey(backup())).ok).toBe(false);
   expect(mockFiles.get('dailymint.db')).toBe('LOCKED');
   expect(mockState.key).toBe('real');
+});
+
+describe('a damaged database whose key still works', () => {
+  beforeEach(() => { mockState.key = 'real'; });
+
+  it('restores over it and keeps the damaged files', async () => {
+    expect((await restoreOverDamaged(backup(), 7)).ok).toBe(true);
+    expect(Object.fromEntries(mockFiles)).toEqual({
+      'dailymint.db': 'NEW',
+      'dailymint-damaged-7.db': 'LOCKED',
+      'dailymint-damaged-7.db-wal': 'LOCKED-WAL',
+    });
+  });
+
+  it('puts the file back, and never destroys its key, when the restore fails', async () => {
+    mockState.openFails = true;
+    // The real key is reused on open, so the mock must not stand in a new one.
+    expect((await restoreOverDamaged(backup())).ok).toBe(false);
+    expect(Object.fromEntries(mockFiles)).toEqual({ 'dailymint.db': 'LOCKED', 'dailymint.db-wal': 'LOCKED-WAL' });
+    expect(mockState.key).not.toBeNull();
+  });
+
+  it('touches nothing when the file is not a backup', async () => {
+    expect((await restoreOverDamaged({ hello: 1 })).ok).toBe(false);
+    expect(mockFiles.get('dailymint.db')).toBe('LOCKED');
+    expect(mockState.key).toBe('real');
+  });
 });
