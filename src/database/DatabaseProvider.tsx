@@ -5,6 +5,7 @@ import { openDatabase } from './connection';
 import { removeOldExports } from '@/services/backup/files';
 import { preferencesRepo } from './repositories/preferences';
 import { categoriesRepo } from './repositories/categories';
+import { restoreSnapshotRepo } from './repositories/restoreSnapshot';
 import { DatabaseFailure } from '@/components/DatabaseFailure';
 import { AnimatedSplash } from '@/components/AnimatedSplash';
 import { usePreferencesStore } from '@/store/preferences';
@@ -52,6 +53,7 @@ export function DatabaseProvider({ children }: { children: ReactNode }) {
         // Idempotent, so it runs every launch: a default added in a new
         // version reaches existing users without needing a migration.
         categoriesRepo.seedDefaults(db);
+        restoreSnapshotRepo.prune(db);
         const onboarded = preferencesRepo.isOnboardingComplete(db);
         if (!cancelled) setStatus({ kind: 'ready', db, onboarded });
         // Yesterday's backups and CSVs are plain text; do not leave them around.

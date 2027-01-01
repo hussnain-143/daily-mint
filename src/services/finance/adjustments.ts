@@ -16,7 +16,7 @@
  * This module is PURE: it decides what to write, never writes it. That keeps
  * the arithmetic testable without a database.
  */
-import { assertSafeMinor } from './money';
+import { assertSafeTotal, MAX_SAFE_MINOR } from './money';
 import { ADJUSTMENT_CATEGORY_IDS, type IsoDate } from '@/domain/transaction';
 
 export interface AdjustmentPlan {
@@ -61,11 +61,16 @@ export interface PlanAdjustmentInput {
  * history with an event that did not happen.
  */
 export function planAdjustment(input: PlanAdjustmentInput): AdjustmentOutcome {
-  assertSafeMinor(input.currentBalance);
-  assertSafeMinor(input.desiredBalance);
+  assertSafeTotal(input.currentBalance);
+  assertSafeTotal(input.desiredBalance);
 
   const delta = input.desiredBalance - input.currentBalance;
-  assertSafeMinor(delta);
+  if (Math.abs(delta) > MAX_SAFE_MINOR) {
+    return {
+      kind: 'noop',
+      reason: 'That is too large a change to record as one correction. Look for a mistyped amount in this account instead.',
+    };
+  }
 
   if (delta === 0) {
     return {

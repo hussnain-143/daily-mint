@@ -36,8 +36,8 @@ export function toCsvRow(cells: readonly (string | number | null)[]): string {
 }
 
 export const CSV_HEADERS = [
-  'Date', 'Type', 'Amount', 'Currency', 'Account', 'To account',
-  'Category', 'Description', 'Note',
+  'Date', 'Type', 'Amount', 'Currency', 'Account', 'Other account',
+  'Category', 'Description', 'Note', 'Kind',
 ] as const;
 
 export interface CsvContext {
@@ -52,6 +52,12 @@ export interface CsvContext {
  * Amounts are written SIGNED, without a currency symbol and WITHOUT thousands
  * separators, so a spreadsheet sums the column directly rather than importing
  * it as text. The sign comes from the type, which is also in its own column.
+ *
+ * A transfer is TWO lines, out of one account and into the other, as on a bank
+ * statement. One positive line added money that never existed to the total.
+ *
+ * `Kind` marks the rows the app keeps out of income and spending, so a sheet
+ * can too: a repaid loan is not earnings.
  */
 export function transactionsToCsv(
   rows: readonly TransactionRow[],
@@ -59,21 +65,29 @@ export function transactionsToCsv(
 ): string {
   const lines = [toCsvRow([...CSV_HEADERS])];
 
-  for (const r of rows) {
-    const signed = r.type === 'expense' ? -r.amount : r.amount;
+  const push = (r: TransactionRow, signed: number, account: string | null, other: string | null) =>
     lines.push(
       toCsvRow([
         r.occurred_on,
         r.type,
         toDecimalString(signed, ctx.currency.minorUnits),
         r.currency_code,
-        ctx.accountName(r.account_id),
-        r.counter_account_id ? ctx.accountName(r.counter_account_id) : '',
+        ctx.accountName(account),
+        other ? ctx.accountName(other) : '',
         r.category_id ? ctx.categoryName(r.category_id) : '',
         r.description ?? '',
         r.note ?? '',
+        r.loan_id ? 'loan' : r.is_adjustment === 1 ? 'balance correction' : '',
       ])
     );
+
+  for (const r of rows) {
+    if (r.type === 'transfer') {
+      push(r, -r.amount, r.account_id, r.counter_account_id);
+      push(r, r.amount, r.counter_account_id, r.account_id);
+    } else {
+      push(r, r.type === 'expense' ? -r.amount : r.amount, r.account_id, null);
+    }
   }
 
   // CRLF: the line ending Excel expects, and which every other tool accepts.

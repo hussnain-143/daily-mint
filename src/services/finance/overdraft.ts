@@ -13,7 +13,7 @@
  *
  * Pure, so the arithmetic is testable without a database or a screen.
  */
-import { assertSafeMinor } from './money';
+import { assertSafeMinor, assertSafeTotal } from './money';
 import { entryDelta, earmarkDelta, type LedgerEntry, type Earmark } from './balances';
 
 export interface OverdraftCheck {
@@ -42,10 +42,10 @@ export type OverdraftOutcome =
     };
 
 export function checkOverdraft(input: OverdraftCheck): OverdraftOutcome {
-  assertSafeMinor(input.balanceWithout);
+  assertSafeTotal(input.balanceWithout);
   assertSafeMinor(input.delta);
 
-  const resulting = assertSafeMinor(input.balanceWithout + input.delta);
+  const resulting = assertSafeTotal(input.balanceWithout + input.delta);
 
   // An account configured for overdraft is never questioned, and money coming
   // IN can never be the cause of an overdraw.
@@ -80,7 +80,7 @@ export function balanceExcluding(
         : total + entryDelta(entry, accountId),
     openingBalance
   );
-  return assertSafeMinor(earmarks.reduce((total, m) => total + earmarkDelta(m, accountId), sum));
+  return assertSafeTotal(earmarks.reduce((total, m) => total + earmarkDelta(m, accountId), sum));
 }
 
 /**

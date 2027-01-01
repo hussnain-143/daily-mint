@@ -64,7 +64,7 @@ it('returns the money to the original account', () => {
   expect(goalsRepo.savedAmount(db, goal)).toBe(0);
 });
 
-it('lets legacy (accountless) savings be withdrawn into any account', () => {
+it('takes legacy (accountless) savings out of the goal without inventing money', () => {
   db.run(
     `INSERT INTO goal_contributions (id, goal_id, amount, occurred_on, created_at) VALUES ('gc_old', ?, ?, '2026-01-01', 1)`,
     [goal, Rs(2_000)]
@@ -72,7 +72,11 @@ it('lets legacy (accountless) savings be withdrawn into any account', () => {
   expect(goalsRepo.withdrawableFrom(db, goal, cash)).toBe(Rs(2_000));
   expect(goalsRepo.withdrawableFrom(db, goal, bank)).toBe(Rs(7_000));
   goalsRepo.addContribution(db, { goalId: goal, amount: -Rs(2_000), occurredOn: '2026-12-11', accountId: cash });
-  expect(balanceOf(cash)).toBe(Rs(12_000));
+  // They never left an account, so none may grow.
+  expect(balanceOf(cash)).toBe(Rs(10_000));
+  expect(goalsRepo.savedAmount(db, goal)).toBe(Rs(5_000));
+  goalsRepo.remove(db, goal);
+  expect([balanceOf(cash), balanceOf(bank)]).toEqual([Rs(10_000), Rs(100_000)]);
 });
 
 it('the screen helper agrees with the repository', () => {

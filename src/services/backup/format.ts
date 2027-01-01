@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { LATEST_SCHEMA_VERSION } from '@/database/migrations';
+import { isValidIso } from '@/services/finance/dates';
+import { MAX_SAFE_MINOR } from '@/services/finance/money';
 
 /**
  * Daily Mint backup format.
@@ -17,9 +19,20 @@ import { LATEST_SCHEMA_VERSION } from '@/database/migrations';
  */
 export const BACKUP_FORMAT_VERSION = 1;
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Dates must be YYYY-MM-DD.');
+// A real day, not just the right shape: 2026-02-30 restored happily and then
+// crashed every screen that grouped by day.
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Dates must be YYYY-MM-DD.')
+  .refine(isValidIso, 'That date does not exist.');
 const id = z.string().min(1).max(200);
-const minor = z.number().int().finite();
+/** The limit every amount typed into the app already has. */
+const minor = z
+  .number()
+  .int()
+  .min(-MAX_SAFE_MINOR, 'That amount is too large.')
+  .max(MAX_SAFE_MINOR, 'That amount is too large.');
+const hour = z.number().int().min(0).max(23);
 const timestamp = z.number().int().nonnegative();
 
 const accountSchema = z.object({
@@ -192,6 +205,19 @@ const preferencesSchema = z.object({
   onboarding_completed_at: timestamp.nullable(),
 });
 
+const notificationsSchema = z.object({
+  enabled: z.boolean(),
+  budgetAlerts: z.boolean(),
+  recurring: z.boolean(),
+  savings: z.boolean(),
+  monthlySummary: z.boolean(),
+  dailyReminder: z.boolean(),
+  budgetThresholds: z.array(z.number().int().min(1).max(100)).max(100),
+  reminderHour: hour,
+  quietStart: hour.nullable(),
+  quietEnd: hour.nullable(),
+});
+
 export const backupSchema = z.object({
   /** Shape of this file. Bumped only on a breaking change. */
   formatVersion: z.literal(BACKUP_FORMAT_VERSION),
@@ -201,6 +227,8 @@ export const backupSchema = z.object({
   schemaVersion: z.number().int().positive(),
   exportedAt: timestamp,
   preferences: preferencesSchema,
+  /** Absent from older backups, which then leave this phone's settings alone. */
+  notifications: notificationsSchema.optional(),
   accounts: z.array(accountSchema),
   categories: z.array(categorySchema),
   transactions: z.array(transactionSchema),

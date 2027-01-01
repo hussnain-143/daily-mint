@@ -76,7 +76,10 @@ never picks a destination and never uploads anywhere. The temporary copy stays
 in the app's private storage, so the app you sent it to can finish reading it,
 and is deleted the next time Daily Mint starts or exports after a day.
 
-A backup contains your financial records. It does **not** contain your
+When you restore a backup, what was in the app before is kept inside the
+encrypted database for 30 days so you can undo it, and is then deleted.
+
+A backup contains your financial records and your notification settings. It does **not** contain your
 encryption key. Once you share a backup file, its security is governed by
 wherever you put it.
 

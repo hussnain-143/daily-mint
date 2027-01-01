@@ -124,12 +124,13 @@ The highest-consequence code in the app: a bad restore destroys a user's entire
 financial history, and there is no server copy.
 
 - A backup file is **untrusted input**, even one this app wrote. It is fully
-  validated — structure, version, and referential integrity — before anything
+  validated — structure, real dates, amounts, version, and references — before anything
   is touched.
 - A file from a newer schema version is **refused**, not partially understood.
-- Restore takes a **recovery snapshot of the current data first**, then clears
+- Restore keeps **a snapshot of the current data first**, encrypted in the
+  database for 30 days so the user can undo it, then clears
   and reloads inside one transaction. Any failure rolls back and leaves the
-  user's data exactly as it was. Nine tests assert precisely that.
+  user's data exactly as it was.
 - The encryption key is **never** in a backup. A backup carrying its own key
   would make encrypting the database pointless.
 

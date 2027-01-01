@@ -1,5 +1,12 @@
 import { withTransaction, type SqlDriver } from '@/database/types';
 import { verifyIntegrity } from '@/database/migrate';
+import { accountsRepo } from '@/database/repositories/accounts';
+import { goalsRepo } from '@/database/repositories/goals';
+import { notificationsRepo } from '@/database/repositories/notifications';
+import { restoreSnapshotRepo } from '@/database/repositories/restoreSnapshot';
+import { transactionsRepo } from '@/database/repositories/transactions';
+import { toAccountSeed, toEarmark, toLedgerEntry } from '@/services/finance/ledger';
+import { accountBalances, totalBalance } from '@/services/finance/balances';
 import { validateBackup } from './format';
 import { exportBackup } from './exporter';
 import type { Backup } from './format';
@@ -7,8 +14,8 @@ import type { Backup } from './format';
 export interface RestoreSuccess {
   ok: true;
   counts: Record<string, number>;
-  /** A snapshot of what was there BEFORE, so the user can undo a bad restore. */
-  recoverySnapshot: Backup;
+  /** Whether what was here before was kept, for `undoLastRestore`. */
+  canUndo: boolean;
 }
 export interface RestoreFailure {
   ok: false;
@@ -40,7 +47,8 @@ const CLEAR_ORDER = [
  *   1. validate the file completely, before touching anything
  *   2. snapshot the CURRENT data so a regretted restore is recoverable
  *   3. clear and reload inside ONE transaction
- *   4. verify integrity; roll back on any failure
+ *   4. still inside it, work out every balance and check integrity; roll back
+ *      on any failure
  *
  * At no point does a partially-applied restore become visible. If anything
  * fails, the user's existing data is exactly as it was.
@@ -54,9 +62,9 @@ export function restoreBackup(db: SqlDriver, payload: unknown): RestoreResult {
 
   // Taken BEFORE any destructive work. If the restore succeeds but the user
   // realises it was the wrong file, this is the way back.
-  let recoverySnapshot: Backup;
+  let previous: Backup;
   try {
-    recoverySnapshot = exportBackup(db, backup.appVersion);
+    previous = exportBackup(db, backup.appVersion);
   } catch (error) {
     return {
       ok: false,
@@ -65,8 +73,14 @@ export function restoreBackup(db: SqlDriver, payload: unknown): RestoreResult {
     };
   }
 
+  // Nothing worth undoing to on a new phone.
+  const canUndo = previous.accounts.length > 0 || previous.transactions.length > 0;
+
   try {
     withTransaction(db, () => {
+      if (canUndo) restoreSnapshotRepo.save(db, JSON.stringify(previous));
+      else restoreSnapshotRepo.clear(db);
+
       for (const table of CLEAR_ORDER) db.run(`DELETE FROM ${table}`);
 
       const p = backup.preferences;
@@ -79,6 +93,8 @@ export function restoreBackup(db: SqlDriver, payload: unknown): RestoreResult {
           p.financial_month_start_day, p.theme, p.onboarding_completed_at, Date.now(),
         ]
       );
+
+      if (backup.notifications) notificationsRepo.save(db, backup.notifications);
 
       for (const a of backup.accounts) {
         db.run(
@@ -158,6 +174,8 @@ export function restoreBackup(db: SqlDriver, payload: unknown): RestoreResult {
           [o.rule_id, o.due_on, o.transaction_id, o.confirmed_at]
         );
       }
+
+      assertUsable(db);
     });
   } catch (error) {
     // The transaction rolled back; the user's data is untouched.
@@ -168,18 +186,9 @@ export function restoreBackup(db: SqlDriver, payload: unknown): RestoreResult {
     };
   }
 
-  const integrity = verifyIntegrity(db);
-  if (!integrity.ok) {
-    return {
-      ok: false,
-      reason: `The database failed its integrity check after restoring (${integrity.details}).`,
-      details: [],
-    };
-  }
-
   return {
     ok: true,
-    recoverySnapshot,
+    canUndo,
     counts: {
       accounts: backup.accounts.length,
       categories: backup.categories.length,
@@ -191,4 +200,35 @@ export function restoreBackup(db: SqlDriver, payload: unknown): RestoreResult {
       recurringRules: backup.recurringRules.length,
     },
   };
+}
+
+/**
+ * Throws if the app could not open on this data.
+ *
+ * Home works out these same figures on its first render, so a file that broke
+ * them left the user outside the app, unable to restore anything else.
+ */
+function assertUsable(db: SqlDriver): void {
+  const seeds = accountsRepo.listAll(db).map(toAccountSeed);
+  const entries = transactionsRepo.listAll(db).map(toLedgerEntry);
+  const earmarks = goalsRepo.allContributions(db).map(toEarmark);
+  accountBalances(seeds, entries, earmarks);
+  totalBalance(seeds, entries, earmarks);
+
+  const integrity = verifyIntegrity(db);
+  if (!integrity.ok) throw new Error(`The integrity check failed (${integrity.details}).`);
+}
+
+/**
+ * Put back what was here before the last restore.
+ *
+ * It is itself a restore, so it keeps what it replaces: pressing it by mistake
+ * can be undone the same way.
+ */
+export function undoLastRestore(db: SqlDriver): RestoreResult {
+  const payload = restoreSnapshotRepo.payload(db);
+  if (payload === null) {
+    return { ok: false, reason: 'There is no earlier data to put back.', details: [] };
+  }
+  return restoreBackup(db, JSON.parse(payload));
 }

@@ -1,7 +1,10 @@
 /** Creating a backup must never claim more than is known, or delete the file. */
 import { fireEvent, screen } from '@testing-library/react-native';
 import { renderScreen, setUp } from './harness';
+import { accountsRepo } from '@/database/repositories/accounts';
+import { exportBackup } from '@/services/backup/exporter';
 import { removeOldExports } from '@/services/backup/files';
+import { restoreBackup } from '@/services/backup/restore';
 import DataScreen from '../../app/settings/data';
 
 const mockFiles = new Map<string, number>();
@@ -82,4 +85,24 @@ it('clears only its own exports, and only after a day', () => {
   mockFiles.set('someone-elses.json', now - 9 * day);
   removeOldExports(now);
   expect([...mockFiles.keys()]).toEqual(['daily-mint-2026-01-02.json', 'someone-elses.json']);
+});
+
+it('offers the previous data back after a restore, and puts it back', async () => {
+  const { db } = setUp();
+  const before = exportBackup(db, '0.1.0');
+  const empty = { ...before, accounts: [], transactions: [] };
+  expect(restoreBackup(db, JSON.parse(JSON.stringify(empty))).ok).toBe(true);
+
+  // The restored file holds nothing, and the way back must still be there.
+  await renderScreen(<DataScreen />);
+  await fireEvent.press(screen.getByTestId('undo-restore'));
+  await fireEvent.press(await screen.findByTestId('confirm-accept'));
+  expect(await screen.findByTestId('data-message')).toHaveTextContent(/^Restored 0 transactions across 1 accounts/);
+  expect(accountsRepo.listAll(db).map((a) => a.name)).toEqual(['Bank']);
+});
+
+it('offers no undo when nothing was ever restored', async () => {
+  setUp();
+  await renderScreen(<DataScreen />);
+  expect(screen.queryByTestId('undo-restore')).toBeNull();
 });

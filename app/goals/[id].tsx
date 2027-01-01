@@ -170,10 +170,16 @@ export default function GoalDetailScreen() {
       setError(null);
       setErrorLimit(null);
       refresh();
+      const own = holdings.find((h) => h.accountId === sourceAccount.id)?.amount ?? 0;
+      const returned = Math.min(parsed, own);
       toast(
         mode === 'add'
           ? `${moneyText(parsed, { exact: true })} set aside from ${sourceAccount.name}.`
-          : `${moneyText(parsed, { exact: true })} returned to ${sourceAccount.name}.`
+          : returned === parsed
+            ? `${moneyText(parsed, { exact: true })} returned to ${sourceAccount.name}.`
+            : returned === 0
+              ? `${moneyText(parsed, { exact: true })} taken out of the goal. It never left an account, so no balance changes.`
+              : `${moneyText(returned, { exact: true })} returned to ${sourceAccount.name}. The rest never left an account.`
       );
     } catch (e) {
       /*
@@ -197,13 +203,17 @@ export default function GoalDetailScreen() {
      * affected" was true once; now one of two things happens to real money.
      */
     const reached = status === 'reached' && saved > 0;
+    // Only this much really left an account; see GoalRemoval.
+    const moving = holdings.reduce((sum, h) => (h.accountId === null ? sum : sum + h.amount), 0);
     const agreed = await confirm({
       title: `Delete "${goal.name}"?`,
-      message: reached
-        ? `This goal was reached, so the ${moneyText(saved)} set aside counts as spent on it. It is recorded as an expense and does not return to your accounts.`
-        : saved > 0
-          ? `The ${moneyText(saved)} set aside goes back to the account it came from. Nothing is spent.`
-          : 'Nothing is set aside, so nothing moves.',
+      message: model === 'linked'
+        ? `Only the goal is removed. ${linkedAccount?.name ?? 'The account'} and its balance stay as they are.`
+        : moving === 0
+          ? 'No account balance changes.'
+          : reached
+            ? `This goal was reached, so the ${moneyText(moving)} set aside counts as spent on it. It is recorded as an expense and does not return to your accounts.`
+            : `The ${moneyText(moving)} set aside goes back to the account it came from. Nothing is spent.`,
       confirmLabel: 'Delete',
       destructive: true,
     });
@@ -217,7 +227,7 @@ export default function GoalDetailScreen() {
     }
     refresh();
     toast(
-      result.outcome === 'spent'
+      result.outcome === 'spent' && result.amount > 0
         ? `${moneyText(result.amount)} recorded as spent on ${goal.name}.`
         : result.amount > 0
           ? `${moneyText(result.amount)} returned to your accounts.`

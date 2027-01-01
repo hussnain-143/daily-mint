@@ -50,6 +50,16 @@ released or tested on a physical device.**
 - The figure in a ring keeps its last digit, and fits at large text sizes
 - Screen readers hear the safe-to-spend figure and the balance on Home
 - The system keyboard no longer covers the field being typed in
+- Taking older savings out of a goal no longer adds money to an account
+- A damaged backup is refused before anything is replaced, and a restore can be
+  undone for 30 days
+- A mistyped huge amount no longer locks the app; it can be found and deleted
+- A balance correction given a real category counts in Reports, and a record
+  changed to "Spent" counts in the budget
+- The CSV amount column adds up when there are transfers, and marks loans and
+  corrections
+- Opening the app early on the 1st no longer cancels last month's summary
+- A backup carries notification settings
 
 - **Production builds no longer ship the `INTERNET` permission.** Expo's Android
   template adds it automatically so the dev client can reach Metro, and it was

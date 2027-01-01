@@ -8,7 +8,7 @@
  * column that drifts from its transactions is the classic finance-app bug, and
  * the drift is silent — the number looks plausible and is wrong.
  */
-import { assertSafeMinor } from './money';
+import { assertSafeMinor, assertSafeTotal } from './money';
 import type { TransactionType } from '@/domain/transaction';
 
 export type { TransactionType };
@@ -95,7 +95,7 @@ export function accountBalance(
     account.openingBalance
   );
   const balance = earmarks.reduce((sum, m) => sum + earmarkDelta(m, account.id), fromLedger);
-  return assertSafeMinor(balance);
+  return assertSafeTotal(balance);
 }
 
 /**
@@ -139,7 +139,7 @@ export function accountBalances(
     assertSafeMinor(m.amount);
     post(m.accountId, -m.amount);
   }
-  for (const [id, value] of totals) totals.set(id, assertSafeMinor(value));
+  for (const [id, value] of totals) totals.set(id, assertSafeTotal(value));
   return totals;
 }
 
@@ -157,7 +157,7 @@ export function totalBalance(
   const balances = accountBalances(included, entries, earmarks);
   let total = 0;
   for (const value of balances.values()) total += value;
-  return total;
+  return assertSafeTotal(total);
 }
 
 export interface CashFlow {

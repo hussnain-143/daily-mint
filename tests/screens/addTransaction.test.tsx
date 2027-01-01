@@ -4,7 +4,10 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { addBudget, renderScreen, router, setParams, setUp } from './harness';
 import { categoriesRepo } from '@/database/repositories/categories';
 import { transactionsRepo } from '@/database/repositories/transactions';
+import { ADJUSTMENT_CATEGORY_IDS, isReservedCategory } from '@/domain/transaction';
+import { cashFlow } from '@/services/finance/balances';
 import { todayIso } from '@/services/finance/dates';
+import { toLedgerEntry } from '@/services/finance/ledger';
 import AddScreen from '../../app/transaction/new';
 
 jest.mock('expo-router', () => jest.requireActual<typeof import('./harness')>('./harness').routerMock());
@@ -89,4 +92,58 @@ it('steps the in-app keypad aside while the note is typed', async () => {
   await act(async () => handlers.keyboardDidHide!({}));
   expect(screen.queryByTestId('key-5')).toBeTruthy();
   spy.mockRestore();
+});
+
+describe('correcting what kind of record it was', () => {
+  it('counts an income changed to spending, in the usual budget', async () => {
+    const { db, account } = setUp();
+    const monthly = addBudget(db, 'Monthly', 5_000_000);
+    const active = categoriesRepo.listActive(db);
+    const id = transactionsRepo.create(db, {
+      type: 'income', amount: 500_000, currencyCode: 'PKR', currencyMinorUnits: 2, accountId: account,
+      counterAccountId: null, categoryId: active.find((c) => c.kind === 'income')!.id,
+      occurredOn: todayIso(), includeInBudget: false,
+    });
+    setParams({ id });
+    await renderScreen(<AddScreen />);
+    await press('type-expense');
+    await press(`cat-${active.find((c) => c.kind === 'expense')!.id}`);
+    await press('save');
+    const row = transactionsRepo.listAll(db).find((t) => t.id === id)!;
+    expect(row).toMatchObject({ type: 'expense', include_in_budget: 1 });
+    expect(row.budget_ids).toContain(monthly);
+  });
+
+  it('puts a balance correction given a real category into Reports', async () => {
+    const { db, account } = setUp();
+    addBudget(db, 'Monthly', 5_000_000);
+    const id = transactionsRepo.create(db, {
+      type: 'expense', amount: 300_000, currencyCode: 'PKR', currencyMinorUnits: 2, accountId: account,
+      counterAccountId: null, categoryId: ADJUSTMENT_CATEGORY_IDS.expense, occurredOn: todayIso(),
+      includeInBudget: false, isAdjustment: true,
+    });
+    const spent = () => cashFlow(transactionsRepo.listAll(db).map(toLedgerEntry)).netExpense;
+    setParams({ id });
+    await renderScreen(<AddScreen />);
+    expect(spent()).toBe(0);
+    const food = categoriesRepo.listActive(db).find((c) => c.kind === 'expense' && !isReservedCategory(c.id))!;
+    await press(`cat-${food.id}`);
+    await press('save');
+    expect(spent()).toBe(300_000);
+    expect(transactionsRepo.findById(db, id)).toMatchObject({ is_adjustment: 0, include_in_budget: 1 });
+  });
+
+  it('keeps a correction a correction when only its amount changes', async () => {
+    const { db, account } = setUp();
+    const id = transactionsRepo.create(db, {
+      type: 'expense', amount: 300_000, currencyCode: 'PKR', currencyMinorUnits: 2, accountId: account,
+      counterAccountId: null, categoryId: ADJUSTMENT_CATEGORY_IDS.expense, occurredOn: todayIso(),
+      includeInBudget: false, isAdjustment: true,
+    });
+    setParams({ id });
+    await renderScreen(<AddScreen />);
+    await press('key-7');
+    await press('save');
+    expect(transactionsRepo.findById(db, id)).toMatchObject({ amount: 700, is_adjustment: 1, include_in_budget: 0 });
+  });
 });

@@ -291,7 +291,18 @@ export function planScheduled(input: {
   const { recurring, goals, period, settings, today } = input;
   const all = [
     ...planRecurring(recurring, settings),
+    /*
+     * The month that JUST ended as well as this one. On the 1st, before the
+     * reminder hour, last month's summary is still waiting to fire; planning
+     * only from the new month dropped it, and reconciling then cancelled it.
+     * Once its time has passed it is filtered out below.
+     */
+    ...planSavings(goals, settings, addMonths(today ?? todayIso(), -1)),
     ...planSavings(goals, settings, today),
+    ...planMonthlySummary(
+      { start: addMonths(period.start, -1), end: addDays(period.start, -1) },
+      settings
+    ),
     ...planMonthlySummary(period, settings),
   ];
 

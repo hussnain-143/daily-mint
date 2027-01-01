@@ -1,6 +1,6 @@
 # Daily Mint — Database Schema
 
-SQLite, encrypted with SQLCipher. Schema version **2**.
+SQLite, encrypted with SQLCipher. Schema version **12**.
 Source of truth: `src/database/migrations/`.
 
 ## Tables
@@ -16,6 +16,9 @@ Source of truth: `src/database/migrations/`.
 | `savings_goals` / `goal_contributions` | Goals and earmarks |
 | `recurring_rules` / `recurring_occurrences` | Templates and idempotency |
 | `attachments` | Receipts |
+| `loans` | Money lent or borrowed; its movements are transactions |
+| `transaction_budgets` | Which budgets an expense counts towards |
+| `restore_snapshot` | What was here before the last restore, for 30 days |
 
 ## The decisions that matter
 

@@ -183,6 +183,16 @@ export default function TransactionFormScreen() {
   // On while ticking nothing would be a switch that does nothing.
   const counted = includeInBudget && (applicable.length === 0 || selectedBudgetIds.length > 0);
 
+  /**
+   * For a stored record that was never an expense, so its "not counted" was
+   * never anybody's choice. Left alone once the user has made one here.
+   */
+  const startCounting = useCallback(() => {
+    if (pickedBudgetIds !== null || includeInBudget) return;
+    setIncludeInBudget(true);
+    setPickedBudgetIds(usualBudgetIds);
+  }, [pickedBudgetIds, includeInBudget, usualBudgetIds]);
+
   function toggleCounted() {
     if (counted) {
       setIncludeInBudget(false);
@@ -232,8 +242,11 @@ export default function TransactionFormScreen() {
     (id: string) => {
       setCategoryId(id);
       clearErrors();
+      // A correction that turns out to be a real expense starts counting, as
+      // any new expense would.
+      if (existing?.is_adjustment === 1 && !isReservedCategory(id)) startCounting();
     },
-    [clearErrors]
+    [clearErrors, existing?.is_adjustment, startCounting]
   );
 
   /**
@@ -404,8 +417,12 @@ export default function TransactionFormScreen() {
        * every column, so leaving these out turned a correction into an
        * ordinary expense that then counted in every report, and dropped the
        * reason the user typed for it.
+       *
+       * Unless it has been given a real category: then the user is saying what
+       * the gap WAS, and hiding it from Reports would lose the spending.
        */
-      isAdjustment: existing?.is_adjustment === 1,
+      isAdjustment:
+        existing?.is_adjustment === 1 && !!data.categoryId && isReservedCategory(data.categoryId),
       note: existing?.note ?? null,
     };
 
@@ -541,6 +558,7 @@ export default function TransactionFormScreen() {
           return;
         }
         setType(next);
+        if (next === 'expense' && existing && existing.type !== 'expense') startCounting();
         setCategoryId('');
         setErrors({});
       }}
