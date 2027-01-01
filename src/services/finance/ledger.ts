@@ -12,6 +12,14 @@ import type { AccountRow } from '@/database/repositories/accounts';
 import { formatDayHeading, isWithin, type Period } from './dates';
 import type { TransactionType } from '@/domain/transaction';
 
+/**
+ * Rows that move a balance without being earned or spent: corrections and loan
+ * movements. Every report and total asks this one question.
+ */
+function isOutsideCashFlow(row: TransactionRow): boolean {
+  return row.is_adjustment === 1 || Boolean(row.loan_id);
+}
+
 /** Map a stored row into the shape the calculation functions consume. */
 export function toLedgerEntry(row: TransactionRow): LedgerEntry {
   return {
@@ -21,7 +29,7 @@ export function toLedgerEntry(row: TransactionRow): LedgerEntry {
     counterAccountId: row.counter_account_id,
     categoryId: row.category_id,
     occurredOn: row.occurred_on,
-    isAdjustment: row.is_adjustment === 1,
+    isAdjustment: isOutsideCashFlow(row),
   };
 }
 
@@ -212,7 +220,7 @@ export function applyFilter(
 export function netOf(rows: readonly TransactionRow[]): number {
   let total = 0;
   for (const r of rows) {
-    if (r.type === 'transfer' || r.is_adjustment === 1) continue;
+    if (r.type === 'transfer' || isOutsideCashFlow(r)) continue;
     total += r.type === 'expense' ? -r.amount : r.amount;
   }
   return total;

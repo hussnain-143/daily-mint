@@ -37,6 +37,8 @@ export function exportBackup(db: SqlDriver, appVersion: string): Backup {
       transactions: db.all('SELECT * FROM transactions ORDER BY created_at'),
       budgets: db.all('SELECT * FROM budgets ORDER BY created_at'),
       budgetCategories: db.all('SELECT * FROM budget_categories'),
+      transactionBudgets: db.all('SELECT * FROM transaction_budgets'),
+      loans: db.all('SELECT * FROM loans ORDER BY created_at'),
       goals: db.all('SELECT * FROM savings_goals ORDER BY created_at'),
       goalContributions: db.all('SELECT * FROM goal_contributions ORDER BY created_at'),
       recurringRules: db.all('SELECT * FROM recurring_rules ORDER BY created_at'),

@@ -17,6 +17,7 @@ import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
 import { useOverallBudgetProgress } from '@/hooks/useOverallBudgets';
 import { budgetsRepo } from '@/database/repositories/budgets';
+import { isForBudget, toBudgetEntry } from '@/services/finance/overallBudget';
 import { newestFirst } from '@/services/finance/ledger';
 import { isWithin, formatPeriod } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
@@ -59,18 +60,22 @@ export default function BudgetDetailScreen() {
     return newestFirst(transactions).filter(
       (r) =>
         r.include_in_budget === 1 &&
+        isForBudget(toBudgetEntry(r), progress.budget.id) &&
         (r.type === 'expense' || r.type === 'refund') &&
         isWithin(r.occurred_on, progress.period)
     );
   }, [transactions, progress]);
 
-  /** Expenses in the period the user chose NOT to count. */
+  /** Expenses in the period that do NOT count here: none, or other budgets. */
   const excluded = useMemo(() => {
     if (!progress) return [];
     return newestFirst(transactions).filter(
       (r) =>
-        r.include_in_budget === 0 &&
         r.type === 'expense' &&
+        // Loans and corrections are not spending, so there is no choice to show.
+        !r.loan_id &&
+        r.is_adjustment === 0 &&
+        (r.include_in_budget === 0 || !isForBudget(toBudgetEntry(r), progress.budget.id)) &&
         isWithin(r.occurred_on, progress.period)
     );
   }, [transactions, progress]);
@@ -97,7 +102,8 @@ export default function BudgetDetailScreen() {
   async function confirmDelete() {
     const agreed = await confirm({
       title: `Delete "${budget.name}"?`,
-      message: 'The budget is removed. Your transactions are not affected.',
+      message:
+        'The budget is removed. Your transactions stay. An expense that counted only here will not count towards any other budget.',
       confirmLabel: 'Delete',
       destructive: true,
     });
@@ -199,8 +205,8 @@ export default function BudgetDetailScreen() {
             {excluded.length > EXCLUDED_LIMIT
               ? `Showing the ${EXCLUDED_LIMIT} most recent of ${excluded.length}. `
               : ''}
-            These expenses happened in this period but you chose not to count them.
-            Open one to change that.
+            These expenses happened in this period but do not count towards this
+            budget. Open one and edit it to change that.
           </AppText>
         </>
       ) : null}

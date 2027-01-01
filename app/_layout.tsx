@@ -78,6 +78,9 @@ function RootNavigator() {
         <Stack.Screen name="goals/index" options={{ title: 'Savings goals' }} />
         <Stack.Screen name="goals/new" options={{ title: 'New goal', presentation: 'modal' }} />
         <Stack.Screen name="goals/[id]" options={{ title: 'Goal' }} />
+        <Stack.Screen name="loans/index" options={{ title: 'Loans' }} />
+        <Stack.Screen name="loans/new" options={{ title: 'New loan', presentation: 'modal' }} />
+        <Stack.Screen name="loans/[id]" options={{ title: 'Loan' }} />
         <Stack.Screen name="settings/data" options={{ title: 'Data & backup' }} />
         <Stack.Screen name="settings/notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="categories/index" options={{ title: 'Categories' }} />

@@ -5,7 +5,7 @@ import { BottomSheet } from './BottomSheet';
 import { AppText } from './AppText';
 import { useTheme } from '@/theme/ThemeProvider';
 
-type RecordType = 'expense' | 'income' | 'transfer';
+type RecordType = 'expense' | 'income' | 'transfer' | 'loan';
 
 interface Option {
   type: RecordType;
@@ -17,7 +17,7 @@ interface Option {
 }
 
 /**
- * The three kinds of record, each with the colour it carries everywhere else
+ * The kinds of record, each with the colour it carries everywhere else
  * in the app — money out is red, money in is green, and a move between your
  * own accounts is NEUTRAL, because it is neither.
  */
@@ -43,6 +43,13 @@ const OPTIONS: Option[] = [
     icon: 'swap-horizontal',
     tone: 'transfer',
   },
+  {
+    type: 'loan',
+    label: 'Loan',
+    description: 'Money you lent or borrowed',
+    icon: 'hand-coin-outline',
+    tone: 'transfer',
+  },
 ];
 
 /**
@@ -65,7 +72,8 @@ export function AddRecordSheet({ visible, onClose }: { visible: boolean; onClose
   function choose(type: RecordType) {
     // Close first, so the sheet is not left behind the pushed screen.
     onClose();
-    router.push({ pathname: '/transaction/new', params: { type } });
+    if (type === 'loan') router.push('/loans/new');
+    else router.push({ pathname: '/transaction/new', params: { type } });
   }
 
   return (

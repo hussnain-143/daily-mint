@@ -129,7 +129,7 @@ export default function AccountDetailScreen() {
         </Card>
       </View>
       <AppText variant="caption" tone="secondary">
-        Transfers to and from your other accounts are left out of these two
+        Transfers, loans and balance corrections are left out of these two
         figures — they change this balance without being income or spending.
       </AppText>
 

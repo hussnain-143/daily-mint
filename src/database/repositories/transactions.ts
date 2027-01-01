@@ -18,6 +18,13 @@ export interface TransactionRow {
   include_in_budget: number;
   /** 1 when this row is a balance correction rather than real income/spending. */
   is_adjustment: number;
+  /**
+   * Comma-separated ids of the budgets this counts towards. NULL means every
+   * budget covering its date; '' means none that still exist.
+   */
+  budget_ids?: string | null;
+  /** Set when this row is a movement on a loan. */
+  loan_id?: string | null;
   created_at: number;
   updated_at: number;
 }
@@ -42,6 +49,11 @@ export interface CreateTransactionInput {
    * dropping spending out of someone's budget.
    */
   includeInBudget?: boolean;
+  /**
+   * Which budgets it counts towards. Null means every budget covering the
+   * date. Left out of an update, the stored choice is kept.
+   */
+  budgetIds?: readonly string[] | null;
   isAdjustment?: boolean;
 }
 
@@ -54,6 +66,27 @@ export interface TransactionFilter {
   search?: string;
   limit?: number;
   offset?: number;
+}
+
+/** Every read goes through this, so no row ever lacks its budget choice. */
+const SELECT_ROW = `SELECT t.*,
+  CASE t.budget_scope WHEN 0 THEN NULL ELSE COALESCE(
+    (SELECT group_concat(budget_id) FROM transaction_budgets WHERE transaction_id = t.id), ''
+  ) END AS budget_ids
+  FROM transactions t`;
+
+function saveBudgetChoice(db: SqlDriver, id: string, budgetIds: readonly string[] | null): void {
+  db.run('UPDATE transactions SET budget_scope = ? WHERE id = ?', [budgetIds === null ? 0 : 1, id]);
+  db.run('DELETE FROM transaction_budgets WHERE transaction_id = ?', [id]);
+  for (const budgetId of new Set(budgetIds ?? [])) {
+    db.run('INSERT INTO transaction_budgets (transaction_id, budget_id) VALUES (?, ?)', [id, budgetId]);
+  }
+}
+
+/** A loan's own records are changed on the loan, which keeps its total valid. */
+function refuseLoanRow(db: SqlDriver, id: string): void {
+  const row = db.get<{ loan_id: string | null }>('SELECT loan_id FROM transactions WHERE id = ?', [id]);
+  if (row?.loan_id) throw new Error('This belongs to a loan. Open the loan to change it.');
 }
 
 /**
@@ -93,6 +126,7 @@ export const transactionsRepo = {
           now,
         ]
       );
+      if (input.budgetIds) saveBudgetChoice(db, id, input.budgetIds);
     });
     return id;
   },
@@ -101,6 +135,7 @@ export const transactionsRepo = {
     withTransaction(db, () => {
       const existing = db.get<{ id: string }>('SELECT id FROM transactions WHERE id = ?', [id]);
       if (!existing) throw new Error(`Transaction ${id} does not exist.`);
+      refuseLoanRow(db, id);
       db.run(
         `UPDATE transactions SET type = ?, amount = ?, currency_code = ?, currency_minor_units = ?,
            account_id = ?, counter_account_id = ?, category_id = ?, occurred_on = ?,
@@ -125,22 +160,24 @@ export const transactionsRepo = {
           id,
         ]
       );
+      if (input.budgetIds !== undefined) saveBudgetChoice(db, id, input.budgetIds);
     });
   },
 
   remove(db: SqlDriver, id: string): void {
     withTransaction(db, () => {
+      refuseLoanRow(db, id);
       db.run('DELETE FROM transactions WHERE id = ?', [id]);
     });
   },
 
   findById(db: SqlDriver, id: string): TransactionRow | undefined {
-    return db.get<TransactionRow>('SELECT * FROM transactions WHERE id = ?', [id]);
+    return db.get<TransactionRow>(`${SELECT_ROW} WHERE id = ?`, [id]);
   },
 
   /** Every entry, for whole-ledger balance computation. */
   listAll(db: SqlDriver): TransactionRow[] {
-    return db.all<TransactionRow>('SELECT * FROM transactions ORDER BY occurred_on, created_at');
+    return db.all<TransactionRow>(`${SELECT_ROW} ORDER BY occurred_on, created_at`);
   },
 
   /**
@@ -168,7 +205,7 @@ export const transactionsRepo = {
     }
 
     const sql =
-      'SELECT * FROM transactions' +
+      SELECT_ROW +
       (where.length ? ` WHERE ${where.join(' AND ')}` : '') +
       ' ORDER BY occurred_on DESC, created_at DESC' +
       (filter.limit !== undefined ? ' LIMIT ?' : '') +

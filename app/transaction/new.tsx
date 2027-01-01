@@ -22,7 +22,6 @@ import { overallBudgetProgressFor } from '@/hooks/useOverallBudgets';
 import { budgetsRepo } from '@/database/repositories/budgets';
 import { checkBudgetAlerts } from '@/services/notifications/alerts';
 import { transactionsRepo } from '@/database/repositories/transactions';
-import { isAdjustmentCategory } from '@/database/repositories/categories';
 import { parseAmount, toInputString } from '@/services/finance/money';
 import { checkOverdraft, balanceExcluding, pendingDelta } from '@/services/finance/overdraft';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
@@ -32,8 +31,8 @@ import { accountSummaries, toEarmark, toLedgerEntry } from '@/services/finance/l
 import { transactionSchema, fieldErrors } from '@/validation/transaction';
 import { useDateFormat } from '@/hooks/useDateFormat';
 import { usePreferencesStore } from '@/store/preferences';
-import { defaultIncludeInBudget, toOverallBudget } from '@/services/finance/overallBudget';
-import type { TransactionType } from '@/domain/transaction';
+import { budgetIdsOf, budgetsForDate, toOverallBudget } from '@/services/finance/overallBudget';
+import { isReservedCategory, type TransactionType } from '@/domain/transaction';
 
 /**
  * Below this usable height the form tightens up.
@@ -140,22 +139,64 @@ export default function TransactionFormScreen() {
     return () => loop.stop();
   }, [caret]);
 
-  // Defaults ON only when a budget actually applies to this date. A switch
-  // that is on while doing nothing is worse than one that is off.
-  // Keyed on the DATE, not a freshly built period object: this recomputed on
+  // The budgets this expense could count towards. Keyed on the DATE, not a freshly built period object: this recomputed on
   // every keystroke of the amount field, which does not change the date.
-  const budgetApplies = useMemo(
-    () =>
-      defaultIncludeInBudget(
-        budgets.map(toOverallBudget),
-        financialPeriod(occurredOn, financialMonthStartDay)
-      ),
+  const applicable = useMemo(
+    () => budgetsForDate(budgets.map(toOverallBudget), occurredOn, financialMonthStartDay),
     [budgets, occurredOn, financialMonthStartDay]
   );
 
   const [includeInBudget, setIncludeInBudget] = useState(
     () => existing?.include_in_budget !== 0
   );
+
+  /** What the stored record says. Null means every budget covering its date. */
+  const storedBudgetIds = existing ? budgetIdsOf(existing) : null;
+  /** The choice made on THIS screen. Null until the user touches it. */
+  const [pickedBudgetIds, setPickedBudgetIds] = useState<string[] | null>(null);
+
+  /**
+   * Same budgets as last time. Nobody wants to re-tick "Groceries" on every
+   * grocery run, and ticking all of them is what charged one expense twice.
+   */
+  const usualBudgetIds = useMemo(() => {
+    let latest: (typeof transactions)[number] | undefined;
+    for (const t of transactions) {
+      if (t.type !== 'expense' || t.include_in_budget !== 1 || !budgetIdsOf(t)?.length) continue;
+      if (!latest || t.created_at >= latest.created_at) latest = t;
+    }
+    const last = latest ? budgetIdsOf(latest) ?? [] : [];
+    const usable = applicable.filter((b) => last.includes(b.id)).map((b) => b.id);
+    return usable.length > 0 ? usable : applicable.slice(0, 1).map((b) => b.id);
+  }, [transactions, applicable]);
+
+  const selectedBudgetIds = useMemo(() => {
+    const wanted =
+      pickedBudgetIds ??
+      (isEditing ? storedBudgetIds ?? applicable.map((b) => b.id) : usualBudgetIds);
+    return applicable.filter((b) => wanted.includes(b.id)).map((b) => b.id);
+  }, [pickedBudgetIds, isEditing, storedBudgetIds, applicable, usualBudgetIds]);
+
+  // On while ticking nothing would be a switch that does nothing.
+  const counted = includeInBudget && (applicable.length === 0 || selectedBudgetIds.length > 0);
+
+  function toggleCounted() {
+    if (counted) {
+      setIncludeInBudget(false);
+      return;
+    }
+    setIncludeInBudget(true);
+    if (selectedBudgetIds.length === 0) setPickedBudgetIds(usualBudgetIds);
+  }
+
+  function toggleBudget(id: string) {
+    const next = selectedBudgetIds.includes(id)
+      ? selectedBudgetIds.filter((x) => x !== id)
+      : [...selectedBudgetIds, id];
+    // Unticking the last one IS choosing not to count it.
+    if (next.length === 0) setIncludeInBudget(false);
+    else setPickedBudgetIds(next);
+  }
   const [errors, setErrors] = useState<Record<string, string>>({});
   /*
    * Returns the SAME object when nothing is set, so React bails out of the
@@ -200,7 +241,8 @@ export default function TransactionFormScreen() {
       description !== (existing!.description ?? '') ||
       type !== existing!.type ||
       counterAccountId !== (existing!.counter_account_id ?? '') ||
-      includeInBudget !== (existing!.include_in_budget !== 0)
+      includeInBudget !== (existing!.include_in_budget !== 0) ||
+      pickedBudgetIds !== null
     : raw.trim() !== '' || description.trim() !== '';
 
   const { leave } = useUnsavedChanges(hasUnsavedChanges && !saving);
@@ -232,9 +274,9 @@ export default function TransactionFormScreen() {
           // has: an edit must show what is stored.
           (!c.archived_at || c.id === existing?.category_id) &&
           c.kind === (type === 'income' ? 'income' : 'expense') &&
-          // Reserved for balance corrections. Choosing it for a real purchase
+          // Reserved for balance corrections and loans. Choosing one for a real purchase
           // would quietly drop that purchase out of every report.
-          !isAdjustmentCategory(c.id)
+          (!isReservedCategory(c.id) || c.id === existing?.category_id)
       ),
     [allCategories, type, existing?.category_id]
   );
@@ -313,19 +355,33 @@ export default function TransactionFormScreen() {
 
   function commit(data: ReturnType<typeof transactionSchema.parse>) {
     setSaving(true);
+    /*
+     * Null, "every budget", is kept for the one case that needs it: no budget
+     * covers the date yet, so one created later should count this. An edit
+     * that never touched the choice stores back exactly what was there.
+     */
+    const budgetChoice =
+      type !== 'expense' || !counted
+        ? null
+        : isEditing && pickedBudgetIds === null
+          ? storedBudgetIds
+          : applicable.length === 0
+            ? null
+            : selectedBudgetIds;
     const payload = {
       ...data,
       currencyCode,
       currencyMinorUnits,
       // Only meaningful for expenses; income and transfers never count.
       //
-      // Deliberately NOT ANDed with `budgetApplies`. Doing so stored 0 for every
+      // Deliberately NOT ANDed with whether a budget exists. Doing so stored 0 for every
       // expense recorded before a budget existed, and those expenses then stayed
       // permanently invisible to a budget created later — the figure read Rs 0
       // and no amount of toggling could recover it. We store the USER'S INTENT;
       // whether a budget exists for the date is decided at calculation time by
       // `countsTowardsBudget`, which is where that question belongs.
-      includeInBudget: type === 'expense' ? includeInBudget : false,
+      includeInBudget: type === 'expense' ? counted : false,
+      budgetIds: budgetChoice,
       /*
        * Editing a balance correction must keep it one. The update writes
        * every column, so leaving these out turned a correction into an
@@ -687,10 +743,18 @@ export default function TransactionFormScreen() {
         captured; when no budget applies we say so instead of hiding it.
       */}
       {type === 'expense' ? (
+        <View
+          style={{
+            borderRadius: theme.radius.md,
+            borderWidth: theme.borderWidth.hairline,
+            borderColor: theme.colors.border,
+            backgroundColor: theme.colors.surface,
+          }}
+        >
         <Pressable
-          onPress={() => setIncludeInBudget((v) => !v)}
+          onPress={toggleCounted}
           accessibilityRole="switch"
-          accessibilityState={{ checked: includeInBudget }}
+          accessibilityState={{ checked: counted }}
           accessibilityLabel="Count this expense toward your budget"
           testID="include-in-budget"
           style={{
@@ -699,30 +763,85 @@ export default function TransactionFormScreen() {
             alignItems: 'center',
             justifyContent: 'space-between',
             paddingHorizontal: theme.spacing.base,
-            borderRadius: theme.radius.md,
-            borderWidth: theme.borderWidth.hairline,
-            borderColor: theme.colors.border,
-            backgroundColor: theme.colors.surface,
           }}
         >
           <View style={{ flex: 1, paddingRight: theme.spacing.base, paddingVertical: theme.spacing.sm }}>
             <AppText variant="body">Include in budget</AppText>
             <AppText variant="caption" tone="secondary">
-              {budgetApplies
-                ? 'Count this expense toward your monthly budget.'
-                : 'No budget covers this date yet. Your choice is saved and applies if you create one.'}
+              {applicable.length === 0
+                ? 'No budget covers this date yet. Your choice is saved and applies if you create one.'
+                : applicable.length === 1
+                  ? `Count this expense toward ${applicable[0]!.name}.`
+                  : counted
+                    ? /* Named here because the chips below can be off screen. */
+                      `Counts toward ${applicable.filter((b) => selectedBudgetIds.includes(b.id)).map((b) => b.name).join(', ')}.`
+                    : 'This expense counts toward no budget.'}
             </AppText>
           </View>
           <View
             style={{
               width: 48, height: 28, borderRadius: theme.radius.pill, padding: 3,
-              backgroundColor: includeInBudget ? theme.colors.brand : theme.colors.surfaceMuted,
-              alignItems: includeInBudget ? 'flex-end' : 'flex-start',
+              backgroundColor: counted ? theme.colors.brand : theme.colors.surfaceMuted,
+              alignItems: counted ? 'flex-end' : 'flex-start',
             }}
           >
             <View style={{ width: 22, height: 22, borderRadius: theme.radius.pill, backgroundColor: theme.colors.surface }} />
           </View>
         </Pressable>
+        {/* Only when there is a choice to make. */}
+        {counted && applicable.length > 1 ? (
+          <View
+            style={{
+              flexDirection: 'row',
+              flexWrap: 'wrap',
+              gap: theme.spacing.sm,
+              paddingHorizontal: theme.spacing.base,
+              paddingBottom: theme.spacing.md,
+            }}
+          >
+            {applicable.map((b) => {
+              const ticked = selectedBudgetIds.includes(b.id);
+              return (
+                <Pressable
+                  key={b.id}
+                  onPress={() => toggleBudget(b.id)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: ticked }}
+                  accessibilityLabel={b.name}
+                  testID={`budget-pick-${b.id}`}
+                  style={{
+                    minHeight: theme.hitTarget.min,
+                    maxWidth: '100%',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: theme.spacing.xs,
+                    paddingHorizontal: theme.spacing.md,
+                    borderRadius: theme.radius.pill,
+                    borderWidth: theme.borderWidth.hairline,
+                    borderColor: ticked ? theme.colors.brand : theme.colors.border,
+                    backgroundColor: ticked ? theme.colors.brandSubtle : theme.colors.surface,
+                  }}
+                >
+                  {/* A tick as well as the tint: several can be on at once. */}
+                  <MaterialCommunityIcons
+                    name={ticked ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                    size={20}
+                    color={ticked ? theme.colors.brand : theme.colors.textSecondary}
+                  />
+                  <AppText
+                    variant="label"
+                    tone={ticked ? 'brand' : 'secondary'}
+                    numberOfLines={1}
+                    style={{ flexShrink: 1 }}
+                  >
+                    {b.name}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+        </View>
       ) : null}
 
       {/*

@@ -21,11 +21,13 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { palette } from '@/theme';
 import { useLedger } from '@/hooks/useLedger';
 import { useGoalProgress } from '@/hooks/useGoals';
+import { useLoanProgress } from '@/hooks/useLoans';
+import { loanTotals } from '@/services/finance/loans';
 import { useOverallBudgetProgress } from '@/hooks/useOverallBudgets';
 import { periodSummary, toLedgerEntry, toAccountSeed, toEarmark } from '@/services/finance/ledger';
 import { balanceTrend, categoryAnalysis } from '@/services/finance/reports';
 import { spendPace } from '@/services/finance/pace';
-import { budgetsNeedingAttention } from '@/services/finance/overallBudget';
+import { budgetsNeedingAttention, isForBudget, toBudgetEntry } from '@/services/finance/overallBudget';
 import { financialPeriod, shiftPeriod, formatPeriod, isWithin } from '@/services/finance/dates';
 import { usePreferencesStore } from '@/store/preferences';
 
@@ -112,17 +114,16 @@ export default function HomeScreen() {
     // month it rendered "safe to spend today: 0" and "last day" — nonsense.
     if (!primaryBudget || !isWithin(today, primaryBudget.period)) return null;
     return spendPace(
-      transactions.map((r) => ({
-        type: r.type,
-        amount: r.amount,
-        occurredOn: r.occurred_on,
-        includeInBudget: r.include_in_budget === 1,
-      })),
+      transactions.map(toBudgetEntry).filter((e) => isForBudget(e, primaryBudget.budget.id)),
       primaryBudget.period,
       primaryBudget.amount,
       today
     );
   }, [transactions, primaryBudget, today]);
+
+  const openLoans = useLoanProgress().filter((l) => !l.settled);
+  const owed = loanTotals(openLoans);
+  const overdueLoans = openLoans.filter((l) => l.overdue).length;
 
   const savedTotal = goals.reduce((sum, g) => sum + g.saved, 0);
   const activeGoals = goals.filter((g) => g.status !== 'reached');
@@ -339,6 +340,37 @@ export default function HomeScreen() {
                     : 'On track'}
               </AppText>
             </View>
+          </Card>
+        </>
+      ) : null}
+
+      {/* Money out with other people is part of the picture the total above
+          leaves out, so it is stated here while any is open. */}
+      {openLoans.length > 0 ? (
+        <>
+          <SectionHeader
+            variant="strong"
+            title="Loans"
+            actionLabel="See all"
+            onAction={() => router.push('/loans')}
+            testID="see-loans"
+          />
+          <Card style={{ gap: theme.spacing.sm }}>
+            <View style={{ flexDirection: 'row', gap: theme.spacing.base }}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="micro" tone="secondary">OWED TO YOU</AppText>
+                <Money minor={owed.owedToYou} variant="amountRow" />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="micro" tone="secondary">YOU OWE</AppText>
+                <Money minor={owed.youOwe} variant="amountRow" />
+              </View>
+            </View>
+            {overdueLoans > 0 ? (
+              <AppText variant="caption" tone="error">
+                {overdueLoans} loan{overdueLoans === 1 ? ' is' : 's are'} past the due date
+              </AppText>
+            ) : null}
           </Card>
         </>
       ) : null}

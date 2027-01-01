@@ -15,6 +15,7 @@ import { useDateFormat } from '@/hooks/useDateFormat';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
+import { budgetIdsOf } from '@/services/finance/overallBudget';
 import { transactionsRepo } from '@/database/repositories/transactions';
 
 const TYPE_LABEL = {
@@ -32,7 +33,7 @@ export default function TransactionDetailScreen() {
   const db = useDatabase();
   const { id } = useLocalSearchParams<{ id: string }>();
   // Archived categories too: history keeps the name it was recorded under.
-  const { transactions, accounts, allCategories: categories, refresh } = useLedger();
+  const { transactions, accounts, budgets, allCategories: categories, refresh } = useLedger();
   const [error, setError] = useState<string | null>(null);
 
   const row = transactions.find((t) => t.id === id);
@@ -56,6 +57,15 @@ export default function TransactionDetailScreen() {
   const signed = row.type === 'expense' ? -row.amount : row.amount;
   const tone =
     row.type === 'expense' ? 'expense' : row.type === 'transfer' ? 'transfer' : 'income';
+
+  /** Named, so a wrong choice is visible without opening the editor. */
+  const budgetChoice = budgetIdsOf(row);
+  const budgetText =
+    row.include_in_budget !== 1
+      ? 'No'
+      : budgetChoice === null
+        ? budgets.length > 1 ? 'All budgets' : 'Yes'
+        : budgets.filter((b) => budgetChoice.includes(b.id)).map((b) => b.name).join(', ') || 'No';
 
   async function confirmDelete() {
     const agreed = await confirm({
@@ -123,11 +133,8 @@ export default function TransactionDetailScreen() {
           <DetailRow label="Account" value={accountName(row.account_id)} />
         )}
         <DetailRow label="Date" value={formatDate(row.occurred_on)} />
-        {row.type === 'expense' ? (
-          <DetailRow
-            label="Counts toward budget"
-            value={row.include_in_budget === 1 ? 'Yes' : 'No'}
-          />
+        {row.type === 'expense' && !row.loan_id ? (
+          <DetailRow label="Counts toward budget" value={budgetText} />
         ) : null}
         {row.note ? <DetailRow label="Note" value={row.note} /> : null}
       </ListCard>
@@ -152,6 +159,21 @@ export default function TransactionDetailScreen() {
         </AppText>
       ) : null}
 
+      {row.loan_id ? (
+        <>
+          <AppText variant="caption" tone="secondary">
+            Part of a loan, so it is not counted as income or spending. Change or
+            remove it on the loan, which keeps what is owed correct.
+          </AppText>
+          <Button
+            label="Open loan"
+            block
+            onPress={() => router.push({ pathname: '/loans/[id]', params: { id: row!.loan_id! } })}
+            testID="open-loan"
+          />
+        </>
+      ) : (
+        <>
       <Button
         label="Edit"
         block
@@ -161,6 +183,8 @@ export default function TransactionDetailScreen() {
       />
 
       <Button label="Delete" intent="danger" block onPress={() => void confirmDelete()} testID="delete" />
+        </>
+      )}
     </Screen>
   );
 }

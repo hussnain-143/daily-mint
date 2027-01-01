@@ -83,6 +83,10 @@ const transactionSchema = z
      * contains only ordinary transactions, so 0 is the faithful default.
      */
     is_adjustment: z.number().int().min(0).max(1).optional().default(0),
+    /** Before schema 10 an included expense counted towards every budget. */
+    budget_scope: z.number().int().min(0).max(1).optional().default(0),
+    /** Before schema 11 there were no loans. */
+    loan_id: id.nullable().optional().default(null),
     created_at: timestamp,
     updated_at: timestamp,
   })
@@ -116,6 +120,18 @@ const budgetCategorySchema = z.object({
   budget_id: id,
   category_id: id,
   limit_amount: minor.positive(),
+});
+
+const transactionBudgetSchema = z.object({ transaction_id: id, budget_id: id });
+
+const loanSchema = z.object({
+  id,
+  direction: z.enum(['lent', 'borrowed']),
+  person: z.string().min(1),
+  due_on: isoDate.nullable(),
+  note: z.string().nullable(),
+  created_at: timestamp,
+  updated_at: timestamp,
 });
 
 const goalSchema = z.object({
@@ -190,6 +206,9 @@ export const backupSchema = z.object({
   transactions: z.array(transactionSchema),
   budgets: z.array(budgetSchema),
   budgetCategories: z.array(budgetCategorySchema),
+  // Both absent from a backup older than the feature.
+  transactionBudgets: z.array(transactionBudgetSchema).optional().default([]),
+  loans: z.array(loanSchema).optional().default([]),
   goals: z.array(goalSchema),
   goalContributions: z.array(contributionSchema),
   recurringRules: z.array(recurringRuleSchema),
@@ -257,6 +276,7 @@ export function referentialProblems(backup: Backup): string[] {
   const budgets = new Set(backup.budgets.map((b) => b.id));
   const goals = new Set(backup.goals.map((g) => g.id));
   const rules = new Set(backup.recurringRules.map((r) => r.id));
+  const loans = new Set(backup.loans.map((l) => l.id));
 
   const check = (
     condition: boolean,
@@ -276,6 +296,13 @@ export function referentialProblems(backup: Backup): string[] {
     if (t.refund_of_id) {
       check(transactions.has(t.refund_of_id), `Refund ${t.id} references missing transaction ${t.refund_of_id}.`);
     }
+  }
+  for (const t of backup.transactions) {
+    if (t.loan_id) check(loans.has(t.loan_id), `Transaction ${t.id} references missing loan ${t.loan_id}.`);
+  }
+  for (const tb of backup.transactionBudgets) {
+    check(transactions.has(tb.transaction_id), `Budget choice references missing transaction ${tb.transaction_id}.`);
+    check(budgets.has(tb.budget_id), `Budget choice references missing budget ${tb.budget_id}.`);
   }
   for (const bc of backup.budgetCategories) {
     check(budgets.has(bc.budget_id), `Budget limit references missing budget ${bc.budget_id}.`);

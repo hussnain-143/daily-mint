@@ -14,7 +14,7 @@
  * against a spending limit is meaningless. Refunds reduce the net figure so a
  * returned purchase stops consuming budget, without being treated as income.
  */
-import { isWithin, type Period } from './dates';
+import { financialPeriod, isWithin, type Period } from './dates';
 import type { IsoDate } from '@/domain/transaction';
 
 export interface BudgetEntry {
@@ -23,6 +23,36 @@ export interface BudgetEntry {
   amount: number;
   occurredOn: IsoDate;
   includeInBudget: boolean;
+  /** The budgets it counts towards. Null or absent means all of them. */
+  budgetIds?: readonly string[] | null;
+}
+
+/** The stored choice of budgets. Null means every budget covering the date. */
+export function budgetIdsOf(row: { budget_ids?: string | null }): readonly string[] | null {
+  if (row.budget_ids === null || row.budget_ids === undefined) return null;
+  return row.budget_ids === '' ? [] : row.budget_ids.split(',');
+}
+
+/** The ONE mapping from a stored row, so no screen can forget a field. */
+export function toBudgetEntry(row: {
+  type: BudgetEntry['type'];
+  amount: number;
+  occurred_on: string;
+  include_in_budget: number;
+  budget_ids?: string | null;
+}): BudgetEntry {
+  return {
+    type: row.type,
+    amount: row.amount,
+    occurredOn: row.occurred_on,
+    includeInBudget: row.include_in_budget === 1,
+    budgetIds: budgetIdsOf(row),
+  };
+}
+
+/** Is this entry meant for this budget, whatever its date? */
+export function isForBudget(entry: BudgetEntry, budgetId: string): boolean {
+  return !entry.budgetIds || entry.budgetIds.includes(budgetId);
 }
 
 export interface OverallBudget {
@@ -107,7 +137,10 @@ export function overallBudgetProgress(
   entries: readonly BudgetEntry[],
   period: Period
 ): OverallBudgetProgress {
-  const { spent, includedCount } = budgetSpent(entries, period);
+  const { spent, includedCount } = budgetSpent(
+    entries.filter((e) => isForBudget(e, budget.id)),
+    period
+  );
   const remaining = budget.amount - spent;
   return {
     budget,
@@ -133,6 +166,20 @@ export function defaultIncludeInBudget(
   period: Period
 ): boolean {
   return budgets.some((b) => !b.archivedAt && periodFor(b, period) !== null);
+}
+
+/** The budgets an expense on this date could count towards, in display order. */
+export function budgetsForDate(
+  budgets: readonly OverallBudget[],
+  date: string,
+  startDay = 1
+): OverallBudget[] {
+  const viewed = financialPeriod(date, startDay);
+  return budgets.filter((b) => {
+    if (b.archivedAt) return false;
+    const period = periodFor(b, viewed);
+    return period !== null && isWithin(date, period);
+  });
 }
 
 /** Map a stored row into the shape the calculations consume. */

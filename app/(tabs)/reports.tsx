@@ -181,8 +181,8 @@ export default function ReportsScreen() {
       )}
 
       <AppText variant="caption" tone="secondary">
-        Transfers between your own accounts are excluded from every figure on
-        this screen.
+        Transfers between your own accounts, loans and balance corrections are
+        excluded from every figure on this screen.
       </AppText>
     </Screen>
   );

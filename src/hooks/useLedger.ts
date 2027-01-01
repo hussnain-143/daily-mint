@@ -5,6 +5,7 @@ import { categoriesRepo, type CategoryRow } from '@/database/repositories/catego
 import { transactionsRepo, type TransactionRow } from '@/database/repositories/transactions';
 import { budgetsRepo, type BudgetRow, type BudgetCategoryRow } from '@/database/repositories/budgets';
 import { goalsRepo, type GoalRow, type GoalContributionRow } from '@/database/repositories/goals';
+import { loansRepo, type LoanRow } from '@/database/repositories/loans';
 import type { SqlDriver } from '@/database/types';
 
 export interface LedgerSnapshot {
@@ -17,6 +18,7 @@ export interface LedgerSnapshot {
   budgetLimits: BudgetCategoryRow[];
   goals: GoalRow[];
   contributions: GoalContributionRow[];
+  loans: LoanRow[];
   /** Re-read everything after a mutation. */
   refresh: () => void;
 }
@@ -31,6 +33,7 @@ interface Snapshot {
   budgetLimits: BudgetCategoryRow[];
   goals: GoalRow[];
   contributions: GoalContributionRow[];
+  loans: LoanRow[];
 }
 
 /**
@@ -60,6 +63,7 @@ function createLedgerStore(db: SqlDriver) {
       budgetLimits: budgetsRepo.allCategoryLimits(db),
       goals: goalsRepo.listActive(db),
       contributions: goalsRepo.allContributions(db),
+      loans: loansRepo.listAll(db),
     };
     return cached;
   };

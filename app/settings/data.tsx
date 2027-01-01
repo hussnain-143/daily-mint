@@ -27,7 +27,7 @@ export default function DataSettingsScreen() {
   const router = useRouter();
   const db = useDatabase();
   // Archived categories too: the CSV names them, and a backup includes them.
-  const { accounts, allCategories: categories, transactions, budgets, refresh } = useLedger();
+  const { accounts, allCategories: categories, transactions, budgets, loans, refresh } = useLedger();
   const { currencyCode, currencyMinorUnits, showDecimals } = usePreferencesStore();
 
   const [busy, setBusy] = useState<string | null>(null);
@@ -167,13 +167,14 @@ export default function DataSettingsScreen() {
         <DetailRow label="Accounts" value={String(accounts.length)} />
         <DetailRow label="Categories" value={String(categories.length)} />
         <DetailRow label="Budgets" value={String(budgets.length)} />
+        <DetailRow label="Loans" value={String(loans.length)} />
       </ListCard>
 
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">BACKUP</AppText>
         <AppText variant="caption" tone="secondary">
           A backup is a single file containing your accounts, transactions,
-          budgets and goals. It does NOT contain your encryption key, so keep the
+          budgets, goals and loans. It does NOT contain your encryption key, so keep the
           file somewhere you trust.
         </AppText>
         <Button
