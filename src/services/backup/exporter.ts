@@ -1,5 +1,6 @@
 import { withTransaction, type SqlDriver } from '@/database/types';
 import { currentSchemaVersion } from '@/database/migrate';
+import { notificationsRepo } from '@/database/repositories/notifications';
 import { BACKUP_FORMAT_VERSION, type Backup } from './format';
 
 /**
@@ -32,6 +33,7 @@ export function exportBackup(db: SqlDriver, appVersion: string): Backup {
         theme: prefs.theme as 'light' | 'dark' | 'system',
         onboarding_completed_at: (prefs.onboarding_completed_at as number | null) ?? null,
       },
+      notifications: notificationsRepo.settings(db),
       accounts: db.all('SELECT * FROM accounts ORDER BY created_at'),
       categories: db.all('SELECT * FROM categories ORDER BY created_at'),
       transactions: db.all('SELECT * FROM transactions ORDER BY created_at'),

@@ -1,94 +1,51 @@
-import { View, Pressable } from 'react-native';
-import { useTheme } from '@/theme/ThemeProvider';
-import { AppText } from './AppText';
-import { Money, useMoneyDescription } from './Money';
-import { ProgressRail } from './ProgressRail';
 import type { GoalProgress } from '@/services/finance/goals';
+import type { Fill } from './FillRow';
+import { Money, useMoneyDescription, useMoneyFormatter } from './Money';
+import { RingRow } from './RingRow';
 
+const STATUS_FILL: Record<GoalProgress['status'], Fill> = {
+  'on-track': 'sky',
+  behind: 'coral',
+  reached: 'mint',
+};
+
+/** One savings goal: how full it is, and what it needs each month. */
 export function GoalCard({ progress, onPress }: { progress: GoalProgress; onPress?: () => void }) {
-  const theme = useTheme();
+  const money = useMoneyFormatter();
   const { goal, saved, remaining, percent, status, model, pace } = progress;
+  const reached = status === 'reached';
 
-  // Reuse the budget rail's vocabulary, inverted: for a goal, far along is good.
-  const railStatus = status === 'reached' ? 'ok' : status === 'behind' ? 'over' : 'ok';
-
-  /*
-   * One node for the card — see TransactionRow. A goal is the worst offender
-   * of the three: name, saved, percent, target and remaining were five
-   * separate stops, and the percentage was announced with no idea what it was
-   * a percentage of.
-   */
+  // One announcement for the card — see TransactionRow for why.
   const savedLabel = useMoneyDescription(saved);
   const remainingLabel = useMoneyDescription(remaining);
   const label = [
     goal.name,
     `${savedLabel} saved`,
     `${Math.round(percent)} percent`,
-    status === 'reached' ? 'Goal reached' : `${remainingLabel} to go`,
-  ].join(', ');
+    reached ? 'Goal reached' : `${remainingLabel} to go`,
+    status === 'behind' ? 'past its date' : null,
+  ].filter(Boolean).join(', ');
+
+  const note = reached
+    ? 'Reached'
+    : pace?.overdue
+      ? 'Past its date'
+      : pace
+        ? `About ${money(pace.perMonthNeeded)} a month`
+        : model === 'linked' ? 'Follows an account' : undefined;
 
   return (
-    <Pressable
-      onPress={onPress}
-      accessible
-      accessibilityRole="button"
-      accessibilityLabel={label}
+    <RingRow
+      title={goal.name}
+      detail={`${Math.round(percent)}% of ${money(goal.targetAmount)}`}
+      {...(note ? { note, noteIsWarning: status === 'behind' } : {})}
+      value={<Money minor={saved} bare variant="amountRow" />}
+      percent={percent}
+      fill={STATUS_FILL[status]}
+      icon={reached ? 'check' : 'flag-outline'}
+      label={label}
+      {...(onPress ? { onPress } : {})}
       testID={`goal-${goal.id}`}
-      style={({ pressed }) => ({
-        padding: theme.spacing.base,
-        gap: theme.spacing.sm,
-        borderRadius: theme.radius.lg,
-        borderWidth: theme.borderWidth.hairline,
-        borderColor: theme.colors.border,
-        backgroundColor: pressed ? theme.colors.surfacePressed : theme.colors.surface,
-      })}
-    >
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <AppText variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
-          {goal.name}
-        </AppText>
-        <Money minor={saved} variant="amountMedium" tone={status === 'reached' ? 'income' : 'neutral'} />
-      </View>
-
-      <ProgressRail
-        decorative
-        percent={percent}
-        status={railStatus}
-        label={`${goal.name}: ${Math.round(percent)} percent saved`}
-      />
-
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <AppText variant="caption" tone="secondary">
-          {Math.round(percent)}% of <Money minor={goal.targetAmount} variant="amountCaption" tone="inherit" />
-        </AppText>
-        {status === 'reached' ? (
-          <AppText variant="caption" tone="brand">
-            Reached
-          </AppText>
-        ) : (
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            <AppText variant="caption" tone="secondary">
-              To go
-            </AppText>
-            <Money minor={remaining} variant="amountCaption" />
-          </View>
-        )}
-      </View>
-
-      {/* Say which model is in play, so progress is never mysterious. */}
-      <AppText variant="caption" tone="secondary">
-        {model === 'linked'
-          ? 'Tracks a linked account balance'
-          : 'Held out of your account balances'}
-        {pace?.overdue ? ' · past its date' : ''}
-      </AppText>
-
-      {pace && !pace.overdue && status !== 'reached' ? (
-        <AppText variant="caption" tone="secondary">
-          About <Money minor={pace.perMonthNeeded} variant="amountCaption" tone="inherit" /> a month
-          to reach it in time.
-        </AppText>
-      ) : null}
-    </Pressable>
+    />
   );
 }

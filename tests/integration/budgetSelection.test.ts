@@ -11,8 +11,7 @@ import { budgetsRepo } from '@/database/repositories/budgets';
 import { categoriesRepo } from '@/database/repositories/categories';
 import { preferencesRepo } from '@/database/repositories/preferences';
 import { transactionsRepo } from '@/database/repositories/transactions';
-import { overallBudgetProgressFor } from '@/hooks/useOverallBudgets';
-import { budgetIdsOf, budgetsForDate, toOverallBudget } from '@/services/finance/overallBudget';
+import { overallBudgetProgressFor, budgetIdsOf, budgetsForDate, toOverallBudget } from '@/services/finance/overallBudget';
 import type { SqlDriver } from '@/database/types';
 
 const DEC = { start: '2026-12-01', end: '2026-12-31' };

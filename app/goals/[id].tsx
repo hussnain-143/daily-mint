@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Money, useMoneyFormatter } from '@/components/ui/Money';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { ProgressRail } from '@/components/ui/ProgressRail';
+import { Ring, RingFigure } from '@/components/ui/Ring';
 import { AmountKeypad } from '@/components/ui/AmountKeypad';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ListCard } from '@/components/ui/ListCard';
@@ -23,7 +23,7 @@ import { toGoalContribution } from '@/services/finance/goalMapping';
 import { parseAmount, toInputString } from '@/services/finance/money';
 import { todayIso } from '@/services/finance/dates';
 import { AccountChips } from '@/components/ui/AccountChips';
-import { accountBalanceOf } from '@/services/finance/ledger';
+import { accountSummaries } from '@/services/finance/ledger';
 import { useToast } from '@/components/ui/Toast';
 import { useDateFormat } from '@/hooks/useDateFormat';
 import { usePreferencesStore } from '@/store/preferences';
@@ -93,6 +93,12 @@ export default function GoalDetailScreen() {
       .sort((a, b) => (order.get(a.id) ?? last) - (order.get(b.id) ?? last));
   }, [holdings, accounts]);
 
+  // Once per change to the ledger, not once per key on the keypad.
+  const balances = useMemo(
+    () => new Map(accountSummaries(accounts, transactions, contributions).map((s) => [s.account.id, s.balance])),
+    [accounts, transactions, contributions]
+  );
+
   if (!progress) {
     return (
       <Screen>
@@ -120,9 +126,7 @@ export default function GoalDetailScreen() {
       : holderAccounts[0]?.id ?? '';
   const accountId = mode === 'add' ? addAccountId : effectiveWithdrawId;
   const sourceAccount = accounts.find((a) => a.id === accountId);
-  const sourceBalance = sourceAccount
-    ? accountBalanceOf(sourceAccount, transactions, contributions)
-    : 0;
+  const sourceBalance = balances.get(accountId) ?? 0;
   const withdrawLimit = sourceAccount ? withdrawableInto(holdings, sourceAccount.id) : 0;
 
   const canSubmit =
@@ -170,10 +174,16 @@ export default function GoalDetailScreen() {
       setError(null);
       setErrorLimit(null);
       refresh();
+      const own = holdings.find((h) => h.accountId === sourceAccount.id)?.amount ?? 0;
+      const returned = Math.min(parsed, own);
       toast(
         mode === 'add'
           ? `${moneyText(parsed, { exact: true })} set aside from ${sourceAccount.name}.`
-          : `${moneyText(parsed, { exact: true })} returned to ${sourceAccount.name}.`
+          : returned === parsed
+            ? `${moneyText(parsed, { exact: true })} returned to ${sourceAccount.name}.`
+            : returned === 0
+              ? `${moneyText(parsed, { exact: true })} taken out of the goal. It never left an account, so no balance changes.`
+              : `${moneyText(returned, { exact: true })} returned to ${sourceAccount.name}. The rest never left an account.`
       );
     } catch (e) {
       /*
@@ -197,13 +207,17 @@ export default function GoalDetailScreen() {
      * affected" was true once; now one of two things happens to real money.
      */
     const reached = status === 'reached' && saved > 0;
+    // Only this much really left an account; see GoalRemoval.
+    const moving = holdings.reduce((sum, h) => (h.accountId === null ? sum : sum + h.amount), 0);
     const agreed = await confirm({
       title: `Delete "${goal.name}"?`,
-      message: reached
-        ? `This goal was reached, so the ${moneyText(saved)} set aside counts as spent on it. It is recorded as an expense and does not return to your accounts.`
-        : saved > 0
-          ? `The ${moneyText(saved)} set aside goes back to the account it came from. Nothing is spent.`
-          : 'Nothing is set aside, so nothing moves.',
+      message: model === 'linked'
+        ? `Only the goal is removed. ${linkedAccount?.name ?? 'The account'} and its balance stay as they are.`
+        : moving === 0
+          ? 'No account balance changes.'
+          : reached
+            ? `This goal was reached, so the ${moneyText(moving)} set aside counts as spent on it. It is recorded as an expense and does not return to your accounts.`
+            : `The ${moneyText(moving)} set aside goes back to the account it came from. Nothing is spent.`,
       confirmLabel: 'Delete',
       destructive: true,
     });
@@ -217,7 +231,7 @@ export default function GoalDetailScreen() {
     }
     refresh();
     toast(
-      result.outcome === 'spent'
+      result.outcome === 'spent' && result.amount > 0
         ? `${moneyText(result.amount)} recorded as spent on ${goal.name}.`
         : result.amount > 0
           ? `${moneyText(result.amount)} returned to your accounts.`
@@ -231,30 +245,28 @@ export default function GoalDetailScreen() {
 
   return (
     <Screen scroll>
-      <Card style={{ gap: theme.spacing.sm }}>
-        <AppText variant="micro" tone="secondary">
-          SAVED
-        </AppText>
-        <Money minor={saved} variant="amountHero" tone={status === 'reached' ? 'income' : 'neutral'} />
-        <ProgressRail
-          percent={percent}
-          status={status === 'behind' ? 'over' : 'ok'}
-          height={10}
-          label={`${goal.name}: ${Math.round(percent)} percent saved`}
-        />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <Stack.Screen options={{ title: goal.name }} />
+      <View style={{ alignItems: 'center' }}>
+        <Ring
+          size={208}
+          thickness={20}
+          arcs={[{ percent, color: status === 'behind' ? theme.colors.expenseGraphic : theme.colors.accent }]}
+        >
+          <AppText variant="caption" tone="secondary">Saved</AppText>
+          <RingFigure minor={saved} width={138} max={52} />
           <AppText variant="caption" tone="secondary">
-            {Math.round(percent)}% of <Money minor={goal.targetAmount} variant="amountCaption" tone="inherit" />
+            of <Money minor={goal.targetAmount} variant="amountCaption" tone="inherit" />
           </AppText>
-          {status === 'reached' ? (
-            <AppText variant="caption" tone="brand">Reached</AppText>
-          ) : (
-            <View style={{ flexDirection: 'row', gap: 4 }}>
-              <AppText variant="caption" tone="secondary">To go</AppText>
-              <Money minor={remaining} variant="amountCaption" />
-            </View>
-          )}
-        </View>
+        </Ring>
+      </View>
+      <Card style={{ gap: theme.spacing.xs }}>
+        {status === 'reached' ? (
+          <AppText variant="bodyStrong" tone="brand">Reached</AppText>
+        ) : (
+          <AppText variant="bodyStrong">
+            <Money minor={remaining} variant="amountRow" /> to go, {Math.round(percent)}% saved
+          </AppText>
+        )}
         {/* Where the money is sitting, so "saved" is never a mystery figure. */}
         {holdings.length > 0 ? (
           <View style={{ gap: 2, paddingTop: theme.spacing.xs }}>
@@ -270,7 +282,7 @@ export default function GoalDetailScreen() {
 
       {goal.targetDate ? (
         <Card style={{ gap: theme.spacing.xs }}>
-          <AppText variant="micro" tone="secondary">TARGET DATE</AppText>
+          <AppText variant="micro" tone="secondary">Target date</AppText>
           <AppText variant="body">{formatDate(goal.targetDate)}</AppText>
           {pace?.overdue ? (
             <AppText variant="caption" tone="error">
@@ -305,7 +317,7 @@ export default function GoalDetailScreen() {
           ) : (
             <>
               <AccountChips
-                label={mode === 'add' ? 'FROM ACCOUNT' : 'BACK TO ACCOUNT'}
+                label={mode === 'add' ? 'From account' : 'Back to account'}
                 accounts={mode === 'add' ? active : holderAccounts}
                 value={accountId}
                 onChange={mode === 'add' ? setAddAccountId : setWithdrawAccountId}
@@ -341,19 +353,18 @@ export default function GoalDetailScreen() {
                   justifyContent: 'center',
                   paddingHorizontal: theme.spacing.md,
                   borderRadius: theme.radius.md,
-                  borderWidth: theme.borderWidth.hairline,
+                  borderWidth: theme.borderWidth.thick,
                   borderColor: error ? theme.colors.error : theme.colors.borderStrong,
-                  backgroundColor: theme.colors.surfaceMuted,
                 }}
                 accessibilityLabel={`Amount entered: ${amount === '' ? 'nothing yet' : amount}`}
                 testID="contribution-amount"
               >
                 {amount === '' ? (
-                  <AppText variant="title3" tone="secondary">0</AppText>
+                  <AppText variant="title1" tone="secondary">0</AppText>
                 ) : (
                   <Money
                     minor={typed ?? 0}
-                    variant="amountRow"
+                    variant="amountLarge"
                     {...(amount.includes('.') ? { decimals: 'always' as const } : {})}
                   />
                 )}
@@ -363,6 +374,7 @@ export default function GoalDetailScreen() {
                 value={amount}
                 onChange={(v) => { setAmount(v); setError(null); setErrorLimit(null); }}
                 minorUnits={currencyMinorUnits}
+                onCard
               />
 
               {mode === 'withdraw' && withdrawLimit > 0 ? (
@@ -385,7 +397,7 @@ export default function GoalDetailScreen() {
         </Card>
       ) : (
         <Card style={{ gap: theme.spacing.xs }}>
-          <AppText variant="micro" tone="secondary">LINKED ACCOUNT</AppText>
+          <AppText variant="micro" tone="secondary">Linked account</AppText>
           <AppText variant="body">{linkedAccount?.name ?? 'Account no longer exists'}</AppText>
           <AppText variant="caption" tone="secondary">{contributionRule.reason}</AppText>
         </Card>

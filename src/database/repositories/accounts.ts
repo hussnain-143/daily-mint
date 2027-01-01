@@ -197,8 +197,8 @@ export const accountsRepo = {
     const goals = count(
       `SELECT COUNT(*) AS n FROM (
          SELECT id FROM savings_goals WHERE linked_account_id = ?
-         UNION ALL
-         SELECT id FROM goal_contributions WHERE account_id = ?
+         UNION
+         SELECT goal_id FROM goal_contributions WHERE account_id = ?
        )`,
       [id, id]
     );

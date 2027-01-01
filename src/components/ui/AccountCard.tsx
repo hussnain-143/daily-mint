@@ -49,13 +49,11 @@ export function AccountCard({
         gap: theme.spacing.md,
         padding: theme.spacing.base,
         borderRadius: theme.radius.lg,
-        borderWidth: theme.borderWidth.hairline,
-        borderColor: theme.colors.border,
         backgroundColor: pressed ? theme.colors.surfacePressed : theme.colors.surface,
       })}
     >
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <CategoryIcon icon={account.icon} color={account.color} size={40} muted={archived} />
+        <CategoryIcon icon={account.icon} color={account.color} size={44} muted={archived} />
       </View>
 
       <View
@@ -74,7 +72,12 @@ export function AccountCard({
         </AppText>
       </View>
       {/* A negative balance shows in expense tone and is never hidden. */}
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        // The name keeps at least a third of the row, whatever the balance.
+        style={{ maxWidth: '55%' }}
+      >
         <Money
           minor={balance}
           variant="amountMedium"

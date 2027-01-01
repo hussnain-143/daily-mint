@@ -106,7 +106,7 @@ export function EmptyState({
         {icon ? (
           <MaterialCommunityIcons name={icon} size={34} color={accent} />
         ) : (
-          <LeafMark size={36} color={accent} outline accessibilityHidden />
+          <LeafMark size={36} color={accent} accessibilityHidden />
         )}
       </View>
 

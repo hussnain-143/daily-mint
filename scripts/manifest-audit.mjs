@@ -48,6 +48,11 @@ const check = (name, failures, why) =>
   failures.length === 0 ? pass.push(name) : findings.push({ name, why, failures });
 
 console.log('\nDaily Mint — generated Android manifest audit');
+if (existsSync(join(ROOT, 'android'))) {
+  // `prebuild --clean` would regenerate it, losing any build it was made for.
+  console.error('An android/ folder already exists. Move or delete it, then run this again.\n');
+  process.exit(1);
+}
 console.log('Regenerating a PRODUCTION manifest...\n');
 /*
  * Whether a native project ALREADY existed before this audit ran.
@@ -68,7 +73,7 @@ const gradle = readFileSync(GRADLE, 'utf8');
 const permissions = effectivePermissions(xml);
 
 /** Exactly what a local-only finance app may ask for. */
-const ALLOWED = ['USE_BIOMETRIC', 'USE_FINGERPRINT', 'VIBRATE', 'POST_NOTIFICATIONS'];
+const ALLOWED = ['VIBRATE', 'POST_NOTIFICATIONS'];
 
 // Android 13+ requires this to be DECLARED, or the runtime prompt never
 // appears and reminders silently never arrive. An earlier build shipped

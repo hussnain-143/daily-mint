@@ -6,9 +6,11 @@ import { Button } from './Button';
 import { CategoryIcon } from './CategoryIcon';
 import { IconGrid } from './IconGrid';
 import { SegmentedControl } from './SegmentedControl';
+import { FormError } from './FormError';
+import { useFormGuard } from '@/hooks/useUnsavedChanges';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
-  COLOR_KEYS, CATEGORY_COLORS,
+  COLOR_KEYS, TILE_COLORS,
   type CategoryIconKey, type CategoryColorKey,
 } from '@/domain/categoryIcons';
 import type { CategoryKind } from '@/domain/transaction';
@@ -45,30 +47,32 @@ export function CategoryEditor({
   submitLabel: string;
   error?: string | null;
   saving?: boolean;
-  onSubmit: (draft: CategoryDraft) => void;
+  /** `release` stops the unsaved-changes guard; call it once it is stored. */
+  onSubmit: (draft: CategoryDraft, release: () => void) => void;
 }) {
   const theme = useTheme();
   const [name, setName] = useState(initial.name);
   const [kind, setKind] = useState<CategoryKind>(initial.kind);
   const [icon, setIcon] = useState<CategoryIconKey>(initial.icon);
   const [color, setColor] = useState<CategoryColorKey>(initial.color);
+  const { release } = useFormGuard([name, kind, icon, color]);
 
   return (
     <>
       <Card style={{ alignItems: 'center', gap: theme.spacing.sm }}>
-        <AppText variant="micro" tone="secondary">PREVIEW</AppText>
+        <AppText variant="micro" tone="secondary">Preview</AppText>
         <CategoryIcon icon={icon} color={color} size={64} />
         <AppText variant="title3">{name.trim() || 'New category'}</AppText>
       </Card>
 
       <Card style={{ gap: theme.spacing.md }}>
         <View style={{ gap: theme.spacing.xs }}>
-          <AppText variant="micro" tone="secondary">NAME</AppText>
+          <AppText variant="micro" tone="secondary">Name</AppText>
           <TextInput
             value={name}
             onChangeText={setName}
             placeholder="Coffee"
-            placeholderTextColor={theme.colors.textDisabled}
+            placeholderTextColor={theme.colors.textSecondary}
             accessibilityLabel="Category name"
             testID="category-name"
             maxLength={40}
@@ -76,7 +80,7 @@ export function CategoryEditor({
               height: theme.control.inputHeight,
               paddingHorizontal: theme.spacing.md,
               borderRadius: theme.radius.md,
-              borderWidth: theme.borderWidth.hairline,
+              borderWidth: theme.borderWidth.thick,
               borderColor: error ? theme.colors.error : theme.colors.borderStrong,
               color: theme.colors.textPrimary,
               ...theme.text.body,
@@ -91,19 +95,19 @@ export function CategoryEditor({
           </AppText>
         ) : (
           <View style={{ gap: theme.spacing.xs }}>
-            <AppText variant="micro" tone="secondary">TYPE</AppText>
+            <AppText variant="micro" tone="secondary">Type</AppText>
             <SegmentedControl segments={KINDS} value={kind} onChange={setKind} testIDPrefix="kind" />
           </View>
         )}
       </Card>
 
       <Card style={{ gap: theme.spacing.md }}>
-        <AppText variant="micro" tone="secondary">ICON</AppText>
+        <AppText variant="micro" tone="secondary">Icon</AppText>
         <IconGrid value={icon} color={color} onChange={setIcon} testIDPrefix="icon" />
       </Card>
 
       <Card style={{ gap: theme.spacing.md }}>
-        <AppText variant="micro" tone="secondary">COLOUR</AppText>
+        <AppText variant="micro" tone="secondary">Colour</AppText>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
             {COLOR_KEYS.map((key) => {
@@ -131,7 +135,7 @@ export function CategoryEditor({
                       width: 28,
                       height: 28,
                       borderRadius: theme.radius.pill,
-                      backgroundColor: CATEGORY_COLORS[key],
+                      backgroundColor: TILE_COLORS[key],
                     }}
                   />
                 </Pressable>
@@ -141,16 +145,14 @@ export function CategoryEditor({
         </ScrollView>
       </Card>
 
-      {error ? (
-        <AppText variant="label" tone="error" testID="category-form-error">{error}</AppText>
-      ) : null}
+      <FormError message={error} testID="category-form-error" />
 
       <Button
         label={submitLabel}
         block
         loading={saving}
         disabled={saving || name.trim().length === 0}
-        onPress={() => onSubmit({ name: name.trim(), kind, icon, color })}
+        onPress={() => onSubmit({ name: name.trim(), kind, icon, color }, release)}
         testID="save-category"
       />
     </>

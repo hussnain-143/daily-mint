@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View, TextInput } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
@@ -18,8 +18,10 @@ import { useDatabase } from '@/database/DatabaseProvider';
 import { loansRepo } from '@/database/repositories/loans';
 import { useActiveAccounts, useLedger } from '@/hooks/useLedger';
 import { useDateFormat } from '@/hooks/useDateFormat';
+import { useFormGuard } from '@/hooks/useUnsavedChanges';
+import { FormError } from '@/components/ui/FormError';
 import { addMonths, todayIso } from '@/services/finance/dates';
-import { accountBalanceOf } from '@/services/finance/ledger';
+import { accountSummaries } from '@/services/finance/ledger';
 import { parseAmount } from '@/services/finance/money';
 import { checkOverdraft } from '@/services/finance/overdraft';
 import { usePreferencesStore } from '@/store/preferences';
@@ -44,7 +46,9 @@ export default function LoanFormScreen() {
   const confirm = useConfirm();
   const moneyText = useMoneyFormatter();
   const formatDate = useDateFormat();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  /** `amount`, `accountId` and `note` arrive when Add was switched to Loan. */
+  const params = useLocalSearchParams<{ id?: string; amount?: string; accountId?: string; note?: string }>();
+  const { id } = params;
   const { loans, transactions, contributions, refresh } = useLedger();
   const accounts = useActiveAccounts();
   const { currencyCode, currencyMinorUnits } = usePreferencesStore();
@@ -52,14 +56,25 @@ export default function LoanFormScreen() {
 
   const [direction, setDirection] = useState<LoanDirection>('lent');
   const [person, setPerson] = useState(() => existing?.person ?? '');
-  const [raw, setRaw] = useState('');
-  const [accountId, setAccountId] = useState(() => accounts[0]?.id ?? '');
+  const [raw, setRaw] = useState(() => (/^\d+\.?\d*$/.test(params.amount ?? '') ? params.amount! : ''));
+  const [accountId, setAccountId] = useState(
+    () => (accounts.find((a) => a.id === params.accountId) ?? accounts[0])?.id ?? ''
+  );
   const [occurredOn, setOccurredOn] = useState(() => todayIso());
   const [dueOn, setDueOn] = useState<string | null>(() => existing?.due_on ?? null);
-  const [note, setNote] = useState(() => existing?.note ?? '');
+  const [note, setNote] = useState(() => existing?.note ?? params.note ?? '');
   const [picking, setPicking] = useState<'date' | 'due' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The field the message is about, so the right box turns red. */
+  const [errorField, setErrorField] = useState<'person' | 'amount' | null>(null);
   const [saving, setSaving] = useState(false);
+  const { release } = useFormGuard([direction, person, raw, accountId, occurredOn, dueOn, note]);
+
+  // Once per change to the ledger, not once per key on the keypad.
+  const balances = useMemo(
+    () => new Map(accountSummaries(accounts, transactions, contributions).map((s) => [s.account.id, s.balance])),
+    [accounts, transactions, contributions]
+  );
 
   if (id && !existing) {
     return (
@@ -92,12 +107,14 @@ export default function LoanFormScreen() {
 
   const lent = direction === 'lent';
   const account = accounts.find((a) => a.id === accountId);
-  const balance = account ? accountBalanceOf(account, transactions, contributions) : 0;
+  const balance = balances.get(accountId) ?? 0;
 
   async function save() {
     if (saving) return;
     setError(null);
+    setErrorField(null);
     if (!person.trim()) {
+      setErrorField('person');
       setError('Enter who this loan is with.');
       return;
     }
@@ -112,6 +129,7 @@ export default function LoanFormScreen() {
       code: currencyCode, minorUnits: currencyMinorUnits, symbol: '', showDecimals: true,
     });
     if (amount === null || amount <= 0) {
+      setErrorField('amount');
       setError('Enter an amount greater than zero.');
       return;
     }
@@ -161,6 +179,7 @@ export default function LoanFormScreen() {
     }
     refresh();
     toast(done);
+    release();
     router.back();
   }
 
@@ -168,7 +187,7 @@ export default function LoanFormScreen() {
     height: theme.control.inputHeight,
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.md,
-    borderWidth: theme.borderWidth.hairline,
+    borderWidth: theme.borderWidth.thick,
     borderColor: theme.colors.borderStrong,
     color: theme.colors.textPrimary,
     ...theme.text.body,
@@ -184,17 +203,17 @@ export default function LoanFormScreen() {
         )}
         <View style={{ gap: theme.spacing.xs }}>
           <AppText variant="micro" tone="secondary">
-            {(existing?.direction ?? direction) === 'lent' ? 'WHO OWES YOU' : 'WHO YOU OWE'}
+            {(existing?.direction ?? direction) === 'lent' ? 'Who owes you' : 'Who you owe'}
           </AppText>
           <TextInput
             value={person}
-            onChangeText={(v) => { setPerson(v); setError(null); }}
+            onChangeText={(v) => { setPerson(v); setError(null); setErrorField(null); }}
             placeholder="Name"
-            placeholderTextColor={theme.colors.textDisabled}
+            placeholderTextColor={theme.colors.textSecondary}
             accessibilityLabel="Person"
             testID="loan-person"
             maxLength={60}
-            style={inputStyle}
+            style={[inputStyle, errorField === 'person' ? { borderColor: theme.colors.error } : null]}
           />
         </View>
       </Card>
@@ -204,11 +223,12 @@ export default function LoanFormScreen() {
           <AmountField
             label="Amount"
             value={raw}
-            onChange={(v) => { setRaw(v); setError(null); }}
+            onChange={(v) => { setRaw(v); setError(null); setErrorField(null); }}
+            error={errorField === 'amount'}
             testID="loan-amount"
           />
           <AccountChips
-            label={lent ? 'PAID FROM' : 'RECEIVED INTO'}
+            label={lent ? 'Paid from' : 'Received into'}
             accounts={accounts}
             value={accountId}
             onChange={setAccountId}
@@ -216,7 +236,7 @@ export default function LoanFormScreen() {
             balance={balance}
           />
           <DateRow
-            label="DATE"
+            label="Date"
             value={occurredOn === todayIso() ? 'Today' : formatDate(occurredOn)}
             onPress={() => setPicking('date')}
             testID="loan-date"
@@ -226,19 +246,19 @@ export default function LoanFormScreen() {
 
       <Card style={{ gap: theme.spacing.md }}>
         <DateRow
-          label="DUE BACK (OPTIONAL)"
+          label="Due back (optional)"
           value={dueOn ? formatDate(dueOn) : 'No due date'}
           onPress={() => setPicking('due')}
           testID="loan-due"
           {...(dueOn ? { onClear: () => setDueOn(null) } : {})}
         />
         <View style={{ gap: theme.spacing.xs }}>
-          <AppText variant="micro" tone="secondary">NOTE (OPTIONAL)</AppText>
+          <AppText variant="micro" tone="secondary">Note (optional)</AppText>
           <TextInput
             value={note}
             onChangeText={setNote}
             placeholder="What was it for?"
-            placeholderTextColor={theme.colors.textDisabled}
+            placeholderTextColor={theme.colors.textSecondary}
             accessibilityLabel="Note"
             testID="loan-note"
             maxLength={200}
@@ -247,9 +267,7 @@ export default function LoanFormScreen() {
         </View>
       </Card>
 
-      {error ? (
-        <AppText variant="label" tone="error" testID="loan-error">{error}</AppText>
-      ) : null}
+      <FormError message={error} testID="loan-error" />
 
       <Button
         label={existing ? 'Save changes' : lent ? 'Save money lent' : 'Save money borrowed'}

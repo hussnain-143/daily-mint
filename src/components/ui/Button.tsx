@@ -1,4 +1,5 @@
 import { Pressable, ActivityIndicator, View, type StyleProp, type ViewStyle } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
 
@@ -15,6 +16,8 @@ export interface ButtonProps {
   style?: StyleProp<ViewStyle>;
   /** Overrides the label colour, for a button drawn on a hero surface. */
   labelColor?: string;
+  /** Drawn before the label. */
+  icon?: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
   testID?: string;
 }
 
@@ -27,6 +30,7 @@ export function Button({
   block = false,
   style,
   labelColor,
+  icon,
   testID,
 }: ButtonProps) {
   const theme = useTheme();
@@ -39,7 +43,7 @@ export function Button({
   // on the dark ground an outlined green label on nothing read as a status
   // line, not a control. `ghost` stays bare for genuinely tertiary actions.
   const palette: Record<ButtonIntent, { bg: string; fg: string; border: string }> = {
-    primary:   { bg: theme.colors.brand,  fg: theme.colors.textOnBrand, border: 'transparent' },
+    primary:   { bg: theme.colors.action, fg: theme.colors.onAction, border: 'transparent' },
     secondary: { bg: theme.colors.brandSubtle, fg: theme.colors.brand, border: 'transparent' },
     ghost:     { bg: 'transparent', fg: theme.colors.brand, border: 'transparent' },
     danger:    { bg: 'transparent', fg: theme.colors.error, border: theme.colors.borderStrong },
@@ -67,13 +71,14 @@ export function Button({
           backgroundColor: inert
             ? theme.colors.surfaceMuted
             : pressed && intent === 'primary'
-              ? theme.colors.brandPressed
+              ? theme.colors.actionPressed
               : pressed
                 ? theme.colors.surfacePressed
                 : c.bg,
           alignItems: 'center',
           justifyContent: 'center',
-          alignSelf: block ? 'stretch' : 'flex-start',
+          // Undefined, not flex-start: a parent that centres its children can.
+          alignSelf: block ? 'stretch' : undefined,
           opacity: pressed && !inert ? 0.95 : 1,
         },
         style,
@@ -82,8 +87,15 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={inert ? theme.colors.textSecondary : c.fg} />
       ) : (
-        <View>
-          <AppText variant="bodyStrong" style={{ color: inert ? theme.colors.textSecondary : (labelColor ?? c.fg) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+          {icon ? (
+            <MaterialCommunityIcons
+              name={icon}
+              size={20}
+              color={inert ? theme.colors.textSecondary : (labelColor ?? c.fg)}
+            />
+          ) : null}
+          <AppText variant="bodyStrong" numberOfLines={1} style={{ color: inert ? theme.colors.textSecondary : (labelColor ?? c.fg) }}>
             {label}
           </AppText>
         </View>

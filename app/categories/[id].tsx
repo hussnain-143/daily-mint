@@ -6,11 +6,13 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { CategoryEditor, type CategoryDraft } from '@/components/ui/CategoryEditor';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
+import { useToast } from '@/components/ui/Toast';
 import { categoriesRepo, DuplicateCategoryError } from '@/database/repositories/categories';
 import type { CategoryIconKey, CategoryColorKey } from '@/domain/categoryIcons';
 
 export default function EditCategoryScreen() {
   const router = useRouter();
+  const toast = useToast();
   const db = useDatabase();
   const { allCategories, refresh } = useLedger();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -37,7 +39,7 @@ export default function EditCategoryScreen() {
     );
   }
 
-  function submit(draft: CategoryDraft) {
+  function submit(draft: CategoryDraft, release: () => void) {
     if (saving) return;
     setSaving(true);
     setError(null);
@@ -50,6 +52,8 @@ export default function EditCategoryScreen() {
         color: draft.color,
       });
       refresh();
+      toast('Category updated');
+      release();
       router.back();
     } catch (e) {
       setError(

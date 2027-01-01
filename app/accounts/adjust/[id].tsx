@@ -13,6 +13,8 @@ import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
+import { useFormGuard } from '@/hooks/useUnsavedChanges';
+import { FormError } from '@/components/ui/FormError';
 import { preferencesRepo } from '@/database/repositories/preferences';
 import { transactionsRepo } from '@/database/repositories/transactions';
 import { parseBalance } from '@/services/finance/money';
@@ -61,6 +63,7 @@ export default function AdjustBalanceScreen() {
   const { today: occurredOn } = useToday();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const { release } = useFormGuard([raw, reason]);
 
   const current = useMemo(
     () => (account ? accountBalanceOf(account, transactions, contributions) : 0),
@@ -113,6 +116,7 @@ export default function AdjustBalanceScreen() {
       });
       refresh();
       toast('Balance corrected');
+      release();
       router.back();
     } catch (e) {
       // The user keeps everything they typed.
@@ -125,8 +129,8 @@ export default function AdjustBalanceScreen() {
     height: theme.control.inputHeight,
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.md,
-    borderWidth: theme.borderWidth.hairline,
-    borderColor: error ? theme.colors.error : theme.colors.borderStrong,
+    borderWidth: theme.borderWidth.thick,
+    borderColor: theme.colors.borderStrong,
     color: theme.colors.textPrimary,
     ...theme.text.body,
   };
@@ -135,7 +139,7 @@ export default function AdjustBalanceScreen() {
     <Screen scroll>
       <Card style={{ gap: theme.spacing.xs }}>
         <AppText variant="micro" tone="secondary">
-          {account.name.toUpperCase()} — BALANCE NOW
+          {account.name} now
         </AppText>
         <Money minor={current} variant="amountHero" tone={current < 0 ? 'expense' : 'neutral'} />
         <AppText variant="caption" tone="secondary">
@@ -156,7 +160,7 @@ export default function AdjustBalanceScreen() {
           value={reason}
           onChangeText={setReason}
           placeholder="Why? (optional)"
-          placeholderTextColor={theme.colors.textDisabled}
+          placeholderTextColor={theme.colors.textSecondary}
           accessibilityLabel="Reason for the correction"
           testID="adjustment-reason"
           style={inputStyle}
@@ -170,7 +174,7 @@ export default function AdjustBalanceScreen() {
       {outcome?.kind === 'plan' ? (
         <Card style={{ gap: theme.spacing.xs }} testID="adjustment-preview">
           <AppText variant="micro" tone="secondary">
-            THIS RECORDS
+            This records
           </AppText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
             <Money
@@ -191,11 +195,11 @@ export default function AdjustBalanceScreen() {
         </Card>
       ) : null}
 
-      {error ? (
-        <AppText variant="label" tone="error" testID="adjust-error">
-          {error}
-        </AppText>
-      ) : null}
+      {/* A refusal that does not need a press: Save is off while it stands. */}
+      <FormError
+        message={error ?? (outcome?.kind === 'noop' && raw !== '' ? outcome.reason : null)}
+        testID="adjust-error"
+      />
 
       <Button
         label="Record correction"

@@ -36,6 +36,7 @@ describe('migrations', () => {
       'preferences',
       'recurring_occurrences',
       'recurring_rules',
+      'restore_snapshot',
       'savings_goals',
       'schema_migrations',
       'transaction_budgets',

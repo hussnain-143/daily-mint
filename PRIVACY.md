@@ -1,6 +1,6 @@
 # Daily Mint — Privacy Policy
 
-**Last updated: 9 December 2026 · Applies to version 0.1.0**
+**Last updated: 1 January 2027 · Applies to version 0.1.0**
 
 > ⚠️ **Two placeholders must be filled before publishing:** the support email
 > and the public URL of this policy. Google Play and the App Store both require
@@ -57,7 +57,9 @@ recovery is needed — because there is no account.
 
 ## Device backups
 
-The database is **excluded from Google and iCloud automatic backups.**
+On Android, the database is **excluded from Google's automatic backup.** There
+is no iPhone version yet; one will not be released until the same is true of
+iCloud.
 
 The reason matters: the key lives in the Keystore/Keychain and does not travel
 with an OS backup. A restored database without its key is permanently
@@ -72,9 +74,14 @@ a restore.
 
 The in-app backup writes a single JSON file to the app's temporary storage and
 hands it to your system share sheet. **You choose where it goes** — the app
-never picks a destination and never uploads anywhere.
+never picks a destination and never uploads anywhere. The temporary copy stays
+in the app's private storage, so the app you sent it to can finish reading it,
+and is deleted the next time Daily Mint starts or exports after a day.
 
-A backup contains your financial records. It does **not** contain your
+When you restore a backup, what was in the app before is kept inside the
+encrypted database for 30 days so you can undo it, and is then deleted.
+
+A backup contains your financial records and your notification settings. It does **not** contain your
 encryption key. Once you share a backup file, its security is governed by
 wherever you put it.
 
@@ -115,7 +122,7 @@ not by our good intentions.
 > has to download the app's code from their computer. It is stripped from every
 > store build.
 >
-> An earlier build also shipped **26** permissions rather than 8, including
+> An earlier build also shipped **26** permissions, including
 > Firebase push and install-attribution, because the notification library adds
 > them to the merged manifest automatically. They were never used, and they are
 > now explicitly removed. We found this by dumping permissions from the built

@@ -10,15 +10,17 @@ npm test                # jest only
 
 | Layer | State |
 |---|---|
-| Financial calculations | **322 tests**, 98% statement coverage on `src/services/finance/` |
+| Financial calculations | Unit tests, 90% coverage enforced on `src/services/finance/` |
 | Database schema, constraints, triggers | Tested against real SQLite via `node:sqlite` |
 | Migrations, incl. v1 → v2 upgrade with data | Tested |
 | Backup, validation, atomic restore | Tested, incl. 10 failure paths |
 | Brief §7 financial edge cases | Tested explicitly, 26 cases |
 | Static security claims | 10 automated checks |
 | Static accessibility rules | 9 automated checks |
-| **Any screen rendering** | **Never run** |
-| **SQLCipher, biometrics, notifications, file I/O** | **Never executed** |
+| Every screen draws, light and dark | `tests/screens/everyScreen.test.tsx`, over a real database |
+| Main flows, from tap to stored row | `tests/screens/`: add, edit, transfer, delete, goals, loans, backup |
+| Leaving screens, unsaved changes | Against the real router |
+| **SQLCipher, notification delivery, sharing** | **Only on a phone, by hand** |
 | **E2E flows** | **Written, never executed** |
 | **Device performance, TalkBack, real hardware** | **Never measured** |
 
@@ -62,7 +64,8 @@ figures are **relative**, not device numbers.
 
 ### Known finding: whole-ledger loading
 
-`useLedger` reads the entire ledger on every mutation. At 50k transactions that
+`useLedger` reads the entire ledger once on every mutation (it used to be
+twice). At 50k transactions that
 is ~225 ms to load plus ~40 ms to derive balances — on a *desktop*. A mid-range
 Android device would plausibly be several times slower, on every save.
 
@@ -96,4 +99,5 @@ rubber stamps.
   per-page encryption cost that is **not** reflected here at all.
 - The accessibility audit is static. TalkBack has never run.
 - E2E flows have never executed.
-- No screen in this app has ever been rendered on a device or emulator.
+- Screen tests draw in Node, not on a phone: fonts, keyboard and gestures are
+  not covered.

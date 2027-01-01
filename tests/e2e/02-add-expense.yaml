@@ -4,7 +4,9 @@ appId: com.dailymint.app
 - launchApp:
     clearState: false
 - tapOn:
-    id: "add"
+    id: "add-record-fab"
+- tapOn:
+    id: "add-expense"
 
 # Type defaults to Expense, account to the last used, date to today —
 # so an ordinary expense needs only an amount and a category.

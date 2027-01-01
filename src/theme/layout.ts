@@ -10,11 +10,11 @@ export const spacing = {
 
 export const radius = {
   none: 0,
-  sm: 8,     // chips, badges
-  md: 12,    // inputs, buttons
-  lg: 18,    // cards
-  xl: 24,    // hero cards, bottom sheets
-  xxl: 28,   // the balance hero
+  sm: 10,    // badges
+  md: 16,    // inputs
+  lg: 22,    // cards and tiles
+  xl: 28,    // blocks, bottom sheets
+  xxl: 38,   // the block that leads Home
   pill: 999, // segmented controls, FAB
 } as const;
 
@@ -41,21 +41,21 @@ export const iconSize = { xs: 14, sm: 16, md: 20, lg: 24, xl: 32 } as const;
 export const hitTarget = { min: 48 } as const;
 
 export const control = {
-  buttonHeight:   { sm: 36, md: 48, lg: 56 },
-  inputHeight:    48,
+  buttonHeight:   { sm: 36, md: 52, lg: 56 },
+  inputHeight:    52,
   rowMinHeight:   56,
-  tabBarHeight:   64,
-  /** Gap between the floating tab island and the safe-area edge. */
-  tabBarInset:    8,
+  /** The dock. The Add button is its right-hand end, so they share a height. */
+  tabBarHeight:   62,
+  /** Gap between the dock and the safe-area edge. */
+  tabBarInset:    12,
   /**
    * Space a scrolling tab screen must leave at its bottom.
    *
    * The tab bar floats above the content rather than sitting in the layout,
    * so the navigator reserves nothing — without this the last card scrolls
-   * underneath the island and the Add button. Island (64) + its inset (8) +
-   * the Add button (56) + breathing room.
+   * underneath the dock. Dock (62) + its inset (12) + breathing room.
    */
-  floatingClearance: 64 + 8 + 56 + 24,
+  floatingClearance: 62 + 12 + 24,
   /** Header content height, BELOW the status-bar inset. One value everywhere. */
   headerHeight:   56,
   progressHeight: { sm: 6, md: 8 },

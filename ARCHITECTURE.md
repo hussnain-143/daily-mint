@@ -4,7 +4,7 @@
 
 ```
 app/                      Expo Router screens (presentation)
-  └─ src/features/        screen logic, hooks
+  └─ src/hooks/, src/components/   screen logic and shared UI
        └─ src/services/   ALL financial calculation
             └─ src/database/repositories/   ALL SQL
                  └─ src/database/connection  single owner
@@ -19,7 +19,7 @@ reviewers miss it. `eslint.config.js` encodes it:
 
 | Rule | Effect |
 |---|---|
-| `app/**`, `src/components/**`, `src/features/**` may not import `expo-sqlite` or `database/connection` | Screens cannot open or query the database |
+| `app/**`, `src/components/**` may not import `expo-sqlite` or `database/connection` | Screens cannot open or query the database |
 | `src/database/repositories/**` may not import `services/finance/*` | Repositories return rows; they never compute figures |
 | No hex literal outside `src/theme/palette.ts` | One source of truth for colour |
 
@@ -61,8 +61,8 @@ balances would be a second source that can disagree with it.
 `ColorTokens` is one shared interface, so a token added to one scheme fails to
 compile until it exists in the other. The two themes cannot drift apart.
 
-`npm run check:contrast` parses the real token files and asserts 40 WCAG
-pairings, exiting non-zero on failure.
+`npm run check:contrast` parses the real token files and asserts every WCAG
+pairing, exiting non-zero on failure.
 
 ## Error handling
 
@@ -124,12 +124,13 @@ The highest-consequence code in the app: a bad restore destroys a user's entire
 financial history, and there is no server copy.
 
 - A backup file is **untrusted input**, even one this app wrote. It is fully
-  validated — structure, version, and referential integrity — before anything
+  validated — structure, real dates, amounts, version, and references — before anything
   is touched.
 - A file from a newer schema version is **refused**, not partially understood.
-- Restore takes a **recovery snapshot of the current data first**, then clears
+- Restore keeps **a snapshot of the current data first**, encrypted in the
+  database for 30 days so the user can undo it, then clears
   and reloads inside one transaction. Any failure rolls back and leaves the
-  user's data exactly as it was. Nine tests assert precisely that.
+  user's data exactly as it was.
 - The encryption key is **never** in a backup. A backup carrying its own key
   would make encrypting the database pointless.
 
@@ -163,6 +164,6 @@ The UI offers restore instead.
   "explicitly undefined", which is real, but in React every optional prop passed
   down from another optional prop trips it and the fix is noise rather than a
   caught bug. The rest of `strict` is on, plus `noUncheckedIndexedAccess`.
-- Inter is imported by **per-weight subpath**. The package-root barrel import
+- Outfit is imported by **per-weight subpath**. The package-root barrel import
   pulls all 18 weights because the bundler cannot tree-shake `require()`d font
   assets — that shipped 5.9 MB of fonts instead of 1.31 MB.

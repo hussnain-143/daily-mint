@@ -7,7 +7,7 @@ import { preferencesRepo } from '@/database/repositories/preferences';
 import { budgetsRepo } from '@/database/repositories/budgets';
 import { goalsRepo } from '@/database/repositories/goals';
 import { exportBackup, serializeBackup } from '@/services/backup/exporter';
-import { restoreBackup } from '@/services/backup/restore';
+import { restoreBackup, undoLastRestore } from '@/services/backup/restore';
 import { validateBackup } from '@/services/backup/format';
 import { totalBalance } from '@/services/finance/balances';
 import { toAccountSeed, toLedgerEntry } from '@/services/finance/ledger';
@@ -145,8 +145,8 @@ describe('backup round trip', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       // The snapshot is a complete way back to the pre-restore state.
-      expect(result.recoverySnapshot.accounts.map((a) => a.id)).toContain(extra);
-      const undo = restoreBackup(db, result.recoverySnapshot);
+      expect(result.canUndo).toBe(true);
+      const undo = undoLastRestore(db);
       expect(undo.ok).toBe(true);
       expect(accountsRepo.findById(db, extra)?.name).toBe('Pre-restore only');
     }

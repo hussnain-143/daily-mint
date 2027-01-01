@@ -62,7 +62,7 @@ export const IconGrid = memo(function IconGrid({
                         : 'transparent',
                   })}
                 >
-                  <CategoryIcon icon={key} color={color} size={44} circle={false} />
+                  <CategoryIcon icon={key} color={color} size={40} />
                 </Pressable>
               );
             })}

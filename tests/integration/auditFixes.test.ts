@@ -76,7 +76,7 @@ describe('CSV amounts stay numeric', () => {
 describe('history keeps the name of an archived category', () => {
   it.each([
     'app/(tabs)/index.tsx', 'app/(tabs)/activity.tsx', 'app/(tabs)/reports.tsx',
-    'app/(tabs)/budget.tsx', 'app/transaction/[id].tsx', 'app/accounts/[id].tsx',
+    'app/transaction/[id].tsx', 'app/accounts/[id].tsx',
     'app/budget/[id].tsx', 'app/settings/data.tsx',
   ])('%s looks names up among ALL categories', (file) => {
     expect(read(file)).toContain('allCategories: categories');

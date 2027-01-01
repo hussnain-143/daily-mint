@@ -1,13 +1,10 @@
 import type { ReactNode } from 'react';
 import { View, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { AppText } from './AppText';
 import { LeafMark } from './LeafMark';
-import { heroInk } from './HeroSurface';
 import { useTheme } from '@/theme/ThemeProvider';
-import { palette } from '@/theme/palette';
 
 export interface HeaderAction {
   icon: React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -19,51 +16,28 @@ export interface HeaderAction {
 
 export interface AppHeaderProps {
   title: string;
-  /** Second line under the title — a date, a period, a count. */
-  subtitle?: string;
   /** Renders the back control. Omit on a root screen. */
   onBack?: () => void;
   /** Right-hand actions. Two is the practical maximum before crowding. */
   actions?: HeaderAction[];
-  /**
-   * Show the compact brand mark instead of a back control.
-   *
-   * Reserved for the dashboard. Putting it on every secondary screen turns
-   * branding into noise and steals the space the title needs.
-   */
+  /** Show the brand mark instead of a back control. Home only. */
   brand?: boolean;
-  /** Escape hatch for a screen that needs something bespoke in the title slot. */
+  /** Sits on the coloured block, and takes its ground and ink. */
+  onHero?: boolean;
+  /** Replaces the title, e.g. the month stepper. */
   children?: ReactNode;
-}
-
-/** Time-of-day greeting. Pure and exported so it can be tested directly. */
-export function greetingFor(hour: number): string {
-  if (hour < 5) return 'Good evening';
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
 }
 
 /**
  * The one header.
  *
- * Every screen used React Navigation's native header, which meant the header
- * was styled in two layouts and could not carry a brand mark, a subtitle or a
- * themed action without per-screen overrides. This replaces it through the
- * navigator's own `header` option, so there is ONE implementation and no
- * screen has to opt in.
+ * It has no band of its own: it is the top of the page, in the page's colour,
+ * so a screen starts with its content rather than with furniture. On Home it
+ * is the top of the mint block instead.
  *
- * Going through the navigator rather than rendering a header inside each
- * screen matters for one specific reason: back behaviour stays navigation's
- * own. A hand-rolled `router.back()` in twenty screens is twenty chances to
- * diverge from what the hardware back button does.
- *
- * It is a BAND of the splash gradient, in both themes. The app opens on that
- * gradient and every screen now continues it, so there is no moment where
- * the brand disappears and a plain grey bar takes over. The ink is therefore
- * fixed white rather than theme.colors.textPrimary, because the surface it
- * sits on does not change with the theme; the wrapper behind the band is
- * theme.colors.background, so nothing can flash through during layout.
+ * Going through the navigator rather than rendering one inside each screen
+ * keeps back behaviour navigation's own. The three tabs led by a month use
+ * `PeriodHeader`, which is this with a stepper in the title slot.
  *
  * Layout rules, fixed here so they cannot drift:
  *  - one height, below the status-bar inset
@@ -73,21 +47,17 @@ export function greetingFor(hour: number): string {
  */
 export function AppHeader({
   title,
-  subtitle,
   onBack,
   actions = [],
   brand = false,
+  onHero = false,
   children,
 }: AppHeaderProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const ink = onHero ? theme.colors.onHero : theme.colors.textPrimary;
 
-  /*
-   * Both edges reserve the same width, so the title sits on the header's true
-   * centre. Sizing the side slots to their content instead would nudge the
-   * title sideways whenever an action came or went — the small, constant
-   * wobble that makes an app feel unfinished.
-   */
+  // Both edges reserve the same width, so the title sits on the true centre.
   const slot = theme.hitTarget.min * Math.max(1, actions.length);
 
   const control = {
@@ -98,126 +68,87 @@ export function AppHeader({
   } as const;
 
   return (
-    <View style={{ backgroundColor: theme.colors.background }}>
-      {/*
-        Vertical, ending on the exact colour Screen's ground starts from, so
-        the band and the page are one continuous surface with no seam and no
-        corners for the page to show through.
-      */}
-      <LinearGradient
-        colors={[palette.splashFrom, palette.splashVia]}
-        style={{ paddingTop: insets.top }}
+    <View
+      style={{
+        backgroundColor: onHero ? theme.colors.hero : theme.colors.background,
+        paddingTop: insets.top,
+      }}
+    >
+      <View
+        style={{
+          height: theme.control.headerHeight,
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: theme.spacing.base,
+        }}
       >
+        <View style={{ width: slot, alignItems: 'flex-start', justifyContent: 'center' }}>
+          {onBack ? (
+            <Pressable
+              onPress={onBack}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              testID="header-back"
+              // Pulled left so the ARROW aligns with the content below, not
+              // the invisible edge of its 48dp target.
+              style={({ pressed }) => [
+                control,
+                { marginLeft: -theme.spacing.md },
+                pressed ? { opacity: 0.6 } : null,
+              ]}
+            >
+              <MaterialCommunityIcons name="arrow-left" size={25} color={ink} />
+            </Pressable>
+          ) : brand ? (
+            <LeafMark
+              size={32}
+              tight
+              color={onHero ? theme.colors.heroMark : theme.colors.brand}
+              veinColor={onHero ? theme.colors.hero : theme.colors.background}
+              accessibilityHidden
+            />
+          ) : null}
+        </View>
+
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          {children ?? (
+            <AppText
+              variant="title3"
+              numberOfLines={1}
+              accessibilityRole="header"
+              style={{ textAlign: 'center', color: ink }}
+            >
+              {title}
+            </AppText>
+          )}
+        </View>
+
         <View
           style={{
-            height: theme.control.headerHeight,
+            width: slot,
             flexDirection: 'row',
             alignItems: 'center',
-            paddingHorizontal: theme.spacing.base,
+            justifyContent: 'flex-end',
           }}
         >
-          <View style={{ width: slot, alignItems: 'flex-start', justifyContent: 'center' }}>
-            {onBack ? (
-              <Pressable
-                onPress={onBack}
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                testID="header-back"
-                hitSlop={8}
-                style={({ pressed }) => [
-                  control,
-                  // Pulled left so the DISC aligns with the content below, not
-                  // the invisible edge of its 48dp target.
-                  { marginLeft: -theme.spacing.xs },
-                  pressed ? { opacity: 0.7 } : null,
-                ]}
-              >
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: theme.radius.pill,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: heroInk.frost,
-                  }}
-                >
-                  <MaterialCommunityIcons name="chevron-left" size={26} color={heroInk.primary} />
-                </View>
-              </Pressable>
-            ) : brand ? (
-              <LeafMark
-                size={40}
-                tight
-                color={palette.white}
-                veinColor={palette.splashVia}
-                accessibilityHidden
-              />
-            ) : null}
-          </View>
-
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            {children ?? (
-              <>
-                <AppText
-                  variant="title3"
-                  numberOfLines={1}
-                  style={{ textAlign: 'center', color: heroInk.primary }}
-                >
-                  {title}
-                </AppText>
-                {subtitle ? (
-                  <AppText
-                    variant="micro"
-                    numberOfLines={1}
-                    style={{ textAlign: 'center', color: heroInk.secondary }}
-                  >
-                    {subtitle}
-                  </AppText>
-                ) : null}
-              </>
-            )}
-          </View>
-
-          <View
-            style={{
-              width: slot,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-            }}
-          >
-            {actions.map((action) => (
-              <Pressable
-                key={action.label}
-                onPress={action.onPress}
-                accessibilityRole="button"
-                accessibilityLabel={action.label}
-                testID={action.testID}
-                hitSlop={8}
-                style={({ pressed }) => [
-                  control,
-                  { marginRight: -theme.spacing.xs },
-                  pressed ? { opacity: 0.7 } : null,
-                ]}
-              >
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: theme.radius.pill,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: heroInk.frost,
-                  }}
-                >
-                  <MaterialCommunityIcons name={action.icon} size={22} color={heroInk.primary} />
-                </View>
-              </Pressable>
-            ))}
-          </View>
+          {actions.map((action) => (
+            <Pressable
+              key={action.label}
+              onPress={action.onPress}
+              accessibilityRole="button"
+              accessibilityLabel={action.label}
+              testID={action.testID}
+              style={({ pressed }) => [
+                control,
+                { marginRight: -theme.spacing.md },
+                pressed ? { opacity: 0.6 } : null,
+              ]}
+            >
+              <MaterialCommunityIcons name={action.icon} size={25} color={ink} />
+            </Pressable>
+          ))}
         </View>
-      </LinearGradient>
+      </View>
     </View>
   );
 }

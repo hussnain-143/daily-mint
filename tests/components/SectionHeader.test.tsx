@@ -15,11 +15,11 @@ describe('SectionHeader spacing', () => {
     expect(await outer(<SectionHeader title="Your data" />)).toMatchObject({ marginTop: 0, marginBottom: -16 });
   });
 
-  it('pushes a 48dp action target upward, never into the card', async () => {
-    // 48 target − (14 text + 12 + 12) = 10 taken from the gap above.
+  it('keeps the same spacing when there is an action, which fits the band', async () => {
+    // 24 text + 12 + 12 is exactly the 48dp target, so nothing moves.
     expect(
       await outer(<SectionHeader title="Active" actionLabel="Add" onAction={() => undefined} />)
-    ).toMatchObject({ marginTop: -10, marginBottom: -16 });
+    ).toMatchObject({ marginTop: 0, marginBottom: -16 });
   });
 
   it('adds its own gap above in a list, where items have none', async () => {

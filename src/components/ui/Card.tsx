@@ -14,8 +14,9 @@ export function Card({ style, ...rest }: ViewProps) {
         {
           backgroundColor: theme.colors.surface,
           borderRadius: theme.radius.lg,
+          // No outline of its own. A screen colours it to flag an error.
           borderWidth: theme.borderWidth.hairline,
-          borderColor: theme.colors.border,
+          borderColor: 'transparent',
           padding: theme.spacing.base,
         },
         style,

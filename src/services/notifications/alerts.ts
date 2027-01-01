@@ -2,7 +2,46 @@ import type { SqlDriver } from '@/database/types';
 import { notificationsRepo } from '@/database/repositories/notifications';
 import { dueBudgetAlerts, supersededKeys } from './plan';
 import * as os from './local';
-import type { OverallBudgetProgress } from '@/services/finance/overallBudget';
+import { budgetsRepo } from '@/database/repositories/budgets';
+import { transactionsRepo } from '@/database/repositories/transactions';
+import { financialPeriod, isWithin, todayIso } from '@/services/finance/dates';
+import {
+  overallBudgetProgressFor, periodFor, toOverallBudget,
+  type OverallBudgetProgress,
+} from '@/services/finance/overallBudget';
+
+/**
+ * The check a save makes.
+ *
+ * Reads from the database, not from the caller: a screen's own figures are
+ * from BEFORE its write, which made every alert arrive one save late. And it
+ * reads as little as it can. This used to load the whole ledger a second time
+ * on every save, notifications on or off.
+ */
+export async function checkBudgetAlertsAfterSave(
+  db: SqlDriver,
+  occurredOn: string,
+  startDay: number
+): Promise<number> {
+  const settings = notificationsRepo.settings(db);
+  if (!settings.enabled || !settings.budgetAlerts) return 0;
+
+  const viewed = financialPeriod(occurredOn, startDay);
+  const today = todayIso();
+  // Correcting an old record must not announce a month that is long over.
+  const budgets = budgetsRepo.listActive(db).filter((row) => {
+    const period = periodFor(toOverallBudget(row), viewed);
+    return period !== null && isWithin(today, period);
+  });
+  const periods = budgets.map((row) => periodFor(toOverallBudget(row), viewed)!);
+  if (periods.length === 0) return 0;
+
+  const rows = transactionsRepo.list(db, {
+    from: periods.reduce((min, p) => (p.start < min ? p.start : min), periods[0]!.start),
+    to: periods.reduce((max, p) => (p.end > max ? p.end : max), periods[0]!.end),
+  });
+  return checkBudgetAlerts(db, overallBudgetProgressFor(budgets, rows, viewed));
+}
 
 /**
  * Fire any budget threshold that has just been crossed.

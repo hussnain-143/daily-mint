@@ -1,7 +1,6 @@
 import { View, Pressable } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
-import { heroInk } from './HeroSurface';
 
 export interface Segment<T extends string> {
   value: T;
@@ -11,38 +10,38 @@ export interface Segment<T extends string> {
 /**
  * A two-to-four way switch.
  *
- * The selected segment is a FILLED brand pill with on-brand text. The earlier
- * surface-on-muted treatment left the two states a near-identical grey-green
- * in dark mode — on device you had to read the label colour to know which
- * side was active.
+ *  - `pill` (default): a filled pill on a quiet track, for a choice within a page.
+ *  - `tabs`: an underline, for choosing what the whole page is.
  */
 export function SegmentedControl<T extends string>({
   segments,
   value,
   onChange,
   testIDPrefix = 'segment',
-  onHero = false,
+  look = 'pill',
 }: {
   segments: readonly Segment<T>[];
   value: T;
   onChange: (next: T) => void;
   testIDPrefix?: string;
-  /** Drawn on a HeroSurface: frosted track, white active pill. */
-  onHero?: boolean;
+  look?: 'pill' | 'tabs';
 }) {
   const theme = useTheme();
+  const tabs = look === 'tabs';
   return (
     <View
       accessibilityRole="radiogroup"
-      style={{
-        flexDirection: 'row',
-        backgroundColor: onHero ? heroInk.frost : theme.colors.surfaceMuted,
-        borderRadius: theme.radius.pill,
-        borderWidth: theme.borderWidth.hairline,
-        borderColor: onHero ? heroInk.frostBorder : theme.colors.border,
-        padding: 4,
-        gap: 4,
-      }}
+      style={
+        tabs
+          ? { flexDirection: 'row', justifyContent: 'center', gap: theme.spacing.xs }
+          : {
+              flexDirection: 'row',
+              backgroundColor: theme.colors.surfaceMuted,
+              borderRadius: theme.radius.pill,
+              padding: 4,
+              gap: 4,
+            }
+      }
     >
       {segments.map((s) => {
         const active = s.value === value;
@@ -53,26 +52,51 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="radio"
             accessibilityState={{ selected: active }}
             testID={`${testIDPrefix}-${s.value}`}
-            style={({ pressed }) => ({
-              flex: 1,
-              minHeight: theme.hitTarget.min - 8, // the track's 4px padding on each side makes up the rest
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: theme.radius.pill,
-              backgroundColor: active
-                ? onHero ? heroInk.primary : theme.colors.brand
-                : pressed
-                  ? onHero ? heroInk.frostStrong : theme.colors.surfacePressed
-                  : 'transparent',
-            })}
+            style={({ pressed }) =>
+              tabs
+                ? {
+                    flexShrink: 1,
+                    minHeight: theme.hitTarget.min,
+                    paddingHorizontal: theme.spacing.sm,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: pressed ? 0.6 : 1,
+                  }
+                : {
+                    flex: 1,
+                    minHeight: theme.hitTarget.min - 8, // the track's padding makes up the rest
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: theme.radius.pill,
+                    backgroundColor: active
+                      ? theme.colors.action
+                      : pressed ? theme.colors.surfacePressed : 'transparent',
+                  }
+            }
           >
             <AppText
-              variant="label"
-              tone={active ? 'onBrand' : 'secondary'}
-              style={onHero ? { color: active ? theme.colors.heroFrom : heroInk.secondary } : null}
+              variant={tabs && active ? 'bodyStrong' : tabs ? 'body' : 'label'}
+              tone={active ? 'primary' : 'secondary'}
+              numberOfLines={1}
+              // Larger text shrinks back to its share of the row instead of
+              // running under the close button or off the edge.
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+              style={active && !tabs ? { color: theme.colors.onAction } : null}
             >
               {s.label}
             </AppText>
+            {tabs ? (
+              <View
+                style={{
+                  alignSelf: 'stretch',
+                  height: 3,
+                  marginTop: 3,
+                  borderRadius: 2,
+                  backgroundColor: active ? theme.colors.accent : 'transparent',
+                }}
+              />
+            ) : null}
           </Pressable>
         );
       })}

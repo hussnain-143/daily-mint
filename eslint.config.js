@@ -33,7 +33,7 @@ module.exports = [
   // --- Layer boundaries -----------------------------------------------------
   {
     // Presentation layer: screens and components.
-    files: ['app/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}', 'src/features/**/*.{ts,tsx}'],
+    files: ['app/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',

@@ -1,41 +1,31 @@
 import { View, Pressable } from 'react-native';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
-import { heroInk } from './HeroSurface';
 
-/**
- * Move one financial period back or forward.
- *
- * Replaces a pair of buttons labelled "‹" and "›". Those were a single glyph
- * with no accessible name, so a screen reader announced them as punctuation,
- * and the label gave no hint which period you would land on.
- */
+/** Move one financial period back or forward. */
 export function PeriodStepper({
+  screen,
   label,
   onPrev,
   onNext,
   nextDisabled = false,
   onHero = false,
 }: {
+  screen: string;
   label: string;
   onPrev: () => void;
   onNext: () => void;
   /** Set when there is nothing ahead, e.g. a future period with no records. */
   nextDisabled?: boolean;
-  /** Drawn on a HeroSurface: frosted arrows and white text. */
   onHero?: boolean;
 }) {
   const theme = useTheme();
-  const ink = onHero ? heroInk.primary : theme.colors.textPrimary;
+  const ink = onHero ? theme.colors.onHero : theme.colors.textPrimary;
 
-  const arrow = (
-    dir: 'prev' | 'next',
-    onPress: () => void,
-    disabled: boolean
-  ) => (
+  const arrow = (dir: 'prev' | 'next', onPress: () => void, disabled: boolean) => (
     <Pressable
-      onPress={disabled ? undefined : onPress}
+      onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
@@ -44,33 +34,29 @@ export function PeriodStepper({
       style={({ pressed }) => ({
         width: theme.hitTarget.min,
         height: theme.hitTarget.min,
-        alignItems: 'center',
+        // The glyph sits against the label; the target extends outward.
+        alignItems: dir === 'prev' ? 'flex-end' : 'flex-start',
         justifyContent: 'center',
-        borderRadius: theme.radius.pill,
-        backgroundColor: onHero
-          ? pressed ? heroInk.frostStrong : heroInk.frost
-          : pressed ? theme.colors.surfacePressed : theme.colors.surface,
-        borderWidth: theme.borderWidth.hairline,
-        borderColor: onHero ? heroInk.frostBorder : theme.colors.border,
-        opacity: disabled ? 0.4 : 1,
+        opacity: disabled ? 0.3 : pressed ? 0.6 : 1,
       })}
     >
       <MaterialCommunityIcons
         name={dir === 'prev' ? 'chevron-left' : 'chevron-right'}
-        size={theme.iconSize.lg}
+        size={24}
         color={ink}
       />
     </Pressable>
   );
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       {arrow('prev', onPrev, false)}
       <AppText
-        variant="bodyStrong"
-        style={{ flex: 1, textAlign: 'center', color: ink }}
+        variant="title3"
         numberOfLines={1}
         accessibilityRole="header"
+        accessibilityLabel={`${screen}, ${label}`}
+        style={{ color: ink, flexShrink: 1 }}
       >
         {label}
       </AppText>

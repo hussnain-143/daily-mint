@@ -227,7 +227,7 @@ export default function CategoriesScreen() {
           try {
             categoriesRepo.restore(db, c.id);
           } catch (e) {
-            toast(e instanceof Error ? e.message : 'Could not restore the category.');
+            setError(e instanceof Error ? e.message : 'Could not restore the category.');
             return;
           }
           refresh();

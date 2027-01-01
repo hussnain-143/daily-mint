@@ -1,17 +1,18 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Money } from '@/components/ui/Money';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { ProgressRail } from '@/components/ui/ProgressRail';
+import { Ring, RingFigure } from '@/components/ui/Ring';
 import { TransactionRow } from '@/components/ui/TransactionRow';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { ListCard, ICON_ROW_INSET } from '@/components/ui/ListCard';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
@@ -29,6 +30,7 @@ const EXCLUDED_LIMIT = 20;
 export default function BudgetDetailScreen() {
   const theme = useTheme();
   const confirm = useConfirm();
+  const toast = useToast();
   const router = useRouter();
   const db = useDatabase();
   const { id, start, end } = useLocalSearchParams<{ id: string; start?: string; end?: string }>();
@@ -112,6 +114,7 @@ export default function BudgetDetailScreen() {
     try {
       budgetsRepo.remove(db, budget.id);
       refresh();
+      toast(`${budget.name} deleted`);
       router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not delete the budget.');
@@ -129,43 +132,42 @@ export default function BudgetDetailScreen() {
 
   return (
     <Screen scroll>
-      <Card style={{ gap: theme.spacing.sm }}>
-        <AppText variant="micro" tone="secondary">
-          {formatPeriod(progress.period, startDay).toUpperCase()}
+      <Stack.Screen options={{ title: budget.name }} />
+      <View style={{ alignItems: 'center', gap: theme.spacing.md }}>
+        <Ring
+          size={208}
+          thickness={20}
+          arcs={[{ percent, color: over ? theme.colors.expenseGraphic : theme.colors.accent }]}
+        >
+          <AppText variant="caption" tone="secondary">{over ? 'Over by' : 'Left'}</AppText>
+          <RingFigure
+            minor={over ? exceededBy : remaining}
+            width={138}
+            max={52}
+            color={over ? theme.colors.expense : theme.colors.textPrimary}
+          />
+          <AppText variant="caption" tone="secondary">
+            of <Money minor={amount} variant="amountCaption" tone="inherit" />
+          </AppText>
+        </Ring>
+        <AppText variant="label" tone="secondary" style={{ textAlign: 'center' }}>
+          <Money minor={spent} variant="amountRow" /> spent in {formatPeriod(progress.period, startDay)},{' '}
+          {Math.round(percent)}%
         </AppText>
-        <Money minor={spent} variant="amountHero" tone={over ? 'expense' : 'neutral'} />
-        <ProgressRail
-          percent={percent}
-          status={over ? 'over' : state === 'warning' ? 'warning' : 'ok'}
-          height={10}
-          label={`${budget.name}: ${Math.round(percent)} percent used`}
-        />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <AppText variant="caption" tone="secondary">
-            {Math.round(percent)}% of <Money minor={amount} variant="amountCaption" tone="inherit" />
+        {over ? (
+          <AppText variant="caption" tone="secondary" style={{ textAlign: 'center' }}>
+            Nothing is blocked. This is just so you know.
           </AppText>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            <AppText variant="caption" tone={over ? 'error' : 'secondary'}>
-              {over ? 'Over by' : 'Left'}
-            </AppText>
-            <Money
-              minor={over ? exceededBy : remaining}
-              variant="amountCaption"
-              tone={over ? 'expense' : 'neutral'}
-            />
-          </View>
-        </View>
-      </Card>
+        ) : null}
+      </View>
 
-      {over ? (
-        <Card style={{ borderColor: theme.colors.error, gap: theme.spacing.xs }}>
-          <AppText variant="label" tone="error">Over budget</AppText>
-          <AppText variant="caption" tone="secondary">
-            You have spent <Money minor={exceededBy} variant="amountCaption" tone="inherit" /> more
-            than planned. Nothing is blocked — this is just so you know.
-          </AppText>
-        </Card>
-      ) : null}
+      <Button
+        label="Edit budget"
+        intent="secondary"
+        block
+        onPress={() => router.push({ pathname: '/budget/new', params: { id: budget.id } })}
+        testID="edit-budget"
+      />
 
       <SectionHeader title="What counted" count={includedCount} />
       {counted.length === 0 ? (
@@ -210,14 +212,6 @@ export default function BudgetDetailScreen() {
           </AppText>
         </>
       ) : null}
-
-      <Button
-        label="Edit budget"
-        intent="secondary"
-        block
-        onPress={() => router.push({ pathname: '/budget/new', params: { id: budget.id } })}
-        testID="edit-budget"
-      />
 
       {error ? (
         <AppText variant="label" tone="error" testID="budget-detail-error">{error}</AppText>

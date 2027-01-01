@@ -12,6 +12,7 @@ import {
   formatMonth,
   formatDate,
   todayIso,
+  addDays,
 } from '@/services/finance/dates';
 import type { IsoDate } from '@/domain/transaction';
 
@@ -161,13 +162,30 @@ export function DatePicker({ visible, value, maxDate, onClose, onSelect }: DateP
         })}
       </View>
 
-      <Button
-        label="Today"
-        intent="secondary"
-        block
-        testID="pick-today"
-        onPress={() => onSelect(todayIso())}
-      />
+      {/* A day back is the commonest correction by far, so where the past is
+          what is being recorded it gets its own button. */}
+      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+        {maxDate === undefined ? null : (
+          <View style={{ flex: 1 }}>
+            <Button
+              label="Yesterday"
+              intent="secondary"
+              block
+              testID="pick-yesterday"
+              onPress={() => onSelect(addDays(todayIso(), -1))}
+            />
+          </View>
+        )}
+        <View style={{ flex: 1 }}>
+          <Button
+            label="Today"
+            intent="secondary"
+            block
+            testID="pick-today"
+            onPress={() => onSelect(todayIso())}
+          />
+        </View>
+      </View>
     </BottomSheet>
   );
 }

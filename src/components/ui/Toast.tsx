@@ -133,7 +133,7 @@ function Toast({
         left: theme.spacing.base,
         right: theme.spacing.base,
         // Clear of the tab bar and of the Android navigation beneath it.
-        bottom: insets.bottom + theme.control.tabBarHeight + theme.spacing.base,
+        bottom: insets.bottom + theme.control.tabBarInset + theme.control.tabBarHeight + theme.spacing.md,
         opacity,
         transform: [{ translateY: shift }],
         flexDirection: 'row',
@@ -141,15 +141,13 @@ function Toast({
         gap: theme.spacing.sm,
         paddingVertical: theme.spacing.md,
         paddingHorizontal: theme.spacing.base,
-        borderRadius: theme.radius.lg,
-        backgroundColor: theme.colors.surfaceElevated,
-        borderWidth: theme.borderWidth.hairline,
-        borderColor: theme.colors.border,
+        borderRadius: theme.radius.pill,
+        backgroundColor: theme.colors.action,
         ...theme.elevation.fab,
       }}
     >
-      <MaterialCommunityIcons name="check-circle" size={20} color={theme.colors.income} />
-      <AppText variant="body" style={{ flex: 1 }} numberOfLines={2}>
+      <MaterialCommunityIcons name="check-circle" size={20} color={theme.colors.onAction} />
+      <AppText variant="label" style={{ flex: 1, color: theme.colors.onAction }} numberOfLines={2}>
         {message}
       </AppText>
     </Animated.View>

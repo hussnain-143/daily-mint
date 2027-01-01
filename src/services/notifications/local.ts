@@ -187,10 +187,6 @@ export async function applyPlan(
   return { scheduled, cancelled, unchanged: 0 };
 }
 
-export async function cancelAll(): Promise<void> {
-  await Notifications.cancelAllScheduledNotificationsAsync();
-}
-
 /**
  * Bring the repeating daily reminder in line with the plan.
  *

@@ -10,6 +10,8 @@ import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
+import { useFormGuard } from '@/hooks/useUnsavedChanges';
+import { FormError } from '@/components/ui/FormError';
 import { accountsRepo, defaultAllowOverdraft, DEFAULT_ACCOUNT_FACE } from '@/database/repositories/accounts';
 import { IconColorPicker } from '@/components/ui/IconColorPicker';
 import type { CategoryIconKey, CategoryColorKey } from '@/domain/categoryIcons';
@@ -61,6 +63,7 @@ export default function NewAccountScreen() {
   const [opening, setOpening] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const { release } = useFormGuard([name, type, icon, color, opening]);
 
   function save() {
     if (saving) return; // guards against a double tap creating two accounts
@@ -104,6 +107,7 @@ export default function NewAccountScreen() {
       });
       refresh();
       toast('Account created');
+      release();
       router.back();
     } catch (error) {
       // Never report success before the database confirms the write.
@@ -122,24 +126,14 @@ export default function NewAccountScreen() {
 
   return (
     <Screen scroll>
-      <Card>
-        <IconColorPicker
-          icon={icon}
-          color={color}
-          onChangeIcon={setIcon}
-          onChangeColor={setColor}
-          testIDPrefix="account"
-        />
-      </Card>
-
       <Card style={{ gap: theme.spacing.md }}>
         <View style={{ gap: theme.spacing.xs }}>
-          <AppText variant="micro" tone="secondary">NAME</AppText>
+          <AppText variant="micro" tone="secondary">Name</AppText>
           <TextInput
             value={name}
             onChangeText={(v) => { setName(v); setErrors({}); }}
             placeholder="Meezan Bank"
-            placeholderTextColor={theme.colors.textDisabled}
+            placeholderTextColor={theme.colors.textSecondary}
             accessibilityLabel="Account name"
             testID="account-name"
             autoFocus
@@ -155,7 +149,7 @@ export default function NewAccountScreen() {
         </View>
 
         <View style={{ gap: theme.spacing.xs }}>
-          <AppText variant="micro" tone="secondary">TYPE</AppText>
+          <AppText variant="micro" tone="secondary">Type</AppText>
           <View style={{ flexDirection: 'row', gap: theme.spacing.sm, flexWrap: 'wrap' }}>
             {TYPES.map((t) => {
               const active = t.value === type;
@@ -204,9 +198,18 @@ export default function NewAccountScreen() {
         </View>
       </Card>
 
-      {errors.form ? (
-        <AppText variant="label" tone="error" testID="account-error">{errors.form}</AppText>
-      ) : null}
+      <Card>
+        <IconColorPicker
+          icon={icon}
+          color={color}
+          onChangeIcon={setIcon}
+          onChangeColor={setColor}
+          testIDPrefix="account"
+        />
+      </Card>
+
+      {/* Repeated here: the field it is about may be off the top of the screen. */}
+      <FormError message={Object.values(errors)[0]} testID="account-error" />
 
       <Button
         label="Create account"

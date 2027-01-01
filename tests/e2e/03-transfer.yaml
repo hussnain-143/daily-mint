@@ -6,15 +6,13 @@ appId: com.dailymint.app
     clearState: false
 
 # Record what the headline balance says before anything moves.
-- assertVisible:
-    id: "see-accounts"
 - copyTextFrom:
-    id: "total-balance"
+    id: "hero-balance"
 
 - tapOn:
-    id: "add"
+    id: "add-record-fab"
 - tapOn:
-    id: "type-transfer"
+    id: "add-transfer"
 
 # 10,000.00
 - tapOn: { id: "key-1" }
@@ -23,11 +21,9 @@ appId: com.dailymint.app
 - tapOn: { id: "key-0" }
 - tapOn: { id: "key-0" }
 
-- tapOn:
-    text: "Cash"
-    index: 0
-- tapOn:
-    text: "Meezan Bank"
+# From Cash, to Meezan Bank, which the form already offers as the pair.
+- assertVisible: "Cash"
+- assertVisible: "Meezan Bank"
 - tapOn:
     id: "save"
 

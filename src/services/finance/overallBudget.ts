@@ -215,3 +215,30 @@ export function budgetsNeedingAttention(
     .filter((p) => p.state !== 'ok')
     .sort((a, b) => b.percent - a.percent);
 }
+
+/**
+ * The calculation behind the hook, as a plain function.
+ *
+ * The transaction form needs the progress AFTER its write, from freshly read
+ * rows — the hook's value in its closure is the one computed BEFORE the save,
+ * which made every budget alert arrive one save late.
+ */
+export function overallBudgetProgressFor(
+  budgets: readonly Parameters<typeof toOverallBudget>[0][],
+  transactions: readonly Parameters<typeof toBudgetEntry>[0][],
+  viewed: Period
+): OverallBudgetProgress[] {
+  const entries = transactions.map(toBudgetEntry);
+
+  return budgets
+    .filter((row) => !row.archived_at)
+    .map((row) => {
+      const definition = toOverallBudget(row);
+      // A budget that does not apply to this period is omitted rather than
+      // shown at zero, which would read as "nothing spent".
+      const applicable = periodFor(definition, viewed);
+      if (!applicable) return null;
+      return overallBudgetProgress(definition, entries, applicable);
+    })
+    .filter((p): p is OverallBudgetProgress => p !== null);
+}

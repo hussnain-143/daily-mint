@@ -4,11 +4,13 @@ import { Screen } from '@/components/ui/Screen';
 import { CategoryEditor, type CategoryDraft } from '@/components/ui/CategoryEditor';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
+import { useToast } from '@/components/ui/Toast';
 import { categoriesRepo, DuplicateCategoryError } from '@/database/repositories/categories';
 import type { CategoryKind } from '@/domain/transaction';
 
 export default function NewCategoryScreen() {
   const router = useRouter();
+  const toast = useToast();
   const db = useDatabase();
   const { refresh } = useLedger();
   const params = useLocalSearchParams<{ kind?: string }>();
@@ -16,13 +18,15 @@ export default function NewCategoryScreen() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  function submit(draft: CategoryDraft) {
+  function submit(draft: CategoryDraft, release: () => void) {
     if (saving) return; // a double tap must not create two categories
     setSaving(true);
     setError(null);
     try {
       categoriesRepo.create(db, { ...draft, isSystem: false, sortOrder: 999 });
       refresh();
+      toast('Category created');
+      release();
       router.back();
     } catch (e) {
       setError(

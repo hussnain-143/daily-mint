@@ -182,6 +182,8 @@ export interface LedgerFilter {
   categoryId?: string;
   type?: TransactionType;
   search?: string;
+  /** What a row's ids are called, so a search finds "Groceries" or "Meezan". */
+  nameOf?: (id: string) => string | undefined;
 }
 
 export function applyFilter(
@@ -189,6 +191,8 @@ export function applyFilter(
   filter: LedgerFilter
 ): TransactionRow[] {
   const needle = filter.search?.trim().toLowerCase();
+  // "3,240" and "3240" are the same question.
+  const figure = needle && /^[\d.,]+$/.test(needle) ? needle.replace(/,/g, '') : null;
   return rows.filter((r) => {
     if (filter.period && !isWithin(r.occurred_on, filter.period)) return false;
     if (filter.type && r.type !== filter.type) return false;
@@ -198,8 +202,12 @@ export function applyFilter(
       return false;
     }
     if (needle) {
-      const haystack = `${r.description ?? ''} ${r.note ?? ''}`.toLowerCase();
-      if (!haystack.includes(needle)) return false;
+      const named = [r.category_id, r.account_id, r.counter_account_id].map((id) =>
+        id ? filter.nameOf?.(id) ?? '' : ''
+      );
+      const haystack = [r.description ?? '', r.note ?? '', ...named].join('\n').toLowerCase();
+      const amount = figure ? String(r.amount / 10 ** r.currency_minor_units) : '';
+      if (!haystack.includes(needle) && !(figure && amount.startsWith(figure))) return false;
     }
     return true;
   });

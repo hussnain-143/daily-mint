@@ -3,7 +3,7 @@ import { View, Pressable, ScrollView, TextInput, Animated, useWindowDimensions }
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { PageStatusBar, Screen } from '@/components/ui/Screen';
+import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { AppText } from '@/components/ui/AppText';
@@ -11,43 +11,44 @@ import { Button } from '@/components/ui/Button';
 import { Money, useMoneyFormatter } from '@/components/ui/Money';
 import { AmountKeypad } from '@/components/ui/AmountKeypad';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
-import { CategoryChips } from '@/components/ui/CategoryChips';
-import { AccountChips } from '@/components/ui/AccountChips';
+import { CategoryGrid } from '@/components/ui/CategoryGrid';
+import { CategoryIcon } from '@/components/ui/CategoryIcon';
+import { OptionSheet } from '@/components/ui/OptionSheet';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger, useActiveAccounts } from '@/hooks/useLedger';
-import { overallBudgetProgressFor } from '@/hooks/useOverallBudgets';
-import { budgetsRepo } from '@/database/repositories/budgets';
-import { checkBudgetAlerts } from '@/services/notifications/alerts';
+import { checkBudgetAlertsAfterSave } from '@/services/notifications/alerts';
+import { useBudgetChoice } from '@/hooks/useBudgetChoice';
+import { AccountPick, Choice } from '@/components/ui/EntryPickers';
 import { transactionsRepo } from '@/database/repositories/transactions';
 import { parseAmount, toInputString } from '@/services/finance/money';
 import { checkOverdraft, balanceExcluding, pendingDelta } from '@/services/finance/overdraft';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/Toast';
-import { todayIso, addDays, financialPeriod } from '@/services/finance/dates';
-import { accountSummaries, toEarmark, toLedgerEntry } from '@/services/finance/ledger';
+import { todayIso, formatDayHeading } from '@/services/finance/dates';
+import { accountSummaries, categoryUsage, toEarmark, toLedgerEntry } from '@/services/finance/ledger';
 import { transactionSchema, fieldErrors } from '@/validation/transaction';
 import { useDateFormat } from '@/hooks/useDateFormat';
 import { usePreferencesStore } from '@/store/preferences';
-import { budgetIdsOf, budgetsForDate, toOverallBudget } from '@/services/finance/overallBudget';
 import { isReservedCategory, type TransactionType } from '@/domain/transaction';
 
 /**
- * Below this usable height the form tightens up.
- *
- * At full size the fixed regions need about 600dp, so on a 640dp phone the
- * category and date were hidden behind the keypad and Save ran off the edge.
+ * Below this usable height the form tightens up: shorter keys, one row of
+ * categories, and the close control beside the tabs instead of above them.
  */
 const COMPACT_BELOW = 760;
 
 type Entry = Extract<TransactionType, 'income' | 'expense' | 'transfer'>;
 
 const TYPES = [
-  { value: 'expense' as const, label: 'Expense' },
-  { value: 'income' as const, label: 'Income' },
-  { value: 'transfer' as const, label: 'Transfer' },
+  { value: 'expense' as const, label: 'Spent' },
+  { value: 'income' as const, label: 'Received' },
+  { value: 'transfer' as const, label: 'Moved' },
+  { value: 'loan' as const, label: 'Loan' },
 ];
 
 /**
@@ -86,6 +87,7 @@ export default function TransactionFormScreen() {
   /** The row being edited, if any. Absent means this is a new transaction. */
   const existing = params.id ? transactions.find((t) => t.id === params.id) : undefined;
   const isEditing = existing !== undefined;
+  const missing = params.id !== undefined && !existing;
   const { currencyCode, currencyMinorUnits, financialMonthStartDay } = usePreferencesStore();
 
   /**
@@ -113,6 +115,8 @@ export default function TransactionFormScreen() {
   // change something, and hiding half the fields behind a disclosure would
   // make them hunt for it.
   const [showMore, setShowMore] = useState(isEditing);
+  /** Which list is open over the form. */
+  const [sheet, setSheet] = useState<'account' | 'counter' | 'budgets' | null>(null);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   /*
@@ -125,7 +129,9 @@ export default function TransactionFormScreen() {
    */
   const [amountSelected, setAmountSelected] = useState(isEditing);
   const [caret] = useState(() => new Animated.Value(1));
+  const reduceMotion = useReducedMotion();
   useEffect(() => {
+    if (reduceMotion) return undefined; // a steady caret says the same
     // A blinking caret is what tells a user the figure is live input. The
     // amount is not a TextInput (the app keypad drives it, see
     // AmountKeypad), so the caret has to be drawn here.
@@ -137,66 +143,12 @@ export default function TransactionFormScreen() {
     );
     loop.start();
     return () => loop.stop();
-  }, [caret]);
+  }, [caret, reduceMotion]);
 
-  // The budgets this expense could count towards. Keyed on the DATE, not a freshly built period object: this recomputed on
-  // every keystroke of the amount field, which does not change the date.
-  const applicable = useMemo(
-    () => budgetsForDate(budgets.map(toOverallBudget), occurredOn, financialMonthStartDay),
-    [budgets, occurredOn, financialMonthStartDay]
-  );
-
-  const [includeInBudget, setIncludeInBudget] = useState(
-    () => existing?.include_in_budget !== 0
-  );
-
-  /** What the stored record says. Null means every budget covering its date. */
-  const storedBudgetIds = existing ? budgetIdsOf(existing) : null;
-  /** The choice made on THIS screen. Null until the user touches it. */
-  const [pickedBudgetIds, setPickedBudgetIds] = useState<string[] | null>(null);
-
-  /**
-   * Same budgets as last time. Nobody wants to re-tick "Groceries" on every
-   * grocery run, and ticking all of them is what charged one expense twice.
-   */
-  const usualBudgetIds = useMemo(() => {
-    let latest: (typeof transactions)[number] | undefined;
-    for (const t of transactions) {
-      if (t.type !== 'expense' || t.include_in_budget !== 1 || !budgetIdsOf(t)?.length) continue;
-      if (!latest || t.created_at >= latest.created_at) latest = t;
-    }
-    const last = latest ? budgetIdsOf(latest) ?? [] : [];
-    const usable = applicable.filter((b) => last.includes(b.id)).map((b) => b.id);
-    return usable.length > 0 ? usable : applicable.slice(0, 1).map((b) => b.id);
-  }, [transactions, applicable]);
-
-  const selectedBudgetIds = useMemo(() => {
-    const wanted =
-      pickedBudgetIds ??
-      (isEditing ? storedBudgetIds ?? applicable.map((b) => b.id) : usualBudgetIds);
-    return applicable.filter((b) => wanted.includes(b.id)).map((b) => b.id);
-  }, [pickedBudgetIds, isEditing, storedBudgetIds, applicable, usualBudgetIds]);
-
-  // On while ticking nothing would be a switch that does nothing.
-  const counted = includeInBudget && (applicable.length === 0 || selectedBudgetIds.length > 0);
-
-  function toggleCounted() {
-    if (counted) {
-      setIncludeInBudget(false);
-      return;
-    }
-    setIncludeInBudget(true);
-    if (selectedBudgetIds.length === 0) setPickedBudgetIds(usualBudgetIds);
-  }
-
-  function toggleBudget(id: string) {
-    const next = selectedBudgetIds.includes(id)
-      ? selectedBudgetIds.filter((x) => x !== id)
-      : [...selectedBudgetIds, id];
-    // Unticking the last one IS choosing not to count it.
-    if (next.length === 0) setIncludeInBudget(false);
-    else setPickedBudgetIds(next);
-  }
+  const budget = useBudgetChoice({
+    existing, budgets, transactions, occurredOn, startDay: financialMonthStartDay,
+  });
+  const { applicable, counted, startCounting } = budget;
   const [errors, setErrors] = useState<Record<string, string>>({});
   /*
    * Returns the SAME object when nothing is set, so React bails out of the
@@ -222,8 +174,11 @@ export default function TransactionFormScreen() {
     (id: string) => {
       setCategoryId(id);
       clearErrors();
+      // A correction that turns out to be a real expense starts counting, as
+      // any new expense would.
+      if (existing?.is_adjustment === 1 && !isReservedCategory(id)) startCounting();
     },
-    [clearErrors]
+    [clearErrors, existing?.is_adjustment, startCounting]
   );
 
   /**
@@ -241,11 +196,11 @@ export default function TransactionFormScreen() {
       description !== (existing!.description ?? '') ||
       type !== existing!.type ||
       counterAccountId !== (existing!.counter_account_id ?? '') ||
-      includeInBudget !== (existing!.include_in_budget !== 0) ||
-      pickedBudgetIds !== null
+      budget.touched
     : raw.trim() !== '' || description.trim() !== '';
 
-  const { leave } = useUnsavedChanges(hasUnsavedChanges && !saving);
+  const { frame, scroll: scroller, onScroll, inset: keyboardInset, open: keyboardOpen } = useKeyboardInset();
+  const { leave, release } = useUnsavedChanges(hasUnsavedChanges);
 
   const minor = useMemo(
     () =>
@@ -279,6 +234,12 @@ export default function TransactionFormScreen() {
           (!isReservedCategory(c.id) || c.id === existing?.category_id)
       ),
     [allCategories, type, existing?.category_id]
+  );
+  /** Most used first, so the usual choice is in the first row. */
+  const usage = useMemo(() => categoryUsage(transactions), [transactions]);
+  const byUse = useMemo(
+    () => [...relevant].sort((a, b) => (usage.get(b.id) ?? 0) - (usage.get(a.id) ?? 0)),
+    [relevant, usage]
   );
 
   function save() {
@@ -355,19 +316,6 @@ export default function TransactionFormScreen() {
 
   function commit(data: ReturnType<typeof transactionSchema.parse>) {
     setSaving(true);
-    /*
-     * Null, "every budget", is kept for the one case that needs it: no budget
-     * covers the date yet, so one created later should count this. An edit
-     * that never touched the choice stores back exactly what was there.
-     */
-    const budgetChoice =
-      type !== 'expense' || !counted
-        ? null
-        : isEditing && pickedBudgetIds === null
-          ? storedBudgetIds
-          : applicable.length === 0
-            ? null
-            : selectedBudgetIds;
     const payload = {
       ...data,
       currencyCode,
@@ -381,14 +329,18 @@ export default function TransactionFormScreen() {
       // whether a budget exists for the date is decided at calculation time by
       // `countsTowardsBudget`, which is where that question belongs.
       includeInBudget: type === 'expense' ? counted : false,
-      budgetIds: budgetChoice,
+      budgetIds: type === 'expense' ? budget.toStore : null,
       /*
        * Editing a balance correction must keep it one. The update writes
        * every column, so leaving these out turned a correction into an
        * ordinary expense that then counted in every report, and dropped the
        * reason the user typed for it.
+       *
+       * Unless it has been given a real category: then the user is saying what
+       * the gap WAS, and hiding it from Reports would lose the spending.
        */
-      isAdjustment: existing?.is_adjustment === 1,
+      isAdjustment:
+        existing?.is_adjustment === 1 && !!data.categoryId && isReservedCategory(data.categoryId),
       note: existing?.note ?? null,
     };
 
@@ -407,18 +359,9 @@ export default function TransactionFormScreen() {
     }
 
     refresh();
-    // A threshold may have just been crossed either way — editing an amount
-    // up can push a budget over just as a new expense can. Computed from the
-    // rows as they are NOW: the hook's value in this closure predates the
-    // write, which made every alert arrive one save late.
-    void checkBudgetAlerts(
-      db,
-      overallBudgetProgressFor(
-        budgetsRepo.listActive(db),
-        transactionsRepo.listAll(db),
-        financialPeriod(data.occurredOn, financialMonthStartDay)
-      )
-    );
+    // A threshold may have just been crossed either way: editing an amount up
+    // can push a budget over just as a new expense can.
+    void checkBudgetAlertsAfterSave(db, data.occurredOn, financialMonthStartDay);
 
     /*
      * Confirm the save, AFTER the write is confirmed and never before.
@@ -430,6 +373,7 @@ export default function TransactionFormScreen() {
     toast(
       `${isEditing ? 'Updated' : 'Saved'} ${typeLabel.toLowerCase()} of ${moneyText(data.amount, { exact: true })}`
     );
+    release();
     router.back();
   }
 
@@ -444,6 +388,22 @@ export default function TransactionFormScreen() {
   // user type an amount and tap a button that silently does nothing.
   const hasAccount = accounts.length > 0;
   const canSave = hasAccount && minor !== null && minor > 0;
+
+  // An id that matches nothing must not fall through to a blank new record.
+  if (missing) {
+    return (
+      <Screen topInset>
+        <EmptyState
+          icon="receipt-text-outline"
+          tone="attention"
+          title="Record not found"
+          body="It may have been deleted."
+          actionLabel="Go to Home"
+          onAction={() => router.replace('/')}
+        />
+      </Screen>
+    );
+  }
 
   if (!hasAccount) {
     return (
@@ -464,23 +424,49 @@ export default function TransactionFormScreen() {
   }
 
   /*
-   * THREE FIXED REGIONS, not one long scroll.
+   * THREE REGIONS, not one long scroll.
    *
-   * Top holds the decisions that frame the entry — what kind of record, which
-   * account, and the amount as it is typed. Those must never scroll away: the
-   * account in particular was previously buried behind "More details", so it
-   * was entirely possible to record an expense against the wrong account and
-   * have nothing on screen contradict you.
-   *
-   * The middle scrolls, because category lists and optional fields grow.
-   *
-   * The bottom pins the keypad and Save above the system navigation. The
-   * thumb stays in one place for the whole interaction, which is what makes
-   * one-handed entry work.
+   * Top holds the amount and what kind of record this is. The middle scrolls:
+   * the category, then one line of choices — account, date, budgets — each
+   * showing its current answer, so nothing that decides where the money goes
+   * is ever hidden. The bottom pins the keypad and Save under the thumb.
    */
   const typeLabel = type === 'expense' ? 'Expense' : type === 'income' ? 'Income' : 'Transfer';
-  const selectedBalance =
-    balances.find((b) => b.account.id === accountId)?.balance ?? 0;
+  const balanceOf = (id: string) => balances.find((b) => b.account.id === id)?.balance ?? 0;
+  const selectedBalance = balanceOf(accountId);
+  // Sized from its own length, so a long amount never runs off the edge.
+  const shownLength = moneyText(minor ?? 0).length + (raw.includes('.') ? 3 : 0);
+  const amountSize = Math.round(Math.min(compact ? 54 : 70, 300 / (shownLength * 0.5)));
+  const account = accounts.find((a) => a.id === accountId);
+  const counterAccount = accounts.find((a) => a.id === counterAccountId);
+  const pickedBudgets = applicable.filter((b) => budget.selected.includes(b.id));
+  const budgetText = !counted
+    ? 'Not counted'
+    : applicable.length === 0
+      ? 'Any budget'
+      : pickedBudgets.length === 1
+        ? pickedBudgets[0]!.name
+        : `${pickedBudgets.length} budgets`;
+
+  const closeButton = (
+    <Pressable
+      /* The same guarded exit as the hardware back button: two ways out of a
+         form with different rules is its own kind of bug. */
+      onPress={() => leave()}
+      accessibilityRole="button"
+      accessibilityLabel="Close without saving"
+      testID="close"
+      style={{
+        width: theme.hitTarget.min,
+        height: theme.hitTarget.min,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: -theme.spacing.md,
+      }}
+    >
+      <MaterialCommunityIcons name="close" size={26} color={theme.colors.textPrimary} />
+    </Pressable>
+  );
 
   /* Available when editing too: recording an expense as income is an easy
      slip, and the fix should be correcting the record rather than deleting it
@@ -488,10 +474,22 @@ export default function TransactionFormScreen() {
      categories do not cross between income and expense. */
   const typeSwitch = (
     <SegmentedControl
-      segments={TYPES}
-      value={type}
-      onChange={(t) => {
-        setType(t);
+      look="tabs"
+      // A saved record cannot become a loan; a loan is made with its person.
+      segments={isEditing ? TYPES.slice(0, 3) : TYPES}
+      value={type as (typeof TYPES)[number]['value']}
+      onChange={(next) => {
+        if (next === 'loan') {
+          // What was typed goes with it, so there is nothing to ask about.
+          release();
+          router.replace({
+            pathname: '/loans/new',
+            params: { amount: raw, accountId, note: description.trim() },
+          });
+          return;
+        }
+        setType(next);
+        if (next === 'expense' && existing && existing.type !== 'expense') startCounting();
         setCategoryId('');
         setErrors({});
       }}
@@ -500,87 +498,47 @@ export default function TransactionFormScreen() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <PageStatusBar />
+    <View
+      ref={frame}
+      style={{ flex: 1, backgroundColor: theme.colors.background, paddingBottom: keyboardInset }}
+    >
       {/* ── TOP ─────────────────────────────────────────────────────────── */}
-      <View
-        style={{
-          paddingTop: insets.top + theme.spacing.sm,
-          paddingHorizontal: theme.spacing.base,
-          gap: theme.spacing.sm,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-          <Pressable
-            /* The same guarded exit as the hardware back button: two ways out
-               of a form with different rules is its own kind of bug. */
-            onPress={() => void leave()}
-            accessibilityRole="button"
-            accessibilityLabel="Close without saving"
-            testID="close"
-            style={{
-              width: theme.hitTarget.min,
-              height: theme.hitTarget.min,
-              alignItems: 'center',
-              justifyContent: 'center',
-              marginLeft: -theme.spacing.sm,
-            }}
-          >
-            <MaterialCommunityIcons name="close" size={24} color={theme.colors.textSecondary} />
-          </Pressable>
-          {compact ? (
-            /* The switch already names the record type, so on a short screen
-               it takes the title's place instead of a second row. */
-            <View style={{ flex: 1 }}>{typeSwitch}</View>
-          ) : (
-            <AppText variant="title3" style={{ flex: 1 }}>
-              {isEditing ? `Edit ${typeLabel.toLowerCase()}` : `New ${typeLabel.toLowerCase()}`}
-            </AppText>
-          )}
+      <View style={{ paddingTop: insets.top + theme.spacing.xs, paddingHorizontal: theme.spacing.base }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: theme.hitTarget.min }}>
+          {closeButton}
+          <View style={{ flex: 1, marginRight: compact ? 0 : theme.hitTarget.min - theme.spacing.md }}>
+            {compact ? typeSwitch : isEditing ? (
+              <AppText variant="title3" style={{ textAlign: 'center' }}>Edit record</AppText>
+            ) : null}
+          </View>
         </View>
 
-        {compact ? null : typeSwitch}
-
-        {/* The account, and what is in it. Always visible. */}
-        {type === 'transfer' ? (
-          <View style={{ gap: theme.spacing.sm }}>
-            <AccountChips label="FROM" accounts={accounts} value={accountId} onChange={setAccountId} testID="from" inline={compact} />
-            <AccountChips label="TO" accounts={accounts} value={counterAccountId} onChange={setCounterAccountId} testID="to" inline={compact} />
-          </View>
-        ) : (
-          <AccountChips
-            label={type === 'income' ? 'INTO ACCOUNT' : 'PAID FROM'}
-            accounts={accounts}
-            value={accountId}
-            onChange={setAccountId}
-            testID="account"
-            balance={selectedBalance}
-          />
-        )}
-
-        {/* ── CENTRE: the amount ───────────────────────────────────────── */}
         <Pressable
           onPress={() => setAmountSelected((v) => !v)}
           accessibilityRole="button"
           accessibilityLabel={`Amount ${moneyText(minor ?? 0, { exact: true })}${amountSelected ? ', selected. The next digit replaces it.' : ''}`}
           accessibilityHint="Type with the keypad below. Tap to select the whole amount."
           testID="amount-display"
-          style={{ alignItems: 'center', paddingVertical: compact ? 0 : theme.spacing.sm }}
+          style={{ alignItems: 'center', marginTop: compact ? 0 : -theme.spacing.md }}
         >
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
+              maxWidth: '100%',
               paddingHorizontal: theme.spacing.md,
-              paddingVertical: theme.spacing.xs,
-              borderRadius: theme.radius.md,
+              borderRadius: theme.radius.lg,
               backgroundColor: amountSelected ? theme.colors.brandSubtle : 'transparent',
             }}
           >
             <Money
               minor={minor ?? 0}
               variant="amountHero"
-              tone={type === 'expense' ? 'expense' : type === 'income' ? 'income' : 'transfer'}
+              tone="neutral"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.5}
+              style={{ fontSize: amountSize, lineHeight: Math.round(amountSize * 1.16), flexShrink: 1, paddingRight: 2 }}
               /* From the moment the point is typed, whatever the display
                  setting: hidden, 99.99 was stored while this read 99. */
               {...(raw.includes('.') ? { decimals: 'always' as const } : {})}
@@ -588,52 +546,53 @@ export default function TransactionFormScreen() {
             <Animated.View
               style={{
                 width: 3,
-                height: 34,
-                marginLeft: 3,
+                height: amountSize * 0.72,
+                marginLeft: 4,
                 borderRadius: 2,
-                backgroundColor: theme.colors.brand,
+                backgroundColor: theme.colors.accent,
                 opacity: amountSelected ? 1 : caret,
               }}
             />
           </View>
-          {compact ? null : (
-            <AppText variant="caption" tone="secondary">
-              {amountSelected ? 'Selected · typing replaces it' : 'Type with the keypad'}
-            </AppText>
-          )}
+          {amountSelected && !compact ? (
+            <AppText variant="caption" tone="secondary">Typing replaces it</AppText>
+          ) : null}
           {errors.amount ? (
-            <AppText variant="caption" tone="error" testID="error-amount">
-              {errors.amount}
-            </AppText>
+            <AppText variant="caption" tone="error" testID="error-amount">{errors.amount}</AppText>
           ) : null}
         </Pressable>
+
+        {compact ? null : typeSwitch}
       </View>
 
       {/* ── MIDDLE: scrolls ─────────────────────────────────────────────── */}
       <ScrollView
+        ref={scroller}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
         style={{ flex: 1 }}
         contentContainerStyle={{
           paddingHorizontal: theme.spacing.base,
+          paddingTop: compact ? 0 : theme.spacing.sm,
           paddingBottom: theme.spacing.base,
-          gap: theme.spacing.base,
+          gap: compact ? theme.spacing.sm : theme.spacing.md,
         }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {errors.counterAccountId ? (
-          <AppText variant="caption" tone="error" testID="error-counter">
-            {errors.counterAccountId}
-          </AppText>
-        ) : null}
-
-        {type !== 'transfer' ? (
+        {type === 'transfer' ? (
           <View style={{ gap: theme.spacing.sm }}>
-            <AppText variant="micro" tone="secondary">
-              CATEGORY
-            </AppText>
+            <AccountPick label="From" name={account?.name} icon={account?.icon} color={account?.color} balance={selectedBalance} onPress={() => setSheet('account')} testID="from" />
+            <AccountPick label="To" name={counterAccount?.name} icon={counterAccount?.icon} color={counterAccount?.color} balance={balanceOf(counterAccountId)} onPress={() => setSheet('counter')} testID="to" />
+            {errors.counterAccountId ? (
+              <AppText variant="caption" tone="error" testID="error-counter">{errors.counterAccountId}</AppText>
+            ) : null}
+          </View>
+        ) : (
+          <View>
             {relevant.length === 0 ? (
               /* Every category of this kind is archived. Without this branch
-                 the row was blank and Save said "Choose a category" with
+                 the grid was blank and Save said "Choose a category" with
                  nothing to choose. */
               <Pressable
                 onPress={() => router.push('/categories/new')}
@@ -646,286 +605,110 @@ export default function TransactionFormScreen() {
                 </AppText>
               </Pressable>
             ) : (
-              <CategoryChips categories={relevant} value={categoryId} onChange={chooseCategory} />
+              <CategoryGrid categories={byUse} value={categoryId} rows={compact ? 1 : 2} onChange={chooseCategory} />
             )}
             {errors.categoryId ? (
-              <AppText variant="caption" tone="error" testID="error-category">
+              <AppText variant="caption" tone="error" testID="error-category" style={{ textAlign: 'center' }}>
                 {errors.categoryId}
               </AppText>
             ) : null}
           </View>
-        ) : null}
+        )}
 
-        {/*
-          The date, always visible rather than hidden behind a disclosure.
-          It defaults to today; the two commonest corrections by far are
-          "yesterday" and stepping back a day or two, so those are one tap.
-        */}
-        <View style={{ gap: theme.spacing.sm }}>
-          <AppText variant="micro" tone="secondary">
-            DATE
-          </AppText>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-            <Pressable
-              onPress={() => setOccurredOn(addDays(occurredOn, -1))}
-              accessibilityRole="button"
-              accessibilityLabel="One day earlier"
-              testID="date-back"
-              style={{
-                width: theme.hitTarget.min,
-                height: theme.hitTarget.min,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: theme.radius.md,
-                borderWidth: theme.borderWidth.hairline,
-                borderColor: theme.colors.border,
-              }}
-            >
-              <MaterialCommunityIcons name="chevron-left" size={24} color={theme.colors.textPrimary} />
-            </Pressable>
-            <Pressable
-              onPress={() => setDatePickerOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel={`Date: ${formatDate(occurredOn)}. Opens a calendar.`}
-              testID="date-value"
-              style={{
-                flex: 1,
-                minHeight: theme.hitTarget.min,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <AppText variant="label">
-                {occurredOn === todayIso() ? 'Today' : formatDate(occurredOn)}
-              </AppText>
-            </Pressable>
-            {/* A future date is accepted but never the default, and stepping
-                past today is blocked rather than silently allowed — a dated
-                record in the future quietly distorts the current period. */}
-            <Pressable
-              onPress={() => {
-                const next = addDays(occurredOn, 1);
-                if (next <= todayIso()) setOccurredOn(next);
-              }}
-              disabled={occurredOn >= todayIso()}
-              accessibilityRole="button"
-              accessibilityLabel="One day later"
-              accessibilityState={{ disabled: occurredOn >= todayIso() }}
-              testID="date-forward"
-              style={{
-                width: theme.hitTarget.min,
-                height: theme.hitTarget.min,
-                alignItems: 'center',
-                justifyContent: 'center',
-                borderRadius: theme.radius.md,
-                borderWidth: theme.borderWidth.hairline,
-                borderColor: theme.colors.border,
-                opacity: occurredOn >= todayIso() ? 0.4 : 1,
-              }}
-            >
-              <MaterialCommunityIcons name="chevron-right" size={24} color={theme.colors.textPrimary} />
-            </Pressable>
-          </View>
-          {occurredOn !== todayIso() ? (
-            <Button
-              label="Back to today"
-              intent="ghost"
-              testID="date-today"
-              onPress={() => setOccurredOn(todayIso())}
+        {/* One line of choices, each showing its current answer. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+          {type === 'transfer' ? null : (
+            <Choice
+              icon="wallet-outline"
+              text={account?.name ?? 'Account'}
+              label={`${type === 'income' ? 'Into' : 'Paid from'} ${account?.name ?? 'no account'}. Changes the account.`}
+              onPress={() => setSheet('account')}
+              testID="account"
+            />
+          )}
+          <Choice
+            icon="calendar-blank-outline"
+            // Without the year when it is this one: three pills share the row, and
+            // a cut-off date is the one thing here that must not be guessed at.
+            text={formatDayHeading(occurredOn)}
+            label={`Date: ${formatDate(occurredOn)}. Opens a calendar.`}
+            onPress={() => setDatePickerOpen(true)}
+            testID="date-value"
+          />
+          {type === 'expense' ? (
+            <Choice
+              icon="chart-donut"
+              text={budgetText}
+              muted={!counted}
+              label={
+                applicable.length === 0
+                  ? `Include in budget: ${counted ? 'yes' : 'no'}. No budget covers this date yet; your choice applies if you create one.`
+                  : `Counts toward ${counted ? pickedBudgets.map((b) => b.name).join(', ') : 'no budget'}. Changes the budgets.`
+              }
+              // With no list to choose from it is simply on or off.
+              onPress={applicable.length === 0 ? budget.toggleCounted : () => setSheet('budgets')}
+              testID="include-in-budget"
             />
           ) : null}
         </View>
 
-      {/*
-        Shown for every expense. It was previously hidden whenever no budget
-        covered the date, which silently recorded the expense as excluded — so
-        a budget created afterwards counted nothing. The choice is now always
-        captured; when no budget applies we say so instead of hiding it.
-      */}
-      {type === 'expense' ? (
-        <View
-          style={{
-            borderRadius: theme.radius.md,
-            borderWidth: theme.borderWidth.hairline,
-            borderColor: theme.colors.border,
-            backgroundColor: theme.colors.surface,
-          }}
-        >
-        <Pressable
-          onPress={toggleCounted}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: counted }}
-          accessibilityLabel="Count this expense toward your budget"
-          testID="include-in-budget"
-          style={{
-            minHeight: theme.hitTarget.min,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: theme.spacing.base,
-          }}
-        >
-          <View style={{ flex: 1, paddingRight: theme.spacing.base, paddingVertical: theme.spacing.sm }}>
-            <AppText variant="body">Include in budget</AppText>
-            <AppText variant="caption" tone="secondary">
-              {applicable.length === 0
-                ? 'No budget covers this date yet. Your choice is saved and applies if you create one.'
-                : applicable.length === 1
-                  ? `Count this expense toward ${applicable[0]!.name}.`
-                  : counted
-                    ? /* Named here because the chips below can be off screen. */
-                      `Counts toward ${applicable.filter((b) => selectedBudgetIds.includes(b.id)).map((b) => b.name).join(', ')}.`
-                    : 'This expense counts toward no budget.'}
-            </AppText>
-          </View>
-          <View
-            style={{
-              width: 48, height: 28, borderRadius: theme.radius.pill, padding: 3,
-              backgroundColor: counted ? theme.colors.brand : theme.colors.surfaceMuted,
-              alignItems: counted ? 'flex-end' : 'flex-start',
-            }}
-          >
-            <View style={{ width: 22, height: 22, borderRadius: theme.radius.pill, backgroundColor: theme.colors.surface }} />
-          </View>
-        </Pressable>
-        {/* Only when there is a choice to make. */}
-        {counted && applicable.length > 1 ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              flexWrap: 'wrap',
-              gap: theme.spacing.sm,
-              paddingHorizontal: theme.spacing.base,
-              paddingBottom: theme.spacing.md,
-            }}
-          >
-            {applicable.map((b) => {
-              const ticked = selectedBudgetIds.includes(b.id);
-              return (
-                <Pressable
-                  key={b.id}
-                  onPress={() => toggleBudget(b.id)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: ticked }}
-                  accessibilityLabel={b.name}
-                  testID={`budget-pick-${b.id}`}
-                  style={{
-                    minHeight: theme.hitTarget.min,
-                    maxWidth: '100%',
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: theme.spacing.xs,
-                    paddingHorizontal: theme.spacing.md,
-                    borderRadius: theme.radius.pill,
-                    borderWidth: theme.borderWidth.hairline,
-                    borderColor: ticked ? theme.colors.brand : theme.colors.border,
-                    backgroundColor: ticked ? theme.colors.brandSubtle : theme.colors.surface,
-                  }}
-                >
-                  {/* A tick as well as the tint: several can be on at once. */}
-                  <MaterialCommunityIcons
-                    name={ticked ? 'checkbox-marked' : 'checkbox-blank-outline'}
-                    size={20}
-                    color={ticked ? theme.colors.brand : theme.colors.textSecondary}
-                  />
-                  <AppText
-                    variant="label"
-                    tone={ticked ? 'brand' : 'secondary'}
-                    numberOfLines={1}
-                    style={{ flexShrink: 1 }}
-                  >
-                    {b.name}
-                  </AppText>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
-        </View>
-      ) : null}
-
-      {/*
-        Only the label is optional now. The date and the account used to live
-        behind this disclosure; both are decisions a user must be able to SEE
-        without hunting, so they have moved up into the always-visible region.
-        What is left here is genuinely incidental.
-      */}
-      {showMore ? (
-        <View style={{ gap: theme.spacing.sm }}>
-          <AppText variant="micro" tone="secondary">
-            NOTE
+        {type === 'transfer' ? null : (
+          <AppText variant="caption" tone="secondary" style={{ textAlign: 'center' }}>
+            {account?.name} has <Money minor={selectedBalance} variant="amountCaption" tone={selectedBalance < 0 ? 'expense' : 'inherit'} />
           </AppText>
+        )}
+
+        {showMore ? (
           <TextInput
             value={description}
             onChangeText={setDescription}
-            placeholder="What was it for? (optional)"
-            placeholderTextColor={theme.colors.textDisabled}
+            placeholder="What was it for?"
+            placeholderTextColor={theme.colors.textSecondary}
             accessibilityLabel="Description"
             testID="description"
             style={{
               height: theme.control.inputHeight,
-              paddingHorizontal: theme.spacing.md,
-              borderRadius: theme.radius.md,
-              borderWidth: theme.borderWidth.hairline,
-              borderColor: theme.colors.borderStrong,
+              paddingHorizontal: theme.spacing.base,
+              borderRadius: theme.radius.pill,
+              backgroundColor: theme.colors.surface,
               color: theme.colors.textPrimary,
               ...theme.text.body,
             }}
           />
-        </View>
-      ) : (
-        <Button label="Add a note" intent="ghost" onPress={() => setShowMore(true)} testID="more" />
-      )}
+        ) : (
+          <View style={{ alignItems: 'center' }}>
+            <Button label="Add a note" icon="pencil-outline" intent="ghost" onPress={() => setShowMore(true)} testID="more" />
+          </View>
+        )}
 
-      {/*
-        Catch-all. Previously only amount, category and counterAccount were
-        rendered, so a failure on accountId or occurredOn set an error that
-        NOTHING displayed — the user tapped Save and the screen just sat there.
-        Rendering whatever is left means a silent failure is now impossible.
-      */}
-      {unshownErrors.length > 0 ? (
-        <View style={{ gap: theme.spacing.xs }}>
-          {unshownErrors.map((message) => (
-            <AppText key={message} variant="label" tone="error" testID="error-form">
-              {message}
-            </AppText>
-          ))}
-        </View>
-      ) : null}
-
+        {/*
+          Catch-all. Previously only amount, category and counterAccount were
+          rendered, so a failure on accountId or occurredOn set an error that
+          NOTHING displayed — the user tapped Save and the screen just sat there.
+        */}
+        {unshownErrors.map((message) => (
+          <AppText key={message} variant="label" tone="error" testID="error-form">{message}</AppText>
+        ))}
       </ScrollView>
-
-      <DatePicker
-        visible={datePickerOpen}
-        value={occurredOn}
-        // A future-dated record quietly distorts the current period, so the
-        // calendar refuses what the steppers already refuse.
-        maxDate={todayIso()}
-        onClose={() => setDatePickerOpen(false)}
-        onSelect={(date) => {
-          setOccurredOn(date);
-          setDatePickerOpen(false);
-        }}
-      />
 
       {/* ── BOTTOM: keypad and Save, pinned above the system navigation ── */}
       <View
         style={{
           paddingHorizontal: theme.spacing.base,
-          paddingTop: theme.spacing.sm,
-          paddingBottom: insets.bottom + theme.spacing.sm,
+          paddingTop: theme.spacing.xs,
+          paddingBottom: (keyboardOpen ? 0 : insets.bottom) + theme.spacing.md,
           gap: theme.spacing.sm,
-          backgroundColor: theme.colors.surface,
-          borderTopWidth: theme.borderWidth.hairline,
-          borderTopColor: theme.colors.border,
         }}
       >
-        <AmountKeypad
-          value={amountSelected ? '' : raw}
-          onChange={typeAmount}
-          minorUnits={currencyMinorUnits}
-          compact={compact}
-        />
+        {/* The note is being typed: two keypads at once leave no room for it. */}
+        {keyboardOpen ? null : (
+          <AmountKeypad
+            value={amountSelected ? '' : raw}
+            onChange={typeAmount}
+            minorUnits={currencyMinorUnits}
+            compact={compact}
+          />
+        )}
         <Button
           label={isEditing ? 'Save changes' : `Save ${typeLabel}`}
           block
@@ -935,6 +718,53 @@ export default function TransactionFormScreen() {
           testID="save"
         />
       </View>
+
+      <DatePicker
+        visible={datePickerOpen}
+        value={occurredOn}
+        // A future-dated record quietly distorts the current period.
+        maxDate={todayIso()}
+        onClose={() => setDatePickerOpen(false)}
+        onSelect={(date) => {
+          setOccurredOn(date);
+          setDatePickerOpen(false);
+        }}
+      />
+      <OptionSheet
+        visible={sheet === 'account' || sheet === 'counter'}
+        title={sheet === 'counter' ? 'Move it to' : type === 'income' ? 'Received into' : type === 'transfer' ? 'Move it from' : 'Paid from'}
+        options={balances.map(({ account: a, balance }) => ({
+          id: a.id,
+          title: a.name,
+          spoken: `${a.name}, ${moneyText(balance)}`,
+          detail: <Money minor={balance} variant="amountCaption" tone={balance < 0 ? 'expense' : 'inherit'} />,
+          leading: <CategoryIcon icon={a.icon} color={a.color} />,
+        }))}
+        selected={[sheet === 'counter' ? counterAccountId : accountId]}
+        onPick={(id) => {
+          if (sheet === 'counter') setCounterAccountId(id);
+          else setAccountId(id);
+          clearErrors();
+        }}
+        onClose={() => setSheet(null)}
+        testIDPrefix="account-pick"
+      />
+      <OptionSheet
+        visible={sheet === 'budgets'}
+        multiple
+        title="Count it in"
+        subtitle="One budget, several, or none."
+        options={applicable.map((b) => ({
+          id: b.id,
+          title: b.name,
+          spoken: `${b.name}, limit ${moneyText(b.amount)}`,
+          detail: <>Limit <Money minor={b.amount} variant="amountCaption" tone="inherit" /></>,
+        }))}
+        selected={counted ? budget.selected : []}
+        onPick={budget.toggleBudget}
+        onClose={() => setSheet(null)}
+        testIDPrefix="budget-pick"
+      />
     </View>
   );
 }

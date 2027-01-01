@@ -49,12 +49,3 @@ export function useThemePreference() {
   return { preference, setPreference, scheme };
 }
 
-/**
- * Build a themed StyleSheet without recreating it on every render.
- * Usage:  const styles = useStyles(createStyles);
- * where   const createStyles = (t: Theme) => StyleSheet.create({ ... });
- */
-export function useStyles<T>(factory: (theme: Theme) => T): T {
-  const theme = useTheme();
-  return useMemo(() => factory(theme), [factory, theme]);
-}

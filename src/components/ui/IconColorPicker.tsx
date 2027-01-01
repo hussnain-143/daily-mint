@@ -1,11 +1,13 @@
+import { useState } from 'react';
 import { View, Pressable } from 'react-native';
+import { Button } from './Button';
 import { AppText } from './AppText';
 import { CategoryIcon } from './CategoryIcon';
 import { IconGrid } from './IconGrid';
 import { useTheme } from '@/theme/ThemeProvider';
 import {
   COLOR_KEYS,
-  CATEGORY_COLORS,
+  TILE_COLORS,
   type CategoryIconKey,
   type CategoryColorKey,
 } from '@/domain/categoryIcons';
@@ -37,6 +39,8 @@ export function IconColorPicker({
   testIDPrefix,
 }: IconColorPickerProps) {
   const theme = useTheme();
+  // Over a hundred icons: open, they put Save two thousand pixels away.
+  const [choosing, setChoosing] = useState(false);
 
   return (
     <View style={{ gap: theme.spacing.base }}>
@@ -49,16 +53,34 @@ export function IconColorPicker({
 
       <View style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          ICON
+          Icon
         </AppText>
         {/* ICON_KEYS used to be laid out here as one horizontal strip; the
             grouped grid replaced it once the catalogue passed a hundred. */}
-        <IconGrid value={icon} color={color} onChange={onChangeIcon} testIDPrefix={`${testIDPrefix}-icon`} />
+        {choosing ? (
+          <IconGrid
+            value={icon}
+            color={color}
+            onChange={(next) => {
+              onChangeIcon(next);
+              setChoosing(false);
+            }}
+            testIDPrefix={`${testIDPrefix}-icon`}
+          />
+        ) : (
+          <Button
+            label="Change icon"
+            intent="secondary"
+            block
+            onPress={() => setChoosing(true)}
+            testID={`${testIDPrefix}-change-icon`}
+          />
+        )}
       </View>
 
       <View style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          COLOUR
+          Colour
         </AppText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
           {COLOR_KEYS.map((key) => {
@@ -86,7 +108,7 @@ export function IconColorPicker({
                     width: 28,
                     height: 28,
                     borderRadius: theme.radius.pill,
-                    backgroundColor: CATEGORY_COLORS[key],
+                    backgroundColor: TILE_COLORS[key],
                   }}
                 />
               </Pressable>

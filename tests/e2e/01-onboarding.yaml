@@ -5,7 +5,7 @@ appId: com.dailymint.app
     clearState: true
 
 - assertVisible: "Daily Mint"
-- assertVisible: "No account needed. Nothing is uploaded."
+- assertVisible: "No account needed. Nothing leaves this device."
 - tapOn:
     id: "get-started"
 
@@ -16,15 +16,16 @@ appId: com.dailymint.app
 - tapOn:
     id: "continue"
 
-- tapOn:
-    id: "account-name"
-- inputText: "Cash"
-- tapOn:
-    id: "opening-balance"
-- inputText: "100000"
+# The account is already called Cash. 100,000 on the in-app keypad: typing into
+# the field would ask for a system keyboard it does not use.
+- tapOn: { id: "key-1" }
+- repeat:
+    times: 5
+    commands:
+      - tapOn: { id: "key-0" }
 - tapOn:
     id: "create-account"
 
 # Lands on the dashboard with the opening balance, not a placeholder.
-- assertVisible: "TOTAL BALANCE"
-- assertVisible: "Rs 100,000"
+- assertVisible: "Total balance"
+- assertVisible: "100,000"

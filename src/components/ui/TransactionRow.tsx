@@ -16,18 +16,15 @@ export interface TransactionRowProps {
   accountName?: string;
   counterAccountName?: string;
   onPress?: () => void;
+  /** Directly on the page, where the page's own margin is the padding. */
+  flush?: boolean;
 }
-
-const GLYPH: Record<Row['type'], string> = {
-  income: '↓',
-  expense: '↑',
-  transfer: '⇄',
-  refund: '↩',
-};
 
 const TONE: Record<Row['type'], MoneyTone> = {
   income: 'income',
-  expense: 'expense',
+  // Ink, not red: most rows are spending, and a page of red says nothing.
+  // The minus sign carries the direction.
+  expense: 'neutral',
   // Neutral: a transfer is neither income nor expense.
   transfer: 'transfer',
   refund: 'income',
@@ -46,6 +43,7 @@ export const TransactionRow = memo(function TransactionRow({
   accountName,
   counterAccountName,
   onPress,
+  flush = false,
 }: TransactionRowProps) {
   const theme = useTheme();
 
@@ -82,33 +80,18 @@ export const TransactionRow = memo(function TransactionRow({
         gap: theme.spacing.md,
         minHeight: theme.control.rowMinHeight,
         paddingVertical: theme.spacing.md,
-        paddingHorizontal: theme.spacing.base,
-        backgroundColor: pressed ? theme.colors.surfacePressed : theme.colors.surface,
+        paddingHorizontal: flush ? 0 : theme.spacing.base,
+        backgroundColor: pressed ? theme.colors.surfacePressed : 'transparent',
       })}
     >
-      {/* A transfer has no category, so it keeps the neutral brand glyph. */}
-      {row.type === 'transfer' ? (
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: theme.radius.pill,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: theme.colors.surfaceMuted,
-          }}
-        >
-          <AppText variant="body" tone="secondary">
-            {GLYPH[row.type]}
-          </AppText>
-        </View>
-      ) : (
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <CategoryIcon icon={categoryIcon} color={categoryColor} size={40} />
-        </View>
-      )}
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {/* A transfer has no category, so it gets a neutral tile of its own. */}
+        {row.type === 'transfer' ? (
+          <CategoryIcon icon="transfer" color="slate" />
+        ) : (
+          <CategoryIcon icon={categoryIcon} color={categoryColor} />
+        )}
+      </View>
 
       <View
         style={{ flex: 1, minWidth: 0 }}

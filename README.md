@@ -3,59 +3,27 @@
 **Know your money. Grow your future.**
 
 A local-first personal finance app for Android and iOS. Income, expenses,
-accounts, budgets, savings goals and reports — financial records stored on the
-device, with cloud backup strictly opt-in.
+accounts, budgets, savings goals, loans and reports — financial records stored on
+the device and nowhere else.
 
 ## Status
 
-| Phase | State |
+Android test APKs are built locally and installed by hand. Nothing is published.
+
+| Area | State |
 |---|---|
-| 0 — Discovery | Complete |
-| 1 — Brand & design system | Complete |
-| 2 — Foundation | Implemented; **not yet run on a device** |
-| 3 — Database & onboarding | Implemented; schema/migrations/repos tested in Node. **SQLCipher unverified at runtime** |
-| 4 — Transactions & accounts | Implemented; tests green. **No screen rendered on a device** |
-| 5 — Dashboard & budgets | Implemented; tests green. **No screen rendered on a device** |
-| 6 — Savings & reports | Implemented; tests green. **No screen rendered on a device** |
-| 7 — Offline extras & privacy | Partly done — see below |
-| 8 — QA & optimization | Partly done — 322 tests, audits and benchmarks; **no device testing** |
-| 9 — Release preparation | Config, policy and metadata done. **No build, no screenshots, no submission** |
-| 10 — Release | **Blocked at authentication.** Release config verified against a generated production manifest; no binary exists |
-
-Nothing has been built as a native binary, installed, or submitted to any store.
-
-### Phase 7 status in detail
-
-| Feature | State |
-|---|---|
-| Backup format, validation, atomic restore | Implemented and **tested** (15 integration tests) |
-| CSV export, incl. formula-injection guard | Implemented and **tested** |
-| Recurrence scheduling + duplicate prevention | Implemented and **tested** |
-| File read/write/share, document picker | Implemented, **never run** |
-| Local notifications | Implemented; planning logic **tested**, OS delivery **never run** |
-| PDF export | **Not built** |
-| Attachment handling | **Not built** |
-
-### Delivery state, precisely
-
-| Stage | State |
-|---|---|
-| Implemented | Phases 1–6 fully; 7–9 partly (gaps listed above) |
-| Tested | 322 automated tests; security, accessibility and manifest audits |
-| **Built** | **No.** No binary has ever been produced |
-| **Submitted** | **No** |
-| **Approved** | **No** |
-| **Published** | **No** |
-
-`eas build` stops at `An Expo user account is required to proceed.` Creating or
-signing into that account is the owner's step, not something this project can
-do for them.
+| Accounts, transactions, budgets, goals, loans, reports | Working |
+| Backup, restore with undo, CSV export | Working |
+| Local reminders and budget alerts | Working; delivery depends on the phone |
+| PDF export, attachments, recurring bills | No screen |
+| iPhone | Configured, never built. See RELEASE.md for what must be done first |
+| Play Store | Needs your signing key, a contact address and screenshots |
 
 ## Requirements
 
 - Node >= 22.13 (24.x works; verified on 24.11.1)
 - Android Studio + an Android device or emulator
-- An EAS account for native builds
+- An EAS account, or Java 17 and the Android SDK, for native builds
 
 ## Setup
 
@@ -64,11 +32,12 @@ npm install
 npm run verify
 ```
 
-`verify` runs typecheck, lint, the contrast gate and the test suite.
+`verify` runs typecheck, lint, the contrast, security and accessibility audits,
+and the test suite. GitHub runs the same on every pull request.
 
 ## Running
 
-Go** — a custom dev build is required:
+Daily Mint **cannot run in Expo Go** — a custom dev build is required:
 
 ```bash
 npm run build:dev
@@ -103,5 +72,4 @@ npm run brand:png     # PNG for Expo, from those SVGs
 
 The app requests **no network permission on Android**, which makes "works in
 airplane mode" structural rather than aspirational. It ships no analytics and no
-crash reporter. Opt-in cloud backup (Phase 7.5) will add `INTERNET` explicitly
-and be documented before it ships.
+crash reporter.

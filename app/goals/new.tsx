@@ -11,6 +11,8 @@ import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger, useActiveAccounts } from '@/hooks/useLedger';
+import { useFormGuard } from '@/hooks/useUnsavedChanges';
+import { FormError } from '@/components/ui/FormError';
 import { goalsRepo } from '@/database/repositories/goals';
 import { parseAmount, toInputString } from '@/services/finance/money';
 import { todayIso, addMonths, isValidIso, formatDate } from '@/services/finance/dates';
@@ -44,7 +46,14 @@ export default function NewGoalScreen() {
   const [targetDate, setTargetDate] = useState<string | null>(() =>
     existing ? existing.target_date : addMonths(todayIso(), 6)
   );
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorText] = useState<string | null>(null);
+  /** The field the message is about, so the right box turns red. */
+  const [errorField, setErrorField] = useState<'name' | 'target' | null>(null);
+  const setError = (message: string | null, field: 'name' | 'target' | null = null) => {
+    setErrorText(message);
+    setErrorField(field);
+  };
+  const { release } = useFormGuard([name, target, model, linkedAccountId, targetDate]);
 
   const money = { code: currencyCode, minorUnits: currencyMinorUnits, symbol: '', showDecimals: true };
 
@@ -53,12 +62,12 @@ export default function NewGoalScreen() {
   function save() {
     if (saving) return;
     if (!name.trim()) {
-      setError('Give the goal a name.');
+      setError('Give the goal a name.', 'name');
       return;
     }
     const amount = parseAmount(target, money);
     if (amount === null || amount <= 0) {
-      setError('Enter a target amount greater than zero.');
+      setError('Enter a target amount greater than zero.', 'target');
       return;
     }
     if (!existing && model === 'linked' && !linkedAccountId) {
@@ -101,6 +110,7 @@ export default function NewGoalScreen() {
 
     refresh();
     toast(existing ? 'Goal updated' : 'Goal created');
+    release();
     router.back();
   }
 
@@ -125,22 +135,22 @@ export default function NewGoalScreen() {
       {existing ? <Stack.Screen options={{ title: 'Edit goal' }} /> : null}
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          GOAL
+          Goal
         </AppText>
         <TextInput
           value={name}
           onChangeText={(v) => { setName(v); setError(null); }}
           placeholder="New laptop"
-          placeholderTextColor={theme.colors.textDisabled}
+          placeholderTextColor={theme.colors.textSecondary}
           accessibilityLabel="Goal name"
           testID="goal-name"
-          style={inputStyle(theme)}
+          style={[inputStyle(theme), errorField === 'name' ? { borderColor: theme.colors.error } : null]}
         />
         <AmountField
           label="Target amount"
           value={target}
           onChange={(v) => { setTarget(v); setError(null); }}
-          error={error !== null}
+          error={errorField === 'target'}
           testID="goal-target"
         />
       </Card>
@@ -148,7 +158,7 @@ export default function NewGoalScreen() {
       {existing ? null : (
       <Card style={{ gap: theme.spacing.md }}>
         <AppText variant="micro" tone="secondary">
-          HOW TO TRACK IT
+          How to track it
         </AppText>
         {/*
           The two models are mutually exclusive and explained in plain words,
@@ -206,7 +216,7 @@ export default function NewGoalScreen() {
 
       <Card style={{ gap: theme.spacing.sm }}>
         <AppText variant="micro" tone="secondary">
-          TARGET DATE
+          Target date
         </AppText>
         <View style={{ flexDirection: 'row', gap: theme.spacing.sm, alignItems: 'center' }}>
           <Button label="−1 mo" intent="secondary" onPress={() => setTargetDate((d) => addMonths(d ?? todayIso(), -1))} />
@@ -223,11 +233,7 @@ export default function NewGoalScreen() {
         />
       </Card>
 
-      {error ? (
-        <AppText variant="label" tone="error" testID="goal-error">
-          {error}
-        </AppText>
-      ) : null}
+      <FormError message={error} testID="goal-error" />
 
       <Button label={existing ? 'Save changes' : 'Create goal'} block onPress={save} loading={saving} testID="save-goal" />
     </Screen>
@@ -239,7 +245,7 @@ function inputStyle(theme: ReturnType<typeof useTheme>) {
     height: theme.control.inputHeight,
     paddingHorizontal: theme.spacing.md,
     borderRadius: theme.radius.md,
-    borderWidth: theme.borderWidth.hairline,
+    borderWidth: theme.borderWidth.thick,
     borderColor: theme.colors.borderStrong,
     color: theme.colors.textPrimary,
     ...theme.text.body,

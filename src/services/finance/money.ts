@@ -33,6 +33,18 @@ export function assertSafeMinor(value: number): number {
   return value;
 }
 
+/**
+ * Validate a SUM: a balance, or a total of several.
+ *
+ * A total may legitimately exceed the limit for one amount. Holding it to that
+ * limit made two accepted entries throw on every render, with no way back into
+ * the app to delete the mistyped one.
+ */
+export function assertSafeTotal(value: number): number {
+  if (!Number.isSafeInteger(value)) throw new AmountRangeError(value);
+  return value;
+}
+
 export interface CurrencyFormat {
   /** ISO 4217, e.g. 'PKR'. */
   code: string;
@@ -129,13 +141,13 @@ export interface FormatOptions {
   bare?: boolean;
 }
 
-/** Format a minor-unit integer for display. */
+/** Format a minor-unit integer for display: one amount, or a total. */
 export function formatMoney(
   minor: number,
   currency: CurrencyFormat = PKR,
   options: FormatOptions = {}
 ): string {
-  assertSafeMinor(minor);
+  assertSafeTotal(minor);
 
   const negative = minor < 0;
   const abs = Math.abs(minor);

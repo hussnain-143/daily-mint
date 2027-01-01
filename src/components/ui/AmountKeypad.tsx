@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { View, Pressable } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
 
@@ -11,6 +12,8 @@ export interface AmountKeypadProps {
   minorUnits: number;
   /** Shorter keys for a small screen. Still the 48dp minimum target. */
   compact?: boolean;
+  /** On a white card the keys take the quiet fill, or they would vanish. */
+  onCard?: boolean;
 }
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -28,7 +31,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
  * form around them re-renders per keystroke. With a stable `onChange` they
  * now redraw only when the value itself changes.
  */
-export const AmountKeypad = memo(function AmountKeypad({ value, onChange, minorUnits, compact = false }: AmountKeypadProps) {
+export const AmountKeypad = memo(function AmountKeypad({ value, onChange, minorUnits, compact = false, onCard = false }: AmountKeypadProps) {
   const theme = useTheme();
 
   function press(key: string) {
@@ -72,16 +75,20 @@ export const AmountKeypad = memo(function AmountKeypad({ value, onChange, minorU
             style={({ pressed }) => ({
               flexBasis: '31%',
               flexGrow: 1,
-              height: compact ? theme.hitTarget.min : 56,
+              height: compact ? theme.hitTarget.min : 54,
               alignItems: 'center',
               justifyContent: 'center',
-              borderRadius: theme.radius.md,
-              backgroundColor: pressed ? theme.colors.surfacePressed : theme.colors.surface,
-              borderWidth: theme.borderWidth.hairline,
-              borderColor: theme.colors.border,
+              borderRadius: theme.radius.pill,
+              backgroundColor: pressed
+                ? theme.colors.brandSubtle
+                : onCard ? theme.colors.surfaceMuted : theme.colors.surface,
             })}
           >
-            <AppText variant="title3">{key}</AppText>
+            {key === '⌫' ? (
+              <MaterialCommunityIcons name="backspace-outline" size={24} color={theme.colors.textPrimary} />
+            ) : (
+              <AppText variant="title2">{key}</AppText>
+            )}
           </Pressable>
         )
       )}

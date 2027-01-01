@@ -149,11 +149,16 @@ export function dueBudgetAlerts(
     out.push({
       key,
       kind: 'budget',
-      title: highest >= 100 ? `${p.budget.name} is over budget` : `${p.budget.name} is at ${highest}%`,
+      title:
+        p.percent > 100 && highest >= 100
+          ? `${p.budget.name} is over budget`
+          : highest >= 100 ? `${p.budget.name} is fully used` : `${p.budget.name} is at ${highest}%`,
       body:
-        highest >= 100
+        p.percent > 100 && highest >= 100
           ? 'You have spent more than you planned for this period.'
-          : `You have used ${Math.round(p.percent)}% of this budget.`,
+          : highest >= 100
+            ? 'You have spent exactly what you planned. Anything more goes over.'
+            : `You have used ${Math.round(p.percent)}% of this budget.`,
     });
   }
   return out;
@@ -291,7 +296,18 @@ export function planScheduled(input: {
   const { recurring, goals, period, settings, today } = input;
   const all = [
     ...planRecurring(recurring, settings),
+    /*
+     * The month that JUST ended as well as this one. On the 1st, before the
+     * reminder hour, last month's summary is still waiting to fire; planning
+     * only from the new month dropped it, and reconciling then cancelled it.
+     * Once its time has passed it is filtered out below.
+     */
+    ...planSavings(goals, settings, addMonths(today ?? todayIso(), -1)),
     ...planSavings(goals, settings, today),
+    ...planMonthlySummary(
+      { start: addMonths(period.start, -1), end: addDays(period.start, -1) },
+      settings
+    ),
     ...planMonthlySummary(period, settings),
   ];
 

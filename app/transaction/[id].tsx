@@ -12,6 +12,7 @@ import { ListCard, DetailRow } from '@/components/ui/ListCard';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 import { useDateFormat } from '@/hooks/useDateFormat';
+import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
@@ -29,6 +30,7 @@ export default function TransactionDetailScreen() {
   const theme = useTheme();
   const formatDate = useDateFormat();
   const confirm = useConfirm();
+  const toast = useToast();
   const router = useRouter();
   const db = useDatabase();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -56,7 +58,7 @@ export default function TransactionDetailScreen() {
   const category = categories.find((c) => c.id === row.category_id);
   const signed = row.type === 'expense' ? -row.amount : row.amount;
   const tone =
-    row.type === 'expense' ? 'expense' : row.type === 'transfer' ? 'transfer' : 'income';
+    row.type === 'expense' || row.type === 'transfer' || row.loan_id ? 'neutral' : 'income';
 
   /** Named, so a wrong choice is visible without opening the editor. */
   const budgetChoice = budgetIdsOf(row);
@@ -80,6 +82,7 @@ export default function TransactionDetailScreen() {
       transactionsRepo.remove(db, row!.id);
       // Balances, budgets and reports all recompute from the refreshed ledger.
       refresh();
+      toast('Transaction deleted');
       router.back();
     } catch (e) {
       // The database refused it — a refund still references this expense, for
@@ -97,7 +100,7 @@ export default function TransactionDetailScreen() {
       */}
       <Card style={{ alignItems: 'center', gap: theme.spacing.sm, paddingVertical: theme.spacing.lg }}>
         {category ? (
-          <CategoryIcon icon={category.icon} color={category.color} size={52} />
+          <CategoryIcon icon={category.icon} color={category.color} size={64} />
         ) : null}
         <View
           style={{
@@ -108,7 +111,7 @@ export default function TransactionDetailScreen() {
           }}
         >
           <AppText variant="micro" tone="secondary">
-            {TYPE_LABEL[row.type].toUpperCase()}
+            {row.loan_id ? 'Loan' : TYPE_LABEL[row.type]}
           </AppText>
         </View>
         <Money minor={signed} variant="amountHero" tone={tone} decimals="exact" />

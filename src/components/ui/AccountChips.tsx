@@ -96,15 +96,15 @@ export const AccountChips = memo(function AccountChips({
                   paddingHorizontal: theme.spacing.base,
                   justifyContent: 'center',
                   borderRadius: theme.radius.pill,
-                  borderWidth: theme.borderWidth.hairline,
-                  borderColor: active ? theme.colors.brand : theme.colors.border,
-                  backgroundColor: active ? theme.colors.brandSubtle : theme.colors.surface,
+                  borderWidth: theme.borderWidth.thick,
+                  borderColor: active ? theme.colors.accent : 'transparent',
+                  backgroundColor: active ? theme.colors.brandSubtle : theme.colors.surfaceMuted,
                 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
                   {/* The account's own face, so the one being paid from is
                       recognisable at a glance rather than read as text. */}
-                  <CategoryIcon icon={a.icon} color={a.color} size={22} circle={false} />
+                  <CategoryIcon icon={a.icon} color={a.color} size={26} />
                   <AppText variant="label" tone={active ? 'brand' : 'secondary'}>
                     {a.name}
                   </AppText>

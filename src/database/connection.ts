@@ -1,7 +1,9 @@
 import * as SQLite from 'expo-sqlite';
 import { File, Paths } from 'expo-file-system';
 import type { SqlDriver, SqlValue } from './types';
+import { toDayNumber, todayIso } from '@/services/finance/dates';
 import { migrate, verifyIntegrity } from './migrate';
+import { DatabaseDamagedError, DatabaseKeyMissingError, DatabaseUnavailableError } from './errors';
 import {
   getOrCreateDatabaseKey,
   hasDatabaseKey,
@@ -11,28 +13,8 @@ import {
 
 export const DATABASE_NAME = 'dailymint.db';
 
-export class DatabaseUnavailableError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
-    super(message, options);
-    this.name = 'DatabaseUnavailableError';
-  }
-}
-
-/**
- * Raised when a database file exists but its key does not.
- *
- * This is the one failure that must never be "recovered" by generating a new
- * key: doing so would create an empty database on top of real financial records
- * the user can no longer read. The UI must offer restore-from-backup instead.
- */
-export class DatabaseKeyMissingError extends Error {
-  constructor() {
-    super(
-      'A Daily Mint database exists on this device but its encryption key is missing, so the data cannot be decrypted. Restore from a backup to continue.'
-    );
-    this.name = 'DatabaseKeyMissingError';
-  }
-}
+/** SQLite's own words for a file it cannot make sense of. */
+const DAMAGED = /malformed|not a database/i;
 
 function wrap(db: SQLite.SQLiteDatabase): SqlDriver {
   return {
@@ -100,11 +82,31 @@ export async function openDatabase(): Promise<SqlDriver> {
     } catch {
       // The original error is the one that matters.
     }
+    const reason = error instanceof Error ? error.message : String(error);
+    if (!(error instanceof DatabaseDamagedError) && DAMAGED.test(reason)) {
+      throw new DatabaseDamagedError(reason, { cause: error });
+    }
     throw error;
   }
 
   instance = db;
   return db;
+}
+
+/** Days between full integrity checks when nothing has changed the schema. */
+const CHECK_EVERY_DAYS = 7;
+
+/**
+ * The full check reads every page, and blocks start-up while it does: most of
+ * a second with years of records. So it runs after a migration and once a
+ * week, not on every launch. SQLite still reports a damaged page when it is
+ * read. `user_version` holds the day of the last check; migrations keep their
+ * own table and do not use it.
+ */
+function checkIsDue(db: SqlDriver): boolean {
+  const last = db.get<{ user_version: number }>('PRAGMA user_version')?.user_version ?? 0;
+  const today = toDayNumber(todayIso());
+  return last > today || today - last >= CHECK_EVERY_DAYS;
 }
 
 /** Steps 3 to 6 of `openDatabase`. */
@@ -123,13 +125,13 @@ function prepare(db: SqlDriver, hexKey: string): void {
   db.exec('PRAGMA foreign_keys = ON');
   db.exec('PRAGMA journal_mode = WAL');
 
-  migrate(db);
-
-  const integrity = verifyIntegrity(db);
-  if (!integrity.ok) {
-    throw new DatabaseUnavailableError(
-      `The database failed its integrity check (${integrity.details}). Restore from a backup.`
-    );
+  const { applied } = migrate(db);
+  if (applied.length > 0 || checkIsDue(db)) {
+    const integrity = verifyIntegrity(db);
+    if (!integrity.ok) {
+      throw new DatabaseDamagedError(integrity.details);
+    }
+    db.exec(`PRAGMA user_version = ${toDayNumber(todayIso())}`);
   }
 }
 

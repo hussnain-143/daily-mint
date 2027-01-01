@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { View, Pressable, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
-import { PageStatusBar, Screen } from '@/components/ui/Screen';
+import { Screen } from '@/components/ui/Screen';
 import { AmountField } from '@/components/ui/AmountField';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
@@ -108,7 +108,6 @@ export default function InitialAccountsScreen() {
 
   return (
     <Screen scroll topInset>
-      <PageStatusBar />
       <StepDots step={3} total={3} />
       <AppText variant="title1">Add your first account</AppText>
       <AppText variant="body" tone="secondary">
@@ -118,20 +117,20 @@ export default function InitialAccountsScreen() {
       <Card style={{ gap: theme.spacing.md }}>
         <View style={{ gap: theme.spacing.xs }}>
           <AppText variant="micro" tone="secondary">
-            NAME
+            Name
           </AppText>
           <TextInput
             value={name}
             onChangeText={(v) => { setName(v); setError(null); }}
             placeholder="Cash"
-            placeholderTextColor={theme.colors.textDisabled}
+            placeholderTextColor={theme.colors.textSecondary}
             testID="account-name"
             accessibilityLabel="Account name"
             style={{
               height: theme.control.inputHeight,
               paddingHorizontal: theme.spacing.md,
               borderRadius: theme.radius.md,
-              borderWidth: theme.borderWidth.hairline,
+              borderWidth: theme.borderWidth.thick,
               borderColor: theme.colors.borderStrong,
               color: theme.colors.textPrimary,
               ...theme.text.body,
@@ -141,7 +140,7 @@ export default function InitialAccountsScreen() {
 
         <View style={{ gap: theme.spacing.xs }}>
           <AppText variant="micro" tone="secondary">
-            TYPE
+            Type
           </AppText>
           <View style={{ flexDirection: 'row', gap: theme.spacing.sm, flexWrap: 'wrap' }}>
             {TYPES.map((t) => {

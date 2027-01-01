@@ -1,58 +1,58 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { BackHandler, Platform } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { usePreventRemove, useRouter } from 'expo-router';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
 
 /**
  * Stops a half-filled form being thrown away by a stray back press.
  *
- * The brief asks for this explicitly, and it was the one part of the
- * back-button work that did not exist: Android back popped the transaction
- * form instantly, losing an amount, category and note with no way back.
+ * It guards the SCREEN being removed rather than any one button, so the header
+ * arrow, the hardware button, a swipe and a replace all ask the same question.
+ * Listening for the hardware button alone left the header arrow discarding
+ * everything without a word.
  *
- * Returns `leave`, which screens should call from their own back control so
- * the hardware button and the header chevron behave identically — two routes
- * out of a form with different rules is its own kind of bug.
+ *  - `leave`: go back, asking first if there is something to lose.
+ *  - `release`: call after a successful save, before navigating away.
  */
 export function useUnsavedChanges(hasChanges: boolean) {
   const router = useRouter();
   const confirm = useConfirm();
+  const [released, setReleased] = useState(false);
+  // Two presses in a row must not stack two dialogs.
+  const asking = useRef(false);
 
-  // Read inside the handler rather than captured at subscribe time, so the
-  // listener does not need re-registering on every keystroke.
-  const dirty = useRef(hasChanges);
-  useEffect(() => {
-    dirty.current = hasChanges;
-  }, [hasChanges]);
-
-  /** Guarded exit. Resolves once the screen has actually left, or not. */
-  const leave = useCallback(async () => {
-    if (!dirty.current) {
-      router.back();
-      return;
-    }
-    const discard = await confirm({
-      title: 'Discard this record?',
+  const stopGuarding = usePreventRemove(hasChanges && !released, ({ repeat }) => {
+    if (asking.current) return;
+    asking.current = true;
+    void confirm({
+      title: 'Discard what you entered?',
       message: 'You have entered details that have not been saved. Leaving now loses them.',
       confirmLabel: 'Discard',
       cancelLabel: 'Keep',
       destructive: true,
+    }).then((discard) => {
+      asking.current = false;
+      if (!discard) return;
+      setReleased(true);
+      repeat();
     });
-    if (discard) {
-      dirty.current = false; // so the back that follows is not intercepted again
-      router.back();
-    }
-  }, [confirm, router]);
+  });
 
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (!dirty.current) return false; // nothing to lose: let the screen pop
-      void leave();
-      return true;
-    });
-    return () => sub.remove();
-  }, [leave]);
+  const release = useCallback(() => {
+    setReleased(true);
+    stopGuarding();
+  }, [stopGuarding]);
 
-  return { leave };
+  const leave = useCallback(() => router.back(), [router]);
+
+  return { leave, release };
+}
+
+/**
+ * The same guard for a plain form: pass every field, and it is "changed" once
+ * any of them differs from what the form opened with.
+ */
+export function useFormGuard(fields: readonly (string | number | boolean | null)[]) {
+  const now = JSON.stringify(fields);
+  const [opened] = useState(now);
+  return useUnsavedChanges(now !== opened);
 }

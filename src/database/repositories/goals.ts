@@ -52,7 +52,10 @@ export class GoalAmountError extends Error {
 /** What deleting a goal did with its money. */
 export interface GoalRemoval {
   outcome: 'returned' | 'spent' | 'missing';
-  /** The amount that was set aside at the moment of deletion. */
+  /**
+   * The money that actually moved: back to its accounts, or into an expense.
+   * Savings from before schema 9 never left an account, so they are not in it.
+   */
   amount: number;
 }
 
@@ -201,11 +204,30 @@ export const goalsRepo = {
         }
       }
 
-      db.run(
-        `INSERT INTO goal_contributions (id, goal_id, amount, occurred_on, note, created_at, account_id)
-         VALUES (?,?,?,?,?,?,?)`,
-        [id, input.goalId, input.amount, input.occurredOn, input.note ?? null, Date.now(), input.accountId]
-      );
+      /*
+       * Savings older than schema 9 never left an account, so taking them out
+       * of the goal must not put them INTO one: that made money from nothing.
+       * The account's own share goes first and really comes back; only what is
+       * left of the withdrawal is drawn from the older, accountless part.
+       */
+      const own =
+        input.amount < 0
+          ? Math.min(-input.amount, goalsRepo.ownEarmark(db, input.goalId, input.accountId))
+          : 0;
+      const parts: [amount: number, accountId: string | null][] =
+        input.amount > 0
+          ? [[input.amount, input.accountId]]
+          : [[-own, input.accountId], [input.amount + own, null]];
+      let rowId = id;
+      for (const [amount, accountId] of parts) {
+        if (amount === 0) continue;
+        db.run(
+          `INSERT INTO goal_contributions (id, goal_id, amount, occurred_on, note, created_at, account_id)
+           VALUES (?,?,?,?,?,?,?)`,
+          [rowId, input.goalId, amount, input.occurredOn, input.note ?? null, Date.now(), accountId]
+        );
+        rowId = newId('gc');
+      }
     });
     return id;
   },
@@ -232,17 +254,22 @@ export const goalsRepo = {
     );
   },
 
-  /**
-   * How much of a goal may be withdrawn back INTO one account: what that
-   * account put in, plus any legacy amount that belongs to no account.
-   */
-  withdrawableFrom(db: SqlDriver, goalId: string, accountId: string): number {
+  /** What one account has put into a goal and not had back. Never negative. */
+  ownEarmark(db: SqlDriver, goalId: string, accountId: string): number {
     const own =
       db.get<{ total: number }>(
         'SELECT COALESCE(SUM(amount), 0) AS total FROM goal_contributions WHERE goal_id = ? AND account_id = ?',
         [goalId, accountId]
       )?.total ?? 0;
-    return Math.max(0, own) + Math.max(0, goalsRepo.legacyEarmark(db, goalId));
+    return Math.max(0, own);
+  },
+
+  /**
+   * How much of a goal may be withdrawn through one account: what that
+   * account put in, plus any legacy amount that belongs to no account.
+   */
+  withdrawableFrom(db: SqlDriver, goalId: string, accountId: string): number {
+    return goalsRepo.ownEarmark(db, goalId, accountId) + Math.max(0, goalsRepo.legacyEarmark(db, goalId));
   },
 
   /** Net amount set aside per account, for the rows that name one. */
@@ -279,6 +306,8 @@ export const goalsRepo = {
 
       const saved = goalsRepo.savedAmount(db, id);
       const reached = saved > 0 && saved >= goal.target_amount;
+      const shares = goalsRepo.earmarksByAccount(db, id);
+      const moved = shares.reduce((sum, s) => sum + s.amount, 0);
 
       if (reached) {
         const prefs = db.get<{ currency_code: string; currency_minor_units: number }>(
@@ -289,7 +318,7 @@ export const goalsRepo = {
         // yesterday, which would file the expense in the wrong period.
         const today = localIsoDate();
         const now = Date.now();
-        for (const share of goalsRepo.earmarksByAccount(db, id)) {
+        for (const share of shares) {
           db.run(
             `INSERT INTO transactions
                (id, type, amount, currency_code, currency_minor_units, account_id, counter_account_id,
@@ -309,7 +338,7 @@ export const goalsRepo = {
 
       // Contributions cascade with the goal.
       db.run('DELETE FROM savings_goals WHERE id = ?', [id]);
-      return { outcome: reached ? 'spent' : 'returned', amount: saved };
+      return { outcome: reached ? 'spent' : 'returned', amount: moved };
     });
   },
 };

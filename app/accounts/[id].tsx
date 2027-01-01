@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen } from '@/components/ui/Screen';
 import { Card } from '@/components/ui/Card';
 import { AppText } from '@/components/ui/AppText';
@@ -10,8 +10,9 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { TransactionRow } from '@/components/ui/TransactionRow';
 import { CategoryIcon } from '@/components/ui/CategoryIcon';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { ListCard } from '@/components/ui/ListCard';
+import { ListCard, ICON_ROW_INSET } from '@/components/ui/ListCard';
 import { useConfirm } from '@/components/ui/ConfirmDialog';
+import { useToast } from '@/components/ui/Toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { useDatabase } from '@/database/DatabaseProvider';
 import { useLedger } from '@/hooks/useLedger';
@@ -24,6 +25,7 @@ const HISTORY_LIMIT = 50;
 export default function AccountDetailScreen() {
   const theme = useTheme();
   const confirm = useConfirm();
+  const toast = useToast();
   const router = useRouter();
   const db = useDatabase();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -75,6 +77,7 @@ export default function AccountDetailScreen() {
     if (archived) {
       accountsRepo.restore(db, acc.id);
       refresh();
+      toast(`${acc.name} restored`);
       return;
     }
     const agreed = await confirm({
@@ -87,15 +90,17 @@ export default function AccountDetailScreen() {
 
     accountsRepo.archive(db, acc.id);
     refresh();
+    toast(`${acc.name} archived`);
   }
 
   return (
     <Screen scroll>
+      <Stack.Screen options={{ title: account.name }} />
       <Card style={{ gap: theme.spacing.xs }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-          <CategoryIcon icon={account.icon} color={account.color} size={32} />
+          <CategoryIcon icon={account.icon} color={account.color} />
           <AppText variant="micro" tone="secondary" style={{ flex: 1 }}>
-            BALANCE
+            Balance
           </AppText>
           {/* Archived is a state the user needs to see here, not only in a caption. */}
           {archived ? (
@@ -107,76 +112,16 @@ export default function AccountDetailScreen() {
                 backgroundColor: theme.colors.surfaceMuted,
               }}
             >
-              <AppText variant="micro" tone="secondary">ARCHIVED</AppText>
+              <AppText variant="micro" tone="secondary">Archived</AppText>
             </View>
           ) : null}
         </View>
         <Money minor={balance} variant="amountHero" tone={balance < 0 ? 'expense' : 'neutral'} />
         <AppText variant="caption" tone="secondary">
-          {account.name} · opened with{' '}
+          Opened with{' '}
           <Money minor={account.opening_balance} variant="amountCaption" tone="inherit" bare />
         </AppText>
       </Card>
-
-      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-        <Card style={{ flex: 1, gap: 2 }}>
-          <AppText variant="micro" tone="secondary">MONEY IN</AppText>
-          <Money minor={flow.income} tone="income" variant="amountMedium" signed />
-        </Card>
-        <Card style={{ flex: 1, gap: 2 }}>
-          <AppText variant="micro" tone="secondary">MONEY OUT</AppText>
-          <Money minor={flow.netExpense} tone="expense" variant="amountMedium" />
-        </Card>
-      </View>
-      <AppText variant="caption" tone="secondary">
-        Transfers, loans and balance corrections are left out of these two
-        figures — they change this balance without being income or spending.
-      </AppText>
-
-      <SectionHeader
-        title="History"
-        count={rows.length}
-        {...(rows.length > HISTORY_LIMIT
-          ? { actionLabel: 'See all', onAction: () => router.push('/activity'), testID: 'see-all-history' }
-          : {})}
-      />
-      {rows.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon="wallet-outline"
-            compact
-            title="No transactions yet"
-            body={
-              archived
-                ? 'Nothing was ever recorded against this account.'
-                : 'Record something against this account and it will be listed here, newest first.'
-            }
-            {...(archived ? {} : { actionLabel: 'Add a record', onAction: () => router.push({ pathname: '/transaction/new', params: { accountId: account!.id } }) })}
-          />
-        </Card>
-      ) : (
-        <ListCard inset={theme.spacing.base + 40 + theme.spacing.md}>
-          {rows.slice(0, HISTORY_LIMIT).map((r) => (
-            <TransactionRow
-              key={r.id}
-              row={r}
-              categoryName={byId.cat.get(r.category_id ?? '')?.name}
-              categoryIcon={byId.cat.get(r.category_id ?? '')?.icon}
-              categoryColor={byId.cat.get(r.category_id ?? '')?.color}
-              accountName={byId.acc.get(r.account_id)}
-              counterAccountName={
-                r.counter_account_id ? byId.acc.get(r.counter_account_id) : undefined
-              }
-              onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: r.id } })}
-            />
-          ))}
-        </ListCard>
-      )}
-      {rows.length > HISTORY_LIMIT ? (
-        <AppText variant="caption" tone="secondary">
-          Showing the {HISTORY_LIMIT} most recent of {rows.length}.
-        </AppText>
-      ) : null}
 
       {/*
         Editing and correcting the balance are separate deliberately: one
@@ -208,6 +153,66 @@ export default function AccountDetailScreen() {
           />
         </View>
       </View>
+
+      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+        <Card style={{ flex: 1, gap: 2 }}>
+          <AppText variant="micro" tone="secondary">Money in</AppText>
+          <Money minor={flow.income} tone="income" variant="amountMedium" signed />
+        </Card>
+        <Card style={{ flex: 1, gap: 2 }}>
+          <AppText variant="micro" tone="secondary">Money out</AppText>
+          <Money minor={flow.netExpense} tone="expense" variant="amountMedium" />
+        </Card>
+      </View>
+      <AppText variant="caption" tone="secondary">
+        Transfers, loans and balance corrections are left out of these two
+        figures — they change this balance without being income or spending.
+      </AppText>
+
+      <SectionHeader
+        title="History"
+        count={rows.length}
+        {...(rows.length > HISTORY_LIMIT
+          ? { actionLabel: 'See all', onAction: () => router.dismissTo({ pathname: '/activity', params: { accountId: account.id } }), testID: 'see-all-history' }
+          : {})}
+      />
+      {rows.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon="wallet-outline"
+            compact
+            title="No transactions yet"
+            body={
+              archived
+                ? 'Nothing was ever recorded against this account.'
+                : 'Record something against this account and it will be listed here, newest first.'
+            }
+            {...(archived ? {} : { actionLabel: 'Add a record', onAction: () => router.push({ pathname: '/transaction/new', params: { accountId: account!.id } }) })}
+          />
+        </Card>
+      ) : (
+        <ListCard inset={ICON_ROW_INSET}>
+          {rows.slice(0, HISTORY_LIMIT).map((r) => (
+            <TransactionRow
+              key={r.id}
+              row={r}
+              categoryName={byId.cat.get(r.category_id ?? '')?.name}
+              categoryIcon={byId.cat.get(r.category_id ?? '')?.icon}
+              categoryColor={byId.cat.get(r.category_id ?? '')?.color}
+              accountName={byId.acc.get(r.account_id)}
+              counterAccountName={
+                r.counter_account_id ? byId.acc.get(r.counter_account_id) : undefined
+              }
+              onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: r.id } })}
+            />
+          ))}
+        </ListCard>
+      )}
+      {rows.length > HISTORY_LIMIT ? (
+        <AppText variant="caption" tone="secondary">
+          Showing the {HISTORY_LIMIT} most recent of {rows.length}.
+        </AppText>
+      ) : null}
 
       <Button
         label={archived ? 'Restore account' : 'Archive account'}
